@@ -17,12 +17,12 @@ on:
 
 jobs:
   release:
-    name: Build Signed Release APK
+    name: Build & Publish Release
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Java 21
@@ -43,7 +43,7 @@ jobs:
             "${SDKMANAGER}" "platforms;android-37" "build-tools;37.0.0" || true
           fi
 
-      - name: Validate signing secrets & configure keystore
+      - name: Prepare release signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -51,21 +51,35 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then
-            echo "::error::Missing required signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
+          if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_PASSWORD}" ]; then
+            echo "::error::Missing required signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD)."
             exit 1
           fi
 
-          echo "${KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > release.jks
-          if [ ! -s release.jks ]; then
+          JKS="${RUNNER_TEMP}/release.jks"
+          echo "${KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > "${JKS}"
+          chmod 600 "${JKS}"
+          if [ ! -s "${JKS}" ]; then
             echo "::error::Decoded release.jks is empty."
             exit 1
           fi
 
+          EFFECTIVE_ALIAS="${KEY_ALIAS}"
+          if [ -z "${EFFECTIVE_ALIAS}" ] || ! keytool -list -keystore "${JKS}" -storepass "${STORE_PASSWORD}" -alias "${EFFECTIVE_ALIAS}" >/dev/null 2>&1; then
+            DETECTED_ALIAS=$(keytool -list -keystore "${JKS}" -storepass "${STORE_PASSWORD}" 2>/dev/null | grep -i "PrivateKeyEntry" | head -n1 | cut -d',' -f1 || true)
+            if [ -n "${DETECTED_ALIAS}" ]; then
+              echo "::add-mask::${DETECTED_ALIAS}"
+              EFFECTIVE_ALIAS="${DETECTED_ALIAS}"
+            else
+              echo "::error::No matching key alias found in release.jks."
+              exit 1
+            fi
+          fi
+
           cat <<EOF > keystore.properties
-          storeFile=release.jks
+          storeFile=${JKS}
           storePassword=${STORE_PASSWORD}
-          keyAlias=${KEY_ALIAS}
+          keyAlias=${EFFECTIVE_ALIAS}
           keyPassword=${KEY_PASSWORD}
           EOF
 
@@ -92,12 +106,12 @@ jobs:
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
 
-      - name: Build Signed Release APK
+      - name: Build signed release APK
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
-      - name: Verify APK signature & prepare release asset
+      - name: Verify APK signature & prepare release artifacts
         id: asset
         env:
           VERSION: ${{ steps.meta.outputs.version }}
@@ -109,7 +123,8 @@ jobs:
             exit 1
           fi
 
-          OUT_APK="Music-${VERSION}-arm64-v8a-release.apk"
+          mkdir -p dist
+          OUT_APK="dist/Music-${VERSION}-arm64-v8a-release.apk"
           cp "${SRC_APK}" "${OUT_APK}"
 
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" | sort -V | tail -n 1 || true)
@@ -119,9 +134,35 @@ jobs:
           fi
           "${APKSIGNER}" verify --print-certs "${OUT_APK}"
 
+          (cd dist && sha256sum "$(basename "${OUT_APK}")" > "$(basename "${OUT_APK}").sha256")
+          APK_NAME=$(basename "${OUT_APK}")
           APK_SIZE=$(du -h "${OUT_APK}" | cut -f1)
+          APK_SHA256=$(cut -d' ' -f1 "${OUT_APK}.sha256")
+
           echo "apk_file=${OUT_APK}" >> "${GITHUB_OUTPUT}"
+          echo "apk_name=${APK_NAME}" >> "${GITHUB_OUTPUT}"
           echo "apk_size=${APK_SIZE}" >> "${GITHUB_OUTPUT}"
+          echo "apk_sha256=${APK_SHA256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Generate release summary
+        if: always()
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          APK_NAME: ${{ steps.asset.outputs.apk_name }}
+          APK_SIZE: ${{ steps.asset.outputs.apk_size }}
+          APK_SHA256: ${{ steps.asset.outputs.apk_sha256 }}
+        run: |
+          {
+            echo "### Music Release Summary (\`${RELEASE_TAG:-N/A}\`)"
+            echo "| Field | Value |"
+            echo "| :--- | :--- |"
+            echo "| **Version** | \`v${VERSION:-N/A}\` |"
+            echo "| **ABI** | \`arm64-v8a\` |"
+            echo "| **APK** | \`${APK_NAME:-N/A}\` |"
+            echo "| **Size** | \`${APK_SIZE:-N/A}\` |"
+            echo "| **SHA-256** | \`${APK_SHA256:-N/A}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Publish GitHub Release
         id: gh_release
@@ -130,38 +171,68 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: Music ${{ steps.meta.outputs.tag }}
           generate_release_notes: true
-          files: ${{ steps.asset.outputs.apk_file }}
+          make_latest: true
+          files: |
+            dist/*.apk
+            dist/*.apk.sha256
 
-      - name: Send signed APK to Telegram
+      - name: Send signed release APK to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           APK_FILE: ${{ steps.asset.outputs.apk_file }}
+          APK_NAME: ${{ steps.asset.outputs.apk_name }}
           APK_SIZE: ${{ steps.asset.outputs.apk_size }}
+          APK_SHA256: ${{ steps.asset.outputs.apk_sha256 }}
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
           RELEASE_URL: ${{ steps.gh_release.outputs.url }}
+          RUN_NUM: ${{ github.run_number }}
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
         run: |
           set -euo pipefail
-          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
-            echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set; skipping Telegram delivery."
-            exit 0
-          fi
+          CAPTION_FILE="${RUNNER_TEMP}/tg_caption.html"
+          python3 - > "${CAPTION_FILE}" << 'EOF'
+          import html
+          import os
 
-          CAPTION=$(printf '<b>Music %s</b> (v%s)\n<b>ABI:</b> <code>arm64-v8a</code> • <b>Size:</b> %s\n<b>Commit:</b> <code>%s</code>\n\n<a href="%s">View GitHub Release</a>' \
-            "${RELEASE_TAG}" "${VERSION}" "${APK_SIZE}" "${GITHUB_SHA::7}" "${RELEASE_URL}")
+          tag = html.escape(os.environ["RELEASE_TAG"])
+          version = html.escape(os.environ["VERSION"])
+          run_num = html.escape(os.environ["RUN_NUM"])
+          apk_name = html.escape(os.environ["APK_NAME"])
+          apk_size = html.escape(os.environ["APK_SIZE"])
+          sha_short = html.escape(os.environ["APK_SHA256"][:16])
+          commit_short = html.escape(os.environ["GITHUB_SHA"][:7])
+          release_url = html.escape(os.environ["RELEASE_URL"])
 
-          RESPONSE=$(curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+          caption = (
+              f"🚀 <b>[RELEASE] Music {tag}</b>\n"
+              f"🏷 <b>Version:</b> <code>v{version}</code> · <b>Build:</b> <code>#{run_num}</code>\n"
+              f"📦 <b>APK:</b> <code>{apk_name}</code> ({apk_size}) · <code>arm64-v8a</code>\n"
+              f"🔒 <b>SHA-256:</b> <code>{sha_short}...</code>\n"
+              f"🧬 <b>Commit:</b> <code>{commit_short}</code>\n"
+              f"🔗 <a href=\"{release_url}\">View GitHub Release</a>"
+          )
+          print(caption.strip()[:1024])
+          EOF
+
+          RESP_FILE="${RUNNER_TEMP}/tg_resp.json"
+          HTTP_CODE=$(curl -sS --http1.1 --connect-timeout 15 --max-time 120 \
+            --retry 3 --retry-delay 5 --retry-all-errors \
+            -o "${RESP_FILE}" -w "%{http_code}" -X POST \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             -F "chat_id=${TELEGRAM_CHAT_ID}" \
             -F "document=@${APK_FILE}" \
             -F "parse_mode=HTML" \
-            -F "caption=${CAPTION}")
-
-          if ! echo "${RESPONSE}" | grep -q '"ok":true'; then
-            echo "::error::Telegram sendDocument failed: ${RESPONSE}"
+            -F "caption=<${CAPTION_FILE}")
+          rm -f "${CAPTION_FILE}"
+          if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
+            echo "::warning::Telegram upload failed with HTTP status ${HTTP_CODE}: $(cat "${RESP_FILE}" 2>/dev/null || true)"
+            rm -f "${RESP_FILE}"
             exit 1
           fi
+          rm -f "${RESP_FILE}"
 
-      - name: Clean up sensitive keystore files
+      - name: Clean up sensitive keystore & workspace artifacts
         if: always()
-        run: rm -f release.jks keystore.properties
+        run: rm -rf dist keystore.properties "${RUNNER_TEMP}"/*.jks
