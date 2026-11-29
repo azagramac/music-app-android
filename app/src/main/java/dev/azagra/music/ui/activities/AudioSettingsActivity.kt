@@ -1,0 +1,1024 @@
+package dev.azagra.music.ui.activities
+
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import dev.azagra.music.providers.ScrobbleManager
+import kotlinx.coroutines.launch
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.azagra.music.R
+import dev.azagra.music.tools.SettingsManager
+import dev.azagra.music.ui.components.BouncySwitch
+import androidx.compose.ui.graphics.Color
+import dev.azagra.music.tools.PlaybackManager
+import dev.azagra.music.ui.components.AppBlurBackdrop
+import dev.azagra.music.ui.theme.MusicTheme
+import dev.azagra.music.ui.utils.bounceClick
+
+class AudioSettingsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val settingsManager = SettingsManager.getInstance(this)
+        enableEdgeToEdge()
+        setContent {
+            val themeMode = settingsManager.themeMode
+            val systemInDarkTheme = isSystemInDarkTheme()
+            val targetDarkTheme = when (themeMode) {
+                1 -> false
+                2 -> true
+                else -> systemInDarkTheme
+            }
+            var useCustomColors by remember { mutableStateOf(settingsManager.useCustomColors) }
+            var customColorPalette by remember { mutableIntStateOf(settingsManager.customColorPalette) }
+            var useAmoledPitchBlack by remember { mutableStateOf(settingsManager.useAmoledPitchBlack) }
+
+            MusicTheme(
+                darkTheme = targetDarkTheme,
+                useCustomColors = useCustomColors,
+                customColorPalette = customColorPalette,
+                useAmoledPitchBlack = useAmoledPitchBlack
+            ) {
+                AudioSettingsScreen(onBack = { finish() })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AudioSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val settingsManager = remember { SettingsManager.getInstance(context) }
+    val playbackManager = remember { PlaybackManager.getInstance(context) }
+    val currentSong = playbackManager.currentSong
+    val themeMode = settingsManager.themeMode
+    val isSystemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (themeMode) {
+        1 -> false
+        2 -> true
+        else -> isSystemDark
+    }
+    val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
+
+    var enableHiFi by remember { mutableStateOf(settingsManager.enableHiFi) }
+    var is32BitFloatEnabled by remember { mutableStateOf(settingsManager.is32BitFloatEnabled) }
+    var isExclusiveModeEnabled by remember { mutableStateOf(settingsManager.isExclusiveModeEnabled) }
+    var isOffloadEnabled by remember { mutableStateOf(settingsManager.isOffloadEnabled) }
+    var isSkipSilenceEnabled by remember { mutableStateOf(settingsManager.isSkipSilenceEnabled) }
+    var isCrossfade by remember { mutableStateOf(settingsManager.isCrossfade) }
+    var crossfadeDurationSeconds by remember { mutableIntStateOf(settingsManager.crossfadeDurationSeconds) }
+    var seamlessLooping by remember { mutableStateOf(settingsManager.seamlessLooping) }
+    var stopOnTaskRemoved by remember { mutableStateOf(settingsManager.stopOnTaskRemoved) }
+    var showCrossfadeDialog by remember { mutableStateOf(false) }
+    var showDevicePickerDialog by remember { mutableStateOf(false) }
+    var showAutoResumeDelayDialog by remember { mutableStateOf(false) }
+    var showRemoteCacheDialog by remember { mutableStateOf(false) }
+    var showScrobbleDialog by remember { mutableStateOf(false) }
+    var showGlyphModeDialog by remember { mutableStateOf(false) }
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (showDevicePickerDialog) {
+        val outputDevices = remember(playbackManager.preferredAudioDeviceId) {
+            playbackManager.getAvailableAudioOutputDevices()
+        }
+        AlertDialog(
+            onDismissRequest = { showDevicePickerDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.audio_preferred_device_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val selectedId = playbackManager.preferredAudioDeviceId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                playbackManager.updatePreferredAudioDeviceId(-1)
+                                showDevicePickerDialog = false
+                            }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = selectedId < 0,
+                            onClick = {
+                                playbackManager.updatePreferredAudioDeviceId(-1)
+                                showDevicePickerDialog = false
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.audio_preferred_device_auto),
+                            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    outputDevices.forEach { dev ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updatePreferredAudioDeviceId(dev.id)
+                                    showDevicePickerDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedId == dev.id,
+                                onClick = {
+                                    playbackManager.updatePreferredAudioDeviceId(dev.id)
+                                    showDevicePickerDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = dev.name,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = dev.typeLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDevicePickerDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showAutoResumeDelayDialog) {
+        val options = listOf(0, 1, 2, 3, 5)
+        AlertDialog(
+            onDismissRequest = { showAutoResumeDelayDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.auto_resume_delay_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val curDelay = playbackManager.autoResumeDelaySeconds
+                    options.forEach { sec ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateAutoResumeDelaySeconds(sec)
+                                    showAutoResumeDelayDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = curDelay == sec,
+                                onClick = {
+                                    playbackManager.updateAutoResumeDelaySeconds(sec)
+                                    showAutoResumeDelayDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.auto_resume_delay_desc, sec),
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAutoResumeDelayDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showRemoteCacheDialog) {
+        val limitsMb = listOf(0, 512, 1024, 2048, 5120)
+        val usedMb = String.format(java.util.Locale.US, "%.1f", playbackManager.getRemoteAudioCacheUsedBytes() / (1024.0 * 1024.0))
+        AlertDialog(
+            onDismissRequest = { showRemoteCacheDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.remote_cache_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val curMb = playbackManager.remoteAudioCacheSizeMb
+                    Text(
+                        text = stringResource(
+                            R.string.remote_cache_desc,
+                            if (curMb <= 0) stringResource(R.string.disabled) else "${curMb} MB",
+                            usedMb
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    limitsMb.forEach { limit ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateRemoteAudioCacheSizeMb(limit)
+                                    showRemoteCacheDialog = false
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = curMb == limit,
+                                onClick = {
+                                    playbackManager.updateRemoteAudioCacheSizeMb(limit)
+                                    showRemoteCacheDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = when (limit) {
+                                    0 -> stringResource(R.string.disabled)
+                                    512 -> "512 MB"
+                                    else -> "${limit / 1024} GB"
+                                },
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            playbackManager.clearRemoteAudioCache()
+                            Toast.makeText(context, context.getString(R.string.remote_cache_cleared), Toast.LENGTH_SHORT).show()
+                            showRemoteCacheDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.remote_cache_clear))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showRemoteCacheDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showScrobbleDialog) {
+        val coroutineScope = rememberCoroutineScope()
+        var lbToken by remember { mutableStateOf(playbackManager.listenBrainzToken) }
+        var lfmApiKey by remember { mutableStateOf(settingsManager.lastFmApiKey) }
+        var lfmSecret by remember { mutableStateOf(settingsManager.lastFmApiSecret) }
+        var lfmUser by remember { mutableStateOf(settingsManager.lastFmUsername) }
+        var lfmPass by remember { mutableStateOf("") }
+        var isLoggingIn by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showScrobbleDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.scrobble_section_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.subsonic_sync_title),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        BouncySwitch(
+                            checked = playbackManager.isSubsonicSyncEnabled,
+                            onCheckedChange = { playbackManager.updateSubsonicSyncEnabled(it) }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.scrobble_broadcast_title),
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                        )
+                        BouncySwitch(
+                            checked = playbackManager.isScrobbleBroadcastEnabled,
+                            onCheckedChange = { playbackManager.updateScrobbleBroadcastEnabled(it) }
+                        )
+                    }
+                    OutlinedTextField(
+                        value = lbToken,
+                        onValueChange = { lbToken = it },
+                        label = { Text(stringResource(R.string.listenbrainz_token_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    HorizontalDivider()
+                    Text(
+                        text = if (playbackManager.isLastFmConnected) {
+                            stringResource(R.string.lastfm_connected_as, playbackManager.lastFmUsername.ifBlank { "Last.fm" })
+                        } else {
+                            stringResource(R.string.lastfm_login_title)
+                        },
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                    )
+                    if (playbackManager.isLastFmConnected) {
+                        OutlinedButton(
+                            onClick = { playbackManager.clearLastFmSession() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.lastfm_sign_out))
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = lfmApiKey,
+                            onValueChange = { lfmApiKey = it },
+                            label = { Text(stringResource(R.string.lastfm_api_key_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = lfmSecret,
+                            onValueChange = { lfmSecret = it },
+                            label = { Text(stringResource(R.string.lastfm_api_secret_label)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = lfmUser,
+                            onValueChange = { lfmUser = it },
+                            label = { Text(stringResource(R.string.lastfm_username_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = lfmPass,
+                            onValueChange = { lfmPass = it },
+                            label = { Text(stringResource(R.string.lastfm_password_label)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            enabled = !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank() && lfmUser.isNotBlank() && lfmPass.isNotBlank(),
+                            onClick = {
+                                isLoggingIn = true
+                                coroutineScope.launch {
+                                    val res = ScrobbleManager.authenticateLastFm(lfmApiKey, lfmSecret, lfmUser, lfmPass)
+                                    isLoggingIn = false
+                                    res.onSuccess { sessionKey ->
+                                        playbackManager.saveLastFmSession(lfmApiKey, lfmSecret, lfmUser, sessionKey)
+                                        Toast.makeText(context, context.getString(R.string.lastfm_connected_as, lfmUser), Toast.LENGTH_SHORT).show()
+                                    }.onFailure { err ->
+                                        Toast.makeText(context, err.message ?: "Error", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.lastfm_sign_in))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        playbackManager.updateListenBrainzToken(lbToken)
+                        showScrobbleDialog = false
+                    }
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showScrobbleDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showGlyphModeDialog) {
+        val modes = listOf(
+            0 to stringResource(R.string.nothing_glyph_mode_progress),
+            1 to stringResource(R.string.nothing_glyph_mode_pulse),
+        )
+        AlertDialog(
+            onDismissRequest = { showGlyphModeDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.nothing_glyph_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val curMode = playbackManager.nothingGlyphMode
+                    modes.forEach { (modeId, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateNothingGlyphMode(modeId)
+                                    showGlyphModeDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = curMode == modeId,
+                                onClick = {
+                                    playbackManager.updateNothingGlyphMode(modeId)
+                                    showGlyphModeDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showGlyphModeDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showCrossfadeDialog) {
+        var tempCrossfade by remember { mutableIntStateOf(crossfadeDurationSeconds) }
+        AlertDialog(
+            onDismissRequest = { showCrossfadeDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.crossfade_time),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (tempCrossfade > 0) "${tempCrossfade}s" else stringResource(R.string.disabled),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Slider(
+                        state = rememberSliderState(
+                            value = tempCrossfade.toFloat(),
+                            steps = 11,
+                            trackRange = 0f..12f
+                        ),
+                        onValueChange = { tempCrossfade = it.toInt() },
+                        colors = SliderDefaults.colors(
+                            thumbColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
+                            activeTrackColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = if (hasBlurBackground) Color.White.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        crossfadeDurationSeconds = tempCrossfade
+                        settingsManager.crossfadeDurationSeconds = tempCrossfade
+                        val isEnabled = tempCrossfade > 0
+                        isCrossfade = isEnabled
+                        settingsManager.isCrossfade = isEnabled
+                        showCrossfadeDialog = false
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
+                        contentColor = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary
+                    )
+                ) {
+                    Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { showCrossfadeDialog = false },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+            shape = RoundedCornerShape(28.dp)
+        )
+    }
+
+    AppBlurBackdrop(
+        hasBlurBackground = hasBlurBackground,
+        isDarkTheme = isDarkTheme,
+        currentSong = currentSong
+    ) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+            topBar = {
+                LargeTopAppBar(
+                    title = {
+                        Text(
+                            stringResource(R.string.audio_settings),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.bounceClick()
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = stringResource(R.string.cd_back),
+                                        tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+                        titleContentColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onSurface
+                    )
+                )
+            }
+        ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            SettingsSection(title = stringResource(R.string.audio_settings)) {
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.hifi_badge),
+                    supportingText = stringResource(R.string.hifi_badge_desc),
+                    icon = Icons.Default.MusicNote,
+                    position = SectionPosition.FIRST,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = enableHiFi,
+                            onCheckedChange = {
+                                enableHiFi = it
+                                settingsManager.enableHiFi = it
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (enableHiFi) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_32bit_float),
+                    supportingText = stringResource(R.string.audio_32bit_float_desc),
+                    icon = Icons.Default.Equalizer,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = is32BitFloatEnabled,
+                            onCheckedChange = {
+                                is32BitFloatEnabled = it
+                                playbackManager.update32BitFloatEnabled(it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (is32BitFloatEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_exclusive_mode),
+                    supportingText = stringResource(R.string.audio_exclusive_mode_desc),
+                    icon = Icons.Default.HighQuality,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = isExclusiveModeEnabled,
+                            onCheckedChange = {
+                                isExclusiveModeEnabled = it
+                                playbackManager.updateExclusiveDirectOutputEnabled(it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isExclusiveModeEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_offload_title),
+                    supportingText = stringResource(R.string.audio_offload_desc),
+                    icon = Icons.Default.Tune,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = isOffloadEnabled,
+                            onCheckedChange = {
+                                isOffloadEnabled = it
+                                playbackManager.updateOffloadEnabled(it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isOffloadEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_skip_silence_title),
+                    supportingText = stringResource(R.string.audio_skip_silence_desc),
+                    icon = Icons.Default.MusicNote,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = isSkipSilenceEnabled,
+                            onCheckedChange = {
+                                isSkipSilenceEnabled = it
+                                playbackManager.updateSkipSilenceEnabled(it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isSkipSilenceEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_dither_title),
+                    supportingText = stringResource(R.string.audio_dither_desc),
+                    icon = Icons.Default.GraphicEq,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val isDither = playbackManager.isDitherEnabled
+                        BouncySwitch(
+                            checked = isDither,
+                            onCheckedChange = { playbackManager.updateDitherEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isDither) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_smart_routing_title),
+                    supportingText = stringResource(R.string.audio_smart_routing_desc),
+                    icon = Icons.Default.Route,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val isSmartRouting = playbackManager.isSmartOutputRoutingEnabled
+                        BouncySwitch(
+                            checked = isSmartRouting,
+                            onCheckedChange = { playbackManager.updateSmartOutputRoutingEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isSmartRouting) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_auto_car_eq_title),
+                    supportingText = stringResource(R.string.audio_auto_car_eq_desc),
+                    icon = Icons.Default.DirectionsCar,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val isAutoCarEq = playbackManager.isAutoCarEqEnabled
+                        BouncySwitch(
+                            checked = isAutoCarEq,
+                            onCheckedChange = { playbackManager.updateAutoCarEqEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isAutoCarEq) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_remote_raw_title),
+                    supportingText = stringResource(R.string.audio_remote_raw_desc),
+                    icon = Icons.Default.Cloud,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val isRemoteRaw = playbackManager.isRemoteRawLosslessEnabled
+                        BouncySwitch(
+                            checked = isRemoteRaw,
+                            onCheckedChange = { playbackManager.updateRemoteRawLosslessEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isRemoteRaw) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_preferred_device_title),
+                    supportingText = run {
+                        val prefId = playbackManager.preferredAudioDeviceId
+                        val devName = if (prefId < 0) null else playbackManager.getAvailableAudioOutputDevices().firstOrNull { it.id == prefId }?.name
+                        devName ?: stringResource(R.string.audio_preferred_device_auto)
+                    },
+                    icon = Icons.Default.Speaker,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showDevicePickerDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.auto_resume_bluetooth_title),
+                    supportingText = stringResource(R.string.auto_resume_bluetooth_desc),
+                    icon = Icons.Default.Bluetooth,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val enabled = playbackManager.isAutoResumeBluetoothEnabled
+                        BouncySwitch(
+                            checked = enabled,
+                            onCheckedChange = { playbackManager.updateAutoResumeBluetooth(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.auto_resume_auto_title),
+                    supportingText = stringResource(R.string.auto_resume_auto_desc),
+                    icon = Icons.Default.DirectionsCar,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val enabled = playbackManager.isAutoResumeAndroidAutoEnabled
+                        BouncySwitch(
+                            checked = enabled,
+                            onCheckedChange = { playbackManager.updateAutoResumeAndroidAuto(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.auto_resume_delay_title),
+                    supportingText = stringResource(R.string.auto_resume_delay_desc, playbackManager.autoResumeDelaySeconds),
+                    icon = Icons.Default.Tune,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showAutoResumeDelayDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.remote_cache_title),
+                    supportingText = run {
+                        val curMb = playbackManager.remoteAudioCacheSizeMb
+                        val usedMb = String.format(java.util.Locale.US, "%.1f", playbackManager.getRemoteAudioCacheUsedBytes() / (1024.0 * 1024.0))
+                        stringResource(
+                            R.string.remote_cache_desc,
+                            if (curMb <= 0) stringResource(R.string.disabled) else "${curMb} MB",
+                            usedMb
+                        )
+                    },
+                    icon = Icons.Default.Storage,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showRemoteCacheDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.scrobble_section_title),
+                    supportingText = stringResource(R.string.scrobble_section_desc),
+                    icon = Icons.Default.Sync,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showScrobbleDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.nothing_glyph_title),
+                    supportingText = stringResource(R.string.nothing_glyph_desc),
+                    icon = Icons.Default.AutoAwesome,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showGlyphModeDialog = true },
+                    trailingContent = {
+                        val enabled = playbackManager.isNothingGlyphEnabled
+                        BouncySwitch(
+                            checked = enabled,
+                            onCheckedChange = { playbackManager.updateNothingGlyphEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.crossfade_time),
+                    supportingText = if (crossfadeDurationSeconds > 0) "${crossfadeDurationSeconds}s" else stringResource(R.string.disabled),
+                    icon = Icons.Default.Tune,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showCrossfadeDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.seamless_looping),
+                    supportingText = stringResource(R.string.seamless_looping_desc),
+                    icon = Icons.Default.AllInclusive,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = seamlessLooping,
+                            onCheckedChange = {
+                                seamlessLooping = it
+                                settingsManager.seamlessLooping = it
+                                playbackManager.updateLoopingState()
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (seamlessLooping) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.stop_on_task_removed),
+                    supportingText = stringResource(R.string.stop_on_task_removed_desc),
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    position = SectionPosition.LAST,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = stopOnTaskRemoved,
+                            onCheckedChange = {
+                                stopOnTaskRemoved = it
+                                settingsManager.stopOnTaskRemoved = it
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (stopOnTaskRemoved) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+}

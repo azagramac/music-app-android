@@ -1,0 +1,167 @@
+name: Release Build & Publish
+
+permissions:
+  contents: write
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag override (defaults to v<versionName>)'
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  release:
+    name: Build Signed Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Android SDK licenses & platform 37
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "${SDKMANAGER}" ]; then
+            yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+            "${SDKMANAGER}" "platforms;android-37" "build-tools;37.0.0" || true
+          fi
+
+      - name: Validate signing secrets & configure keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_ALIAS}" ] || [ -z "${KEY_PASSWORD}" ]; then
+            echo "::error::Missing required signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
+            exit 1
+          fi
+
+          echo "${KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > release.jks
+          if [ ! -s release.jks ]; then
+            echo "::error::Decoded release.jks is empty."
+            exit 1
+          fi
+
+          cat <<EOF > keystore.properties
+          storeFile=release.jks
+          storePassword=${STORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+
+      - name: Resolve version and release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          if [ -z "${VERSION}" ]; then
+            echo "::error::Unable to read versionName from app/build.gradle.kts"
+            exit 1
+          fi
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          else
+            TAG="v${VERSION}"
+          fi
+
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build Signed Release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK signature & prepare release asset
+        id: asset
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          SRC_APK="app/build/outputs/apk/release/Music-release.apk"
+          if [ ! -f "${SRC_APK}" ]; then
+            echo "::error::Expected release APK not found at ${SRC_APK}"
+            exit 1
+          fi
+
+          OUT_APK="Music-${VERSION}-arm64-v8a-release.apk"
+          cp "${SRC_APK}" "${OUT_APK}"
+
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" | sort -V | tail -n 1 || true)
+          if [ -z "${APKSIGNER}" ]; then
+            echo "::error::apksigner not found under ANDROID_HOME/build-tools"
+            exit 1
+          fi
+          "${APKSIGNER}" verify --print-certs "${OUT_APK}"
+
+          APK_SIZE=$(du -h "${OUT_APK}" | cut -f1)
+          echo "apk_file=${OUT_APK}" >> "${GITHUB_OUTPUT}"
+          echo "apk_size=${APK_SIZE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Publish GitHub Release
+        id: gh_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Music ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: ${{ steps.asset.outputs.apk_file }}
+
+      - name: Send signed APK to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APK_FILE: ${{ steps.asset.outputs.apk_file }}
+          APK_SIZE: ${{ steps.asset.outputs.apk_size }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_URL: ${{ steps.gh_release.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
+            echo "::warning::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set; skipping Telegram delivery."
+            exit 0
+          fi
+
+          CAPTION=$(printf '<b>Music %s</b> (v%s)\n<b>ABI:</b> <code>arm64-v8a</code> • <b>Size:</b> %s\n<b>Commit:</b> <code>%s</code>\n\n<a href="%s">View GitHub Release</a>' \
+            "${RELEASE_TAG}" "${VERSION}" "${APK_SIZE}" "${GITHUB_SHA::7}" "${RELEASE_URL}")
+
+          RESPONSE=$(curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@${APK_FILE}" \
+            -F "parse_mode=HTML" \
+            -F "caption=${CAPTION}")
+
+          if ! echo "${RESPONSE}" | grep -q '"ok":true'; then
+            echo "::error::Telegram sendDocument failed: ${RESPONSE}"
+            exit 1
+          fi
+
+      - name: Clean up sensitive keystore files
+        if: always()
+        run: rm -f release.jks keystore.properties

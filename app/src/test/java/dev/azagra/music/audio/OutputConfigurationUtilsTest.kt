@@ -1,0 +1,107 @@
+package dev.azagra.music.audio
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OutputConfigurationUtilsTest {
+    private val dacDevice = OutputConfiguration.Device(
+        name = "USB Hi-Res DAC",
+        type = OutputConfiguration.Device.Type.USB,
+        sampleRatesHz = setOf(44100, 48000, 96000, 192000),
+        channelCounts = setOf(2),
+        encodings = setOf(OutputConfiguration.Encoding.PCM_FLOAT, OutputConfiguration.Encoding.PCM_24_BIT),
+    )
+
+    @Test
+    fun classifyHiResDirectOutputHasNoIssuesAndSetsHiRes() {
+        val source = OutputConfiguration.Source(
+            mimeType = "audio/flac",
+            encoding = OutputConfiguration.Encoding.FLAC,
+            compression = OutputConfiguration.Compression.LOSSLESS,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            peakBitrateBps = null,
+            averageBitrateBps = 2_800_000,
+            bitDepth = 24,
+        )
+        val transcoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.DIRECT,
+            encoding = OutputConfiguration.Encoding.PCM_FLOAT,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            bitrateBps = null,
+            bitDepth = 32,
+        )
+
+        val result = OutputConfigurationUtils.classify(source, transcoding, dacDevice)
+        assertTrue(result.verdict.hiRes)
+        assertTrue(result.verdict.potentialIssues.isEmpty())
+        assertEquals(OutputConfiguration.Transcoding.OutputMode.DIRECT, result.transcoding.outputMode)
+    }
+
+    @Test
+    fun classifyDetectsDownsamplingAndDisablesHiRes() {
+        val source = OutputConfiguration.Source(
+            mimeType = "audio/flac",
+            encoding = OutputConfiguration.Encoding.FLAC,
+            compression = OutputConfiguration.Compression.LOSSLESS,
+            sampleRateHz = 192000,
+            channelCount = 2,
+            peakBitrateBps = null,
+            averageBitrateBps = 4_600_000,
+            bitDepth = 24,
+        )
+        val transcoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.PCM,
+            encoding = OutputConfiguration.Encoding.PCM_FLOAT,
+            sampleRateHz = 48000,
+            channelCount = 2,
+            bitrateBps = null,
+            bitDepth = 32,
+        )
+
+        val result = OutputConfigurationUtils.classify(source, transcoding, dacDevice)
+        assertFalse(result.verdict.hiRes)
+        assertTrue(OutputConfiguration.Verdict.Issue.DOWNSAMPLING in result.verdict.potentialIssues)
+    }
+
+    @Test
+    fun classifyDetectsPcmFloatDisabledAndDownmixingAndLossyPost() {
+        val source = OutputConfiguration.Source(
+            mimeType = "audio/flac",
+            encoding = OutputConfiguration.Encoding.FLAC,
+            compression = OutputConfiguration.Compression.LOSSLESS,
+            sampleRateHz = 48000,
+            channelCount = 6,
+            peakBitrateBps = null,
+            averageBitrateBps = 3_000_000,
+            bitDepth = 24,
+        )
+        val transcoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.PCM,
+            encoding = OutputConfiguration.Encoding.PCM_16_BIT,
+            sampleRateHz = 48000,
+            channelCount = 6,
+            bitrateBps = null,
+            bitDepth = 16,
+        )
+
+        val result = OutputConfigurationUtils.classify(source, transcoding, dacDevice)
+        assertFalse(result.verdict.hiRes)
+        assertTrue(OutputConfiguration.Verdict.Issue.PCM_FLOAT_MODE_DISABLED in result.verdict.potentialIssues)
+        assertTrue(OutputConfiguration.Verdict.Issue.DOWNMIXING in result.verdict.potentialIssues)
+
+        val lossyTranscoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.OFFLOAD,
+            encoding = OutputConfiguration.Encoding.AAC_LC,
+            sampleRateHz = 48000,
+            channelCount = 2,
+            bitrateBps = 256_000,
+            bitDepth = null,
+        )
+        val lossyResult = OutputConfigurationUtils.classify(source, lossyTranscoding, dacDevice)
+        assertTrue(OutputConfiguration.Verdict.Issue.POST_PROCESSING_LOSSY_COMPRESSION in lossyResult.verdict.potentialIssues)
+    }
+}
