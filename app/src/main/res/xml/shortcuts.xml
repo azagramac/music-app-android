@@ -1,0 +1,13 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="playlists"
+        android:enabled="true"
+        android:icon="@drawable/ic_playlist"
+        android:shortcutShortLabel="@string/shortcut_playlists">
+        <intent
+            android:action="dev.azagra.music.ACTION_VIEW_PLAYLISTS"
+            android:targetPackage="dev.azagra.music"
+            android:targetClass="dev.azagra.music.ui.activities.MainActivity" />
+        <categories android:name="android.shortcut.conversation" />
+    </shortcut>
+</shortcuts>

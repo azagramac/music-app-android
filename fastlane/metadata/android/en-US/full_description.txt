@@ -1,0 +1,26 @@
+Music is a minimalist and elegant music player for Android, designed with a focus on aesthetics and a premium user experience. It features a modern Jetpack Compose UI, dynamic color support, and a unique high-quality dark defocus widget system.
+
+- Modern UI
+- Widget
+- Live Lyrics
+- Dynamic Themes
+- Queue Control
+- Playlist
+- Automix and Crossfade
+- Timer playback
+- Equalize
+- Vizulizer
+- Sample button theme
+- HI-FI audio
+- Customizations
+- Support Android Auto
+- haptic vibration
+
+Built with privacy as a core principle:
+
+- No Trackers: Zero analytics SDKs, no telemetry, no crash reporters, no ads — nothing phones home unless you explicitly configure a remote server or scrobbler.
+- 100% Offline Local Library: All local audio is played directly from your device's storage with no account required and no cloud dependency.
+- Optional Self-Hosted & Audiophile Streaming: Connect optionally to Subsonic, Navidrome, Jellyfin, or Ampache servers with raw lossless pass-through and encrypted/local configuration.
+- No Data Collection: Music does not collect, sell, or transmit your personal data. Everything stays under your control.
+- Open Source: The entire source code is publicly available for audit. What you see is what you get.
+- Minimal Permissions: Only the permissions strictly necessary for local music playback and audio visualization are requested.

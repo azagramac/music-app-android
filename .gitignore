@@ -1,0 +1,52 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+build/
+app/build/
+app/release/
+app/src/main/assets/changelogs/
+*.apk
+*.aab
+*.apks
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Local configuration
+local.properties
+
+# Log Files
+*.log
+
+# Android Captures
+captures/
+
+# External Native Build
+.externalNativeBuild/
+.cxx/
+
+# OS specific files
+.DS_Store
+Thumbs.db
+
+# Keystore files
+*.jks
+*.keystore
+
+# Google Services
+google-services.json
+
+# Crashlytics
+com_crashlytics_export_strings.xml
+
+# Secrets
+secrets.properties
+keystore.properties
+
+# VsCode
+.vscode/
+
