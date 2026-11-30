@@ -1,26 +1,33 @@
-Music is a minimalist and elegant music player for Android, designed with a focus on aesthetics and a premium user experience. It features a modern Jetpack Compose UI, dynamic color support, and a unique high-quality dark defocus widget system.
+Music is an open-source audiophile music player for Android built with Jetpack Compose, Material 3 Expressive, and Media3 ExoPlayer. It combines bit-perfect local playback, a 64-bit floating-point DSP engine, bundled FFmpeg Hi-Res decoders, and optional self-hosted lossless streaming with zero trackers or ads.
 
-- Modern UI
-- Widget
-- Live Lyrics
-- Dynamic Themes
-- Queue Control
-- Playlist
-- Automix and Crossfade
-- Timer playback
-- Equalize
-- Vizulizer
-- Sample button theme
-- HI-FI audio
-- Customizations
-- Support Android Auto
-- haptic vibration
+Audio Engine & 64-bit Float DSP
+- 32-bit Float output & Direct Bit-Perfect USB DAC routing on Android 14+
+- Internal 64-bit float 10-band ISO Parametric Equalizer with Auto-Preamp soft limiter & TPDF 16-bit dithering
+- Built-in AutoEQ headphone curves, BS2B Crossfeed, 24/32-bit Stereo Balance, and Hardware Volume Boost with safety warnings
+- Live Signal Path diagnostics (Source -> DSP/Transcoding -> Output Device)
+- True gapless playback, configurable crossfade/automix, audio offload, and silence skipping
 
-Built with privacy as a core principle:
+Hi-Res Formats & CUE Sheets
+- Bundled FFmpeg decoding for FLAC, ALAC, WAV, AIFF, DSD (DSF/DFF), Monkey's Audio (APE), WavPack (WV), Dolby TrueHD, AC-3, E-AC-3, DTS, Opus, Ogg Vorbis, AAC, MP3, WMA, and MIDI
+- Single-file CUE sheet splitting and multi-disc album indexing
 
-- No Trackers: Zero analytics SDKs, no telemetry, no crash reporters, no ads — nothing phones home unless you explicitly configure a remote server or scrobbler.
-- 100% Offline Local Library: All local audio is played directly from your device's storage with no account required and no cloud dependency.
-- Optional Self-Hosted & Audiophile Streaming: Connect optionally to Subsonic, Navidrome, Jellyfin, or Ampache servers with raw lossless pass-through and encrypted/local configuration.
-- No Data Collection: Music does not collect, sell, or transmit your personal data. Everything stays under your control.
-- Open Source: The entire source code is publicly available for audit. What you see is what you get.
-- Minimal Permissions: Only the permissions strictly necessary for local music playback and audio visualization are requested.
+Bluetooth Hi-Res & Android Auto
+- Live Bluetooth A2DP codec telemetry (LDAC, LHDC, aptX HD, aptX Adaptive, LC3, Opus, AAC, SBC) with lossy-link warnings
+- Full Android Auto integration with cover art across all browse tabs, Hi-Res metadata badges, voice search, and configurable Auto-Resume
+
+Self-Hosted Streaming & Scrobbling (Optional)
+- Connect to Subsonic / Navidrome, Jellyfin, and Ampache servers with raw lossless streaming
+- Smart offline cache (512 MB to 5 GB) with gapless next-track prefetching
+- Scrobbling to Subsonic/Navidrome, ListenBrainz, Last.fm, and Android scrobbler apps
+
+Library, Lyrics & Material 3 Expressive UI
+- Personalized Home dashboard and 100% offline on-device AI mixes
+- Synchronized line/word LRC lyrics, Cover Lyrics in Full Player, and built-in LRC editor
+- Folder browser, hidden songs manager, and short audio track filter
+- Smart Sleep Timer with end-of-track mode and 10-second smooth fade-out
+- Dynamic Material You, AMOLED Pitch Black, blur backdrop, App Icon switcher, and customizable Home Screen widgets
+
+Privacy First
+- Zero analytics SDKs, zero telemetry, zero crash reporters, and zero ads
+- 100% offline local library and habit engine; network is only used if you configure your own media server or scrobbler
+- Licensed under GPL-3.0

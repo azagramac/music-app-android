@@ -1,0 +1,5 @@
+- Media3 ExoPlayer engine with 32-bit Float & Direct Bit-Perfect USB DAC output.
+- 64-bit Float 10-band Parametric EQ, AutoEQ presets, BS2B Crossfeed & Volume Boost.
+- FFmpeg decoders for FLAC, ALAC, WAV, AIFF, DSD, APE, WavPack, MIDI & CUE sheets.
+- Android Auto browse artwork, Hi-Res badges & live Bluetooth codec telemetry (LDAC/LHDC/aptX HD).
+- Optional Subsonic/Navidrome, Jellyfin & Ampache lossless streaming, offline cache & scrobbling.

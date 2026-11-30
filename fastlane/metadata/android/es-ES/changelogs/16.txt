@@ -1,0 +1,5 @@
+- Motor Media3 ExoPlayer con salida Float de 32 bits y modo directo Bit-Perfect USB.
+- EQ paramétrico de 10 bandas en 64 bits, presets AutoEQ, Crossfeed BS2B y Volume Boost.
+- Decodificación FFmpeg para FLAC, ALAC, WAV, AIFF, DSD, APE, WavPack, MIDI y hojas CUE.
+- Android Auto con carátulas completas, etiquetas Hi-Res y telemetría Bluetooth (LDAC/LHDC/aptX HD).
+- Streaming lossless opcional (Subsonic/Navidrome, Jellyfin, Ampache), caché offline y scrobbling.

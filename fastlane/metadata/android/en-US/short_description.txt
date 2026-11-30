@@ -1,1 +1,1 @@
-Modern open source local music player for Android
+Audiophile Hi-Res music player with 64-bit DSP, FFmpeg & Android Auto
