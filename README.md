@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/logo.svg" width="140" alt="Music Logo" />
+  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Music banner" />
   <br><br>
   <h1>Music / Música</h1>
   <p align="center">
