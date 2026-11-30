@@ -1,0 +1,33 @@
+Música (Music) es un reproductor de música audiófilo de código abierto para Android creado con Jetpack Compose, Material 3 Expressive y Media3 ExoPlayer. Combina reproducción local Bit-Perfect, un motor DSP interno en coma flotante de 64 bits, decodificadores FFmpeg Hi-Res integrados y streaming sin pérdida opcional desde tus propios servidores, sin rastreadores ni anuncios.
+
+Motor de Audio y DSP Float de 64 bits
+- Salida Float de 32 bits y enrutamiento directo Bit-Perfect para DACs USB en Android 14+
+- Ecualizador paramétrico ISO de 10 bandas en 64 bits con Auto-Preamp, limitador suave anti-clipping y dithering TPDF a 16 bits
+- Curvas AutoEQ integradas, Crossfeed BS2B para auriculares, balance estéreo de 24/32 bits y Volume Boost por hardware con avisos de seguridad
+- Diagnóstico en vivo de la Ruta de Señal (Fuente -> DSP/Transcodificación -> Dispositivo de salida)
+- Reproducción Gapless real, crossfade/automix configurable, audio offload y omisión de silencios
+
+Formatos Hi-Res y Hojas CUE
+- Decodificación FFmpeg integrada para FLAC, ALAC, WAV, AIFF, DSD (DSF/DFF), Monkey's Audio (APE), WavPack (WV), Dolby TrueHD, AC-3, E-AC-3, DTS, Opus, Ogg Vorbis, AAC, MP3, WMA y MIDI
+- División automática de imágenes de CD mediante hojas .cue e indexación multidisco
+
+Bluetooth Hi-Res y Android Auto
+- Telemetría en tiempo real de códecs Bluetooth A2DP (LDAC, LHDC, aptX HD, aptX Adaptive, LC3, Opus, AAC, SBC) con avisos de compresión con pérdida
+- Integración completa con Android Auto: carátulas en todas las pestañas, etiquetas Hi-Res, búsqueda por voz en español/inglés y reanudación automática configurable
+
+Servidores Propios y Scrobbling (Opcional)
+- Conexión a servidores Subsonic / Navidrome, Jellyfin y Ampache con streaming lossless crudo (format=raw)
+- Caché offline inteligente (512 MB a 5 GB) con precarga de la siguiente pista
+- Scrobbling en Subsonic/Navidrome, ListenBrainz, Last.fm y apps externas de Android
+
+Biblioteca, Letras e Interfaz Material 3 Expressive
+- Pestaña Inicio personalizada y mixes generados por IA 100% local y offline
+- Letras .lrc sincronizadas por línea y palabra, letras sobre la carátula y editor integrado
+- Explorador de carpetas, gestión de canciones ocultas y filtro de audios cortos
+- Temporizador inteligente con parada al finalizar la pista actual y fundido suave de 10 segundos
+- Material You dinámico, modo AMOLED negro puro, desenfoque en vivo, selector de icono de la app y widgets personalizables
+
+Privacidad Total
+- Cero SDKs de analítica, cero telemetría, cero informes de fallos y cero publicidad
+- Biblioteca local e IA 100% offline; la red solo se utiliza si configuras explícitamente tu servidor multimedia o scrobbler
+- Licencia libre GPL-3.0
