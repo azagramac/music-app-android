@@ -1,7 +1,7 @@
 <div align="center">
   <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Music banner" />
   <br><br>
-  <h1>Music / Música</h1>
+
   <p align="center">
     <img src="https://img.shields.io/badge/Version-v2.0.0-6750A4?style=for-the-badge" />
     <img src="https://img.shields.io/badge/Android-API%2024%2B%20(Android%2016%20Ready)-green?style=for-the-badge&logo=android&logoColor=white" />
