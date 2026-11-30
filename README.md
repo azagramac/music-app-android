@@ -47,6 +47,28 @@
 
 ---
 
+## 📱 Screenshots
+
+### Mobile
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/34e955d0-43cd-465c-939e-590b1a622ab1" width="22%" alt="Mobile.01" />
+  <img src="https://github.com/user-attachments/assets/e3ef5a87-3aec-4c1b-9ee9-91b904b07eb3" width="22%" alt="Mobile.02" />
+  <img src="https://github.com/user-attachments/assets/97f62a79-d79f-4cc0-a82d-e52fbfe0887f" width="22%" alt="Mobile.03" />
+  <img src="https://github.com/user-attachments/assets/1cd7a9b3-5575-412d-978d-2c87d00287f5" width="22%" alt="Settings.01" />
+  <img src="https://github.com/user-attachments/assets/10e601cd-3ec9-4dbf-99bb-53539b8a6b90" width="22%" alt="Settings.02" />
+  <img src="https://github.com/user-attachments/assets/5264758d-1f49-4a6e-b4e2-d763e009da1b" width="22%" alt="Settings.03" />
+  <img src="https://github.com/user-attachments/assets/1e119b81-ac03-4f6c-9ce3-4fdefbd9094e" width="22%" alt="Settings.04" />
+</p>
+
+### Android Auto
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/eb777e07-37c3-4889-a8f7-61c7447e97d0" width="45%" alt="Android Auto.01" />
+  <img src="https://github.com/user-attachments/assets/f683ec0e-5cfb-4d06-8eb4-97f2c286b298" width="45%" alt="Android Auto.02" />
+   <img src="https://github.com/user-attachments/assets/d07be823-6ee7-42a7-9810-b2736fbc4d36" width="45%" alt="Android Auto.03" />
+</p>
+
+---
+
 ## 📥 Download, Distribution & F-Droid Note
 
 - **GitHub Releases (Signed `arm64-v8a` APK + SHA-256)**: Download the latest signed release directly from [**GitHub Releases**](https://github.com/azagramac/music-app-android/releases/latest).
@@ -133,31 +155,6 @@ Music integrates Nothing's official `glyph-matrix-sdk-2.0.aar` via [`NothingGlyp
   - **Track Progress**: Illuminates real-time song progress along the rear C1 LED strip.
   - **Subtle Ambient Pulse**: Gently pulses during active playback and powers off cleanly on pause/stop.
 - **Smart Android Auto Suppression**: Automatically turns off and closes the Glyph session (`gm.turnOff()` + `gm.closeSession()`) whenever connected to Android Auto so rear phone LEDs never distract while driving, resuming automatically when switching back to headphones or speaker playback.
-
----
-
-## 📱 Screenshots
-
-> Drop your screenshots into [`docs/screenshots/`](docs/screenshots/) using the filenames below and remove the HTML comment markers (`<!--` and `-->`) to display the gallery:
-
-<!--
-<div align="center">
-  <table>
-    <tr>
-      <td align="center"><img src="docs/screenshots/home.png" width="190" alt="Home Dashboard" /><br><sub><b>Home / Inicio</b></sub></td>
-      <td align="center"><img src="docs/screenshots/player.png" width="190" alt="Full Player & Live Badges" /><br><sub><b>Now Playing &amp; Badges</b></sub></td>
-      <td align="center"><img src="docs/screenshots/cover_lyrics.png" width="190" alt="Cover Lyrics" /><br><sub><b>Cover &amp; Synced Lyrics</b></sub></td>
-      <td align="center"><img src="docs/screenshots/equalizer_dsp.png" width="190" alt="64-bit Float DSP & Equalizer" /><br><sub><b>64-bit DSP &amp; Volume Boost</b></sub></td>
-    </tr>
-    <tr>
-      <td align="center"><img src="docs/screenshots/signal_path.png" width="190" alt="Signal Path Diagnostics" /><br><sub><b>Signal Path</b></sub></td>
-      <td align="center"><img src="docs/screenshots/providers.png" width="190" alt="Self-Hosted Providers" /><br><sub><b>Subsonic / Jellyfin / Ampache</b></sub></td>
-      <td align="center"><img src="docs/screenshots/android_auto.png" width="190" alt="Android Auto" /><br><sub><b>Android Auto Hi-Res</b></sub></td>
-      <td align="center"><img src="docs/screenshots/about.png" width="190" alt="Settings & Customization" /><br><sub><b>Settings &amp; App Icons</b></sub></td>
-    </tr>
-  </table>
-</div>
--->
 
 ---
 
