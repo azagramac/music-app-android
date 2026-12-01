@@ -89,8 +89,8 @@ jobs:
           INPUT_TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
-          if [ -z "${VERSION}" ]; then
+          BASE_VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\([^"]*\)"[^"]*$/\1/')
+          if [ -z "${BASE_VERSION}" ]; then
             echo "::error::Unable to read versionName from app/build.gradle.kts"
             exit 1
           fi
@@ -111,39 +111,42 @@ jobs:
                 IS_PRERELEASE="true"
               fi
             elif [ "${IS_PRERELEASE}" = "true" ]; then
-              TAG="v${VERSION}-testing.${GITHUB_RUN_NUMBER}"
+              TAG="v${BASE_VERSION}-testing.${GITHUB_RUN_NUMBER}"
             else
-              TAG="v${VERSION}"
+              TAG="v${BASE_VERSION}"
             fi
           fi
 
+          EFFECTIVE_VERSION="${TAG#v}"
+          BASE_SEMVER="${EFFECTIVE_VERSION%%-*}"
           if [ "${IS_PRERELEASE}" = "true" ]; then
             MAKE_LATEST="false"
-            RELEASE_NAME="Music ${TAG} (Testing)"
-            APK_SUFFIX="-testing"
+            RELEASE_NAME="Music ${TAG}"
+            APK_FILENAME="music-v${BASE_SEMVER}-arm64-v8a-develop-${GITHUB_RUN_NUMBER}.apk"
           else
             MAKE_LATEST="true"
             RELEASE_NAME="Music ${TAG}"
-            APK_SUFFIX=""
+            APK_FILENAME="music-v${BASE_SEMVER}-arm64-v8a-release.apk"
           fi
 
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "version=${EFFECTIVE_VERSION}" >> "${GITHUB_OUTPUT}"
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
           echo "is_prerelease=${IS_PRERELEASE}" >> "${GITHUB_OUTPUT}"
           echo "make_latest=${MAKE_LATEST}" >> "${GITHUB_OUTPUT}"
           echo "release_name=${RELEASE_NAME}" >> "${GITHUB_OUTPUT}"
-          echo "apk_suffix=${APK_SUFFIX}" >> "${GITHUB_OUTPUT}"
+          echo "apk_filename=${APK_FILENAME}" >> "${GITHUB_OUTPUT}"
 
       - name: Build signed release APK
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon -PappVersionName="${VERSION}"
 
       - name: Verify APK signature & prepare release artifacts
         id: asset
         env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          APK_SUFFIX: ${{ steps.meta.outputs.apk_suffix }}
+          APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
         run: |
           set -euo pipefail
           SRC_APK="app/build/outputs/apk/release/Music-release.apk"
@@ -153,7 +156,7 @@ jobs:
           fi
 
           mkdir -p dist
-          OUT_APK="dist/Music-${VERSION}${APK_SUFFIX}-arm64-v8a-release.apk"
+          OUT_APK="dist/${APK_FILENAME}"
           cp "${SRC_APK}" "${OUT_APK}"
 
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" | sort -V | tail -n 1 || true)
