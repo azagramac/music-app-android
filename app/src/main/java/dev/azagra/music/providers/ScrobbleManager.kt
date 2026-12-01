@@ -205,7 +205,7 @@ object ScrobbleManager {
                 .post(form)
                 .build()
             httpClient.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
+                val body = resp.body.string()
                 if (!resp.isSuccessful) error("Last.fm HTTP ${resp.code}")
                 val obj = JsonParser.parseString(body).asJsonObject
                 if (obj.has("error")) {

@@ -55,7 +55,7 @@ class JellyfinClient(
                 .post(payload.toRequestBody("application/json".toMediaType()))
                 .build()
             httpClient.newCall(request).execute().use { response ->
-                val bodyStr = response.body?.string().orEmpty()
+                val bodyStr = response.body.string()
                 if (!response.isSuccessful) {
                     error("HTTP ${response.code}: ${response.message}")
                 }
@@ -77,15 +77,14 @@ class JellyfinClient(
 
     suspend fun testConnection(): Result<String> = withContext(Dispatchers.IO) {
         val tokenRes = authenticate()
-        if (tokenRes.isFailure) return@withContext Result.failure(tokenRes.exceptionOrNull()!!)
-        val token = tokenRes.getOrThrow()
+        val token = tokenRes.getOrElse { return@withContext Result.failure(it) }
         val base = baseHttpUrl ?: return@withContext Result.failure(IllegalStateException("Invalid URL"))
         runCatching {
             val url = base.newBuilder().addPathSegments("System/Info").build()
             val req = Request.Builder().url(url).header("Authorization", authHeader(token)).get().build()
             httpClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                val obj = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
+                val obj = JsonParser.parseString(resp.body.string()).asJsonObject
                 val name = obj.get("ServerName")?.asString ?: "Jellyfin"
                 val version = obj.get("Version")?.asString ?: ""
                 "$name $version".trim()
@@ -130,7 +129,7 @@ class JellyfinClient(
                 if (!resp.isSuccessful) {
                     return@withContext Result.failure(IllegalStateException("HTTP ${resp.code}: ${resp.message}"))
                 }
-                val root = JsonParser.parseString(resp.body?.string().orEmpty()).asJsonObject
+                val root = JsonParser.parseString(resp.body.string()).asJsonObject
                 val items = root.getAsJsonArray("Items") ?: return@withContext Result.success(songs)
                 if (items.size() == 0) {
                     return@withContext Result.success(songs.sortedBy { it.title.lowercase() })

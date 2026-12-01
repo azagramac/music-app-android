@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.player
 
 import android.Manifest
+import dev.azagra.music.core.runSafeUnit
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -1087,9 +1088,10 @@ fun FullPlayer(
     var runtimeBitrate by remember(song.id) { mutableStateOf(song.bitrate) }
 
     val playingFromContext = remember(song.id, playbackManager.activePlaylistId, playbackManager.activePlaylistName, playbackManager.activeCategory) {
+        val playlistName = playbackManager.activePlaylistName
         when {
             playbackManager.activePlaylistId == -300L -> context.getString(R.string.playing_from_search)
-            !playbackManager.activePlaylistName.isNullOrBlank() -> playbackManager.activePlaylistName!!
+            !playlistName.isNullOrBlank() -> playlistName
             playbackManager.activeCategory == "ALL" -> context.getString(R.string.tab_all)
             playbackManager.activeCategory == "FAVORITES" -> context.getString(R.string.tab_favorites)
             playbackManager.activeCategory == "HOME" || playbackManager.activeCategory == "RESUME" -> context.getString(R.string.tab_home)
@@ -1117,24 +1119,27 @@ fun FullPlayer(
                         if (runtimeBitrate == null) runtimeBitrate = (header.bitRateAsNumber * 1000).toInt()
                     }
                 } catch (_: Throwable) {
-                    try {
+                    runSafeUnit("PlayerComponents", "extractAudioFormatFallback") {
                         val extractor = android.media.MediaExtractor()
-                        extractor.setDataSource(song.path)
-                        for (i in 0 until extractor.trackCount) {
-                            val format = extractor.getTrackFormat(i)
-                            val mime = format.getString(android.media.MediaFormat.KEY_MIME)
-                            if (mime?.startsWith("audio/") == true) {
-                                if (runtimeSampleRate == null && format.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE)) {
-                                    runtimeSampleRate = format.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
+                        try {
+                            extractor.setDataSource(song.path)
+                            for (i in 0 until extractor.trackCount) {
+                                val format = extractor.getTrackFormat(i)
+                                val mime = format.getString(android.media.MediaFormat.KEY_MIME)
+                                if (mime?.startsWith("audio/") == true) {
+                                    if (runtimeSampleRate == null && format.containsKey(android.media.MediaFormat.KEY_SAMPLE_RATE)) {
+                                        runtimeSampleRate = format.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
+                                    }
+                                    if (runtimeBitrate == null && format.containsKey(android.media.MediaFormat.KEY_BIT_RATE)) {
+                                        runtimeBitrate = format.getInteger(android.media.MediaFormat.KEY_BIT_RATE)
+                                    }
+                                    break
                                 }
-                                if (runtimeBitrate == null && format.containsKey(android.media.MediaFormat.KEY_BIT_RATE)) {
-                                    runtimeBitrate = format.getInteger(android.media.MediaFormat.KEY_BIT_RATE)
-                                }
-                                break
                             }
+                        } finally {
+                            extractor.release()
                         }
-                        extractor.release()
-                    } catch (_: Throwable) {}
+                    }
                 }
             }
         }
@@ -2507,7 +2512,7 @@ fun FullPlayer(
                                             }
                                             3 -> showAddToPlaylistInPlayer = true
                                             4 -> {
-                                                try {
+                                                runSafeUnit("PlayerComponents", "shareSongFile") {
                                                     val file = File(song.path)
                                                     if (file.exists()) {
                                                         val contentUri = FileProvider.getUriForFile(
@@ -2522,7 +2527,7 @@ fun FullPlayer(
                                                         }
                                                         context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.option_share)))
                                                     }
-                                                } catch (_: Throwable) {}
+                                                }
                                             }
                                         }
                                     }

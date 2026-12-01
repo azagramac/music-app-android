@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import android.content.Intent
+import dev.azagra.music.core.runSafeUnit
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -180,12 +181,12 @@ class QuickPlayerActivity : ComponentActivity() {
             if (it.itemCount > 0) it.getItemAt(0).uri else null
         }
         if (uri != null) {
-            try {
+            runSafeUnit("QuickPlayerActivity", "grantUriPermission") {
                 grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {}
-            try {
+            }
+            runSafeUnit("QuickPlayerActivity", "takePersistableUriPermission") {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {}
+            }
         }
         val fullAppIntent = Intent(this, MainActivity::class.java).apply {
             action = intent?.action ?: Intent.ACTION_VIEW
@@ -202,13 +203,13 @@ class QuickPlayerActivity : ComponentActivity() {
             if (it.itemCount > 0) it.getItemAt(0).uri else null
         }
         if (uri != null) {
-            try {
+            runSafeUnit("QuickPlayerActivity", "grantUriPermission") {
                 grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {}
+            }
             // Take persistable permission if available
-            try {
+            runSafeUnit("QuickPlayerActivity", "takePersistableUriPermission") {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: Exception) {}
+            }
 
             currentUriState.value = uri
         }

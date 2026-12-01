@@ -1,5 +1,6 @@
 package dev.azagra.music.ui.activities
 import android.Manifest
+import dev.azagra.music.core.runSafeUnit
 import android.content.ContentUris
 import android.content.Intent
 import android.content.SharedPreferences
@@ -217,12 +218,12 @@ class MainActivity : AppCompatActivity() {
         if (intent?.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: intent.clipData?.let { if (it.itemCount > 0) it.getItemAt(0).uri else null }
             if (uri != null) {
-                try {
+                runSafeUnit("MainActivity", "grantUriPermission") {
                     grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (_: Exception) {}
-                try {
+                }
+                runSafeUnit("MainActivity", "takePersistableUriPermission") {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (_: Exception) {}
+                }
                 lifecycleScope.launch(Dispatchers.IO) {
                     try {
                         val song = SongResolver.resolveSongFromUri(this@MainActivity, uri)
@@ -1085,11 +1086,11 @@ fun MainScreen(
         }
     }
 
-    val vibrator = LocalContext.current.getSystemService(android.os.Vibrator::class.java)!!
+    val vibrator = LocalContext.current.getSystemService(android.os.Vibrator::class.java)
 
     val playNext = {
         if (settingsManager.isHapticVibrationEnabled) {
-            vibrator.triggerLightVibration()
+            vibrator?.triggerLightVibration()
         }
         playbackManager.playNextFromService()
         onCurrentSongChange(playbackManager.currentSong)
@@ -1141,7 +1142,7 @@ fun MainScreen(
 
     val playPrevious = {
         if (settingsManager.isHapticVibrationEnabled) {
-            vibrator.triggerLightVibration()
+            vibrator?.triggerLightVibration()
         }
         playbackManager.playPreviousFromService()
         onCurrentSongChange(playbackManager.currentSong)
@@ -2118,7 +2119,7 @@ fun MainScreen(
                                                 onSortClick = { showSortSheet = true },
                                                 onPlayClick = {
                                                     if (settingsManager.isHapticVibrationEnabled) {
-                                                        vibrator.triggerLightVibration()
+                                                        vibrator?.triggerLightVibration()
                                                     }
                                                     if (isCurrentListPlaying) {
                                                         if (isPlaying) playbackManager.pause() else playbackManager.resume()
@@ -2712,7 +2713,7 @@ fun MainScreen(
                                         isDarkTheme = isDarkThemeMini,
                                         onTogglePlay = { 
                                             if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator.triggerLightVibration()
+                                                vibrator?.triggerLightVibration()
                                             }
                                             if (isPlaying) playbackManager.pause() else playbackManager.resume()
                                              onIsPlayingChange(!isPlaying)
@@ -2808,7 +2809,7 @@ fun MainScreen(
                 },
                 onTogglePlay = { 
                     if (settingsManager.isHapticVibrationEnabled) {
-                        vibrator.triggerLightVibration()
+                        vibrator?.triggerLightVibration()
                     }
                     if (isPlaying) playbackManager.pause() else playbackManager.resume()
                     onIsPlayingChange(!isPlaying)
@@ -2988,9 +2989,10 @@ fun MainScreen(
         }
     }
 
-    if (showOptionsSheet && optionsSong != null) {
+    val currentOptionsSong = optionsSong
+    if (showOptionsSheet && currentOptionsSong != null) {
         SongOptionsBottomSheet(
-            song = optionsSong!!,
+            song = currentOptionsSong,
             onDismiss = { showOptionsSheet = false },
             onAddToPlaylistClick = { showMainAddToPlaylistDialog = true },
             onEditMetadataClick = {
@@ -3060,8 +3062,9 @@ fun MainScreen(
         )
     }
 
-    if (showDeleteDialog && songToDelete != null) {
-        val targetSong = songToDelete!!
+    val deleteTargetSong = songToDelete
+    if (showDeleteDialog && deleteTargetSong != null) {
+        val targetSong = deleteTargetSong
         val blurColors = rememberBlurSheetColors(targetSong)
 
         Dialog(
@@ -3157,8 +3160,9 @@ fun MainScreen(
         }
     }
 
-    if (showHideDialog && songToHide != null) {
-        val targetSong = songToHide!!
+    val hideTargetSong = songToHide
+    if (showHideDialog && hideTargetSong != null) {
+        val targetSong = hideTargetSong
         val blurColors = rememberBlurSheetColors(targetSong)
 
         Dialog(
@@ -3241,9 +3245,10 @@ fun MainScreen(
         }
     }
 
-    if (showMainAddToPlaylistDialog && optionsSong != null) {
+    val addPlaylistSong = optionsSong
+    if (showMainAddToPlaylistDialog && addPlaylistSong != null) {
         AddToPlaylistDialog(
-            song = optionsSong!!,
+            song = addPlaylistSong,
             viewModel = musicViewModel,
             playbackManager = playbackManager,
             onDismiss = { showMainAddToPlaylistDialog = false }
@@ -3357,7 +3362,7 @@ fun MainScreen(
                                 IconButton(
                                     onClick = {
                                         if (settingsManager.isHapticVibrationEnabled) {
-                                            vibrator.triggerLightVibration()
+                                            vibrator?.triggerLightVibration()
                                         }
                                         if (isDefaultSection) {
                                             onDefaultSectionTabChange("")

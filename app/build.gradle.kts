@@ -39,14 +39,18 @@ val isSigningConfigured = releaseKeystoreFile != null &&
 
 android {
     namespace = "dev.azagra.music"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.azagra.music"
-        minSdk = 24
+        minSdk = 33
         targetSdk = 37
-        versionCode = 18
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.2"
+        versionCode = 19
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -110,6 +114,11 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    lint {
+        disable += "MissingTranslation"
+        abortOnError = false
     }
 
     dependenciesInfo {

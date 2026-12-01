@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.viewmodels
 
 import android.app.Application
+import dev.azagra.music.core.runSafeUnit
 import android.app.RecoverableSecurityException
 import android.content.IntentSender
 import android.database.ContentObserver
@@ -594,9 +595,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                             val fileName = File(song.path).name
                             val fileInSaf = tree.findFile(fileName)
                             if (fileInSaf?.delete() == true) {
-                                try {
+                                runSafeUnit("MusicViewModel", "deleteMediaStoreEntryAfterSaf") {
                                     context.contentResolver.delete(song.uri, null, null)
-                                } catch (_: Exception) {}
+                                }
                                 true
                             } else false
                         } else false
@@ -616,9 +617,9 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 try {
                     val file = File(song.path)
                     if (file.exists() && file.delete()) {
-                        try {
+                        runSafeUnit("MusicViewModel", "deleteMediaStoreEntryAfterFile") {
                             context.contentResolver.delete(song.uri, null, null)
-                        } catch (_: Exception) {}
+                        }
                         true
                     } else false
                 } catch (_: Exception) {

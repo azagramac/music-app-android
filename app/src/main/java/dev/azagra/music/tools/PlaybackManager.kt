@@ -1,6 +1,7 @@
 package dev.azagra.music.tools
 
 import android.content.*
+import dev.azagra.music.core.runSafeUnit
 import android.content.IntentFilter
 import android.os.Build
 import android.util.Log
@@ -669,10 +670,10 @@ class PlaybackManager private constructor(private val context: Context) {
         if (sessionId == 0) return
 
         try {
-            try {
+            runSafeUnit("PlaybackManager", "releasePreviousVisualizer") {
                 visualizer?.enabled = false
                 visualizer?.release()
-            } catch (_: Throwable) {}
+            }
             visualizer = null
 
             visualizer = Visualizer(sessionId).apply {
@@ -738,10 +739,10 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     fun stopVisualizer() {
-        try {
+        runSafeUnit("PlaybackManager", "stopVisualizer") {
             visualizer?.enabled = false
             visualizer?.release()
-        } catch (_: Throwable) {}
+        }
         visualizer = null
         val resetData = FloatArray(48) { 0.1f }
         lastMagnitudes = resetData
@@ -983,7 +984,7 @@ class PlaybackManager private constructor(private val context: Context) {
         val next = getNextSong()
         val prev = getPreviousSong()
         managerScope.launch(Dispatchers.IO) {
-            try {
+            runSafeUnit("PlaybackManager", "preloadSurroundingArtwork") {
                 val imageLoader = coil.Coil.imageLoader(context)
                 val displayWidth = context.resources.displayMetrics.widthPixels
                 listOfNotNull(next, prev).distinctBy { it.id }.forEach { s ->
@@ -995,7 +996,7 @@ class PlaybackManager private constructor(private val context: Context) {
                         .build()
                     imageLoader.enqueue(request)
                 }
-            } catch (_: Exception) {}
+            }
         }
     }
 
@@ -1428,13 +1429,13 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun getSavedCustomPresets(): List<Pair<String, String>> {
         val result = mutableListOf<Pair<String, String>>()
-        try {
+        runSafeUnit("PlaybackManager", "parseCustomEqPresets") {
             val json = org.json.JSONArray(settings.customEqPresetsJson)
             for (i in 0 until json.length()) {
                 val obj = json.getJSONObject(i)
                 result.add(obj.getString("name") to obj.getString("levels"))
             }
-        } catch (_: Exception) {}
+        }
         return result
     }
 

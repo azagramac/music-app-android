@@ -1,0 +1,5 @@
+- Actualización de librerías y SDKs: Jetpack Compose BOM 2026.11.01, Material 3 1.5.0 estable, OkHttp 5.5.1, minSdk 33 (Android 13+) y compileSdk 37.1.
+- Corregido el error 401 al abrir la app con servidores remotos cifrados (Jellyfin/Subsonic/Ampache) mediante auto-desbloqueo transparente con Android Keystore, manteniendo huella/contraseña en acciones sensibles (editar servidores, scrobbling, seguridad y backups).
+- Manejo de errores endurecido: eliminados los 35 operadores !! y los 44 catch silenciosos mediante runSafeCatching/runSafeUnit (sin tragar CancellationException) y cierre seguro de recursos nativos en finally.
+- SettingsManager dividido en 5 stores por dominio (Audio, Apariencia, Biblioteca, Widgets y Scrobbling) con 100% de compatibilidad con ajustes existentes.
+- Mejoras de CI/CD: análisis estático con Android Lint en GitHub Actions y generación automática de notas de release desde los commits reales.

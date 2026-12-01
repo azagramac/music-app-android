@@ -1,6 +1,6 @@
 # Music (`dev.azagra.music`) — Technical & Architecture Reference
 
-This document provides a complete architectural and module-level reference for **Music** (`v2.0.0`, `versionCode = 16`), covering all **101 main Kotlin source files**, Android manifest components, audio/DSP signal pipeline, Room database schema, remote streaming/scrobbling clients, Jetpack Compose UI layers, Gradle tasks, and the **9 JVM unit test suites (32 tests)**.
+This document provides a complete architectural and module-level reference for **Music** (`v2.0.3`, `versionCode = 19`), covering all **112 main Kotlin source files**, Android manifest components, audio/DSP signal pipeline, security vault, domain settings stores, Room database schema, remote streaming/scrobbling clients, Jetpack Compose UI layers, Gradle/CI tasks, and the **12 JVM unit test suites (47 tests)**.
 
 ---
 
@@ -68,11 +68,13 @@ dev.azagra.music/
 │   ├── OutputConfigurationUtils.kt
 │   ├── ParametricEqPresets.kt
 │   └── ReverbEffect.kt
+├── core/                           # Safe execution & error-handling policy (never swallows CancellationException)
+│   └── SafeExecution.kt
 ├── data/                           # Room 3 SQLite database (v8), entities & DAOs
 │   └── MusicDatabase.kt
 ├── hardware/                       # Optional hardware integrations
 │   └── NothingGlyphController.kt
-├── providers/                      # Self-hosted streaming clients, SimpleCache & scrobbling
+├── providers/                      # Self-hosted streaming clients, shared OkHttp pool, SimpleCache & scrobbling
 │   ├── AmpacheClient.kt
 │   ├── JellyfinClient.kt
 │   ├── ProvidersManager.kt
@@ -80,7 +82,19 @@ dev.azagra.music/
 │   ├── RemoteLibraryRepository.kt
 │   ├── RemoteProviderConfig.kt
 │   ├── ScrobbleManager.kt
+│   ├── SharedHttpClient.kt
 │   └── SubsonicClient.kt
+├── security/                       # Optional AES-256-GCM credential vault, Keystore auto-unlock, biometrics & cleartext guard
+│   ├── BiometricPromptHelper.kt
+│   ├── CredentialCrypto.kt
+│   ├── CredentialVault.kt
+│   └── NetworkSecurityHelper.kt
+├── settings/                       # Domain-scoped settings stores backing SettingsManager
+│   ├── AppearanceSettingsStore.kt
+│   ├── AudioSettingsStore.kt
+│   ├── LibrarySettingsStore.kt
+│   ├── ScrobbleSettingsStore.kt
+│   └── WidgetSettingsStore.kt
 ├── tools/                          # MediaLibraryService, playback orchestrator, scanner, CUE parser, icons & widgets
 │   ├── AppIconManager.kt
 │   ├── ArtworkContentProvider.kt
@@ -167,7 +181,8 @@ dev.azagra.music/
 |---|---|---|
 | `RemoteProviderConfig.kt` | `ProviderType`, `RemoteProviderConfig`, `LocalStorageVolume` | Configuration models for `SUBSONIC`, `JELLYFIN`, and `AMPACHE` servers (`preferRawLossless = true` by default) |
 | `ProvidersManager.kt` | `ProvidersManager` | Persists configured remote servers, credentials, and active state |
-| `SubsonicClient.kt` | `SubsonicClient` | OpenSubsonic / Navidrome REST client (`stream.view?format=raw`, `getCoverArt.view`, `scrobble.view`, `star.view` / `unstar.view`) |
+| `SharedHttpClient.kt` | `SharedHttpClient` | Shared `OkHttpClient` (`5.5.1`) connection pool with `CleartextGuardInterceptor` reused across all remote clients and scrobblers |
+| `SubsonicClient.kt` | `SubsonicClient` | OpenSubsonic / Navidrome REST client with paginated `search3.view` + bounded concurrent fallback, `getScanStatus.view` incremental check, `stream.view?format=raw`, `getCoverArt.view`, `scrobble.view`, and `star.view` / `unstar.view` |
 | `JellyfinClient.kt` | `JellyfinClient` | Jellyfin Audio library, lossless direct streaming, and cover art client |
 | `AmpacheClient.kt` | `AmpacheClient` | Ampache handshake auth, catalog sync, and raw stream client |
 | `RemoteLibraryRepository.kt` | `RemoteLibraryRepository` | Synchronizes and caches remote server catalogs as unified `Song` items |
@@ -183,11 +198,12 @@ dev.azagra.music/
 | `ai/model/AiModels.kt` | `TimeOfDay`, `DayType`, `MixCategory`, `SongInteraction`, `AiMix` | Domain models for local listening context and generated mixes |
 | `ai/storage/AiTelemetryStorage.kt` | `AiTelemetryStorage` | Stores local skip/completion/play-time interactions on-device with full reset support |
 
-### 4.4 Persistence (`dev.azagra.music.data`)
+### 4.4 Persistence, Security, Core & Domain Settings (`data`, `security`, `core`, `settings`)
 
-`MusicDatabase.kt` defines Room 3 database `music_database` (`version = 8`, `exportSchema = true`, auto-migrations `5 → 6 → 7 → 8`):
-- **Entities**: `SongOverride` (`song_overrides`), `Playlist` (`playlists`), `PlaylistSong` (`playlist_songs` with `CASCADE` foreign key and explicit `position`), `PlaybackStats` (`playback_stats`).
-- **DAOs**: `SongOverrideDao`, `PlaylistDao`, `PlaybackStatsDao`.
+- **`data/MusicDatabase.kt`**: Room 3 database `music_database` (`version = 8`, `exportSchema = true`, auto-migrations `5 → 6 → 7 → 8`), entities `SongOverride`, `Playlist`, `PlaylistSong`, `PlaybackStats`, and DAOs `SongOverrideDao`, `PlaylistDao`, `PlaybackStatsDao`.
+- **`security/`**: `CredentialCrypto.kt` (AES-256-GCM + PBKDF2-HMAC-SHA256 + pure-Kotlin RFC 4648 Base64), `CredentialVault.kt` (encrypted secrets at rest, transparent Android Keystore runtime auto-unlock for cold start / Android Auto, and `isSensitiveVerifiedFlow` biometric/password gate for sensitive UI actions), `BiometricPromptHelper.kt` (`VaultUnlockDialog`), and `NetworkSecurityHelper.kt` (`CleartextGuardInterceptor` allowing HTTPS + private LAN/Tailscale/localhost while blocking public HTTP).
+- **`core/SafeExecution.kt`**: Centralized `runSafeCatching`, `runSafeOrNull`, `runSafeOrDefault`, and `runSafeUnit` helpers that always rethrow `CancellationException` / `Error` and log warnings via `Log.w` instead of swallowing failures silently.
+- **`settings/`**: 5 cohesive domain stores (`AudioSettingsStore`, `AppearanceSettingsStore`, `LibrarySettingsStore`, `WidgetSettingsStore`, `ScrobbleSettingsStore`) sharing the `"music_settings"` `SharedPreferences` file and exposed through the thin `SettingsManager` facade.
 
 ### 4.5 Services, Media Scanner & Utilities (`dev.azagra.music.tools`)
 
@@ -198,7 +214,7 @@ dev.azagra.music/
 | `MusicProvider.kt` | `MusicProvider`, `UriTypeAdapter` | Scans `MediaStore`, custom SAF/folder filters, `.cue` sheets, WAV metadata, and JSON library cache; merges local overrides and remote repositories |
 | `ArtworkContentProvider.kt` | `ArtworkContentProvider` | Serves `content://dev.azagra.music.artwork/song/<id>` covers with bounded `384×384` JPEG disk cache for Android Auto browse tabs |
 | `CueSheetParser.kt` & `CharsetUtils.kt` | `CueSheetParser`, `ParsedCueSheet`, `ParsedCueTrack`, `CharsetUtils` | Parses single-file `.cue` sheets into virtual clipped `Song` tracks and resolves UTF-8/BOM/Windows-1252/Shift-JIS text encodings |
-| `SettingsManager.kt` | `SettingsManager` | Reactive `SharedPreferences` store (`mutableStateOf`) for audio engine flags, short-track duration filter, hidden songs/folders, theme/blur, app icon key, last seen changelog version, and Android Auto / Glyph preferences |
+| `SettingsManager.kt` | `SettingsManager` | Thin delegation facade over the 5 domain stores in `dev.azagra.music.settings` (`audio`, `appearance`, `library`, `widgets`, `scrobble`) preserving 100% key and API backwards compatibility |
 | `AppIconManager.kt` | `AppIconManager` | Toggles launcher `<activity-alias>` components (`default`, `dynamic`, `mono_white`, `mono_black`) via `PackageManager` |
 | `ChangelogManager.kt` | `ChangelogManager` | Reads offline release notes from `assets/changelogs/<versionCode>.txt` with automatic fallback to the latest bundled changelog |
 | `LyricsStorageManager.kt` | `LyricsStorageManager`, `LyricBackupItem` | Discovers external `.lrc` files, persists custom edited lyrics, and exports/imports JSON lyrics backups |
@@ -260,26 +276,30 @@ dev.azagra.music/
 
 ---
 
-## 6. Build System & Custom Gradle Tasks (`app/build.gradle.kts`)
+## 6. Build System, Lint & Custom Gradle Tasks (`app/build.gradle.kts`)
 
-- **Namespace & ID**: `dev.azagra.music` (`versionCode = 16`, `versionName = "2.0.0"`, `archivesName = "Music"`).
-- **SDK & Java**: `minSdk = 24`, `compileSdk = 37`, `targetSdk = 37`, `JavaVersion.VERSION_21`, core library desugaring enabled (`desugar_jdk_libs_nio:2.1.5`).
-- **ABI & Shrinking**: Restricted to `arm64-v8a`; `release` enables R8 (`isMinifyEnabled = true`), resource shrinking (`isShrinkResources = true`), and disables dependency metadata blocks (`includeInApk = false`, `includeInBundle = false`) plus baseline ART profile tasks for deterministic builds.
-- **`copyChangelogs` Task (hooked to `preBuild`)**: Scans `fastlane/metadata/android/en-US/changelog/*.txt`, picks the highest numeric `<versionCode>.txt` (currently `16.txt`), and copies it into `app/src/main/assets/changelogs/` (gitignored) so `ChangelogManager` can display offline update notes with zero network calls.
+- **Namespace & ID**: `dev.azagra.music` (`versionCode = 19`, `versionName = "2.0.3"`, `archivesName = "Music"`).
+- **SDK & Java**: `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37`, `JavaVersion.VERSION_21`, core library desugaring enabled (`desugar_jdk_libs_nio:2.1.5`).
+- **ABI, Shrinking & Baseline Profiles**: Restricted to `arm64-v8a`; `release` enables R8 (`isMinifyEnabled = true`), resource shrinking (`isShrinkResources = true`), ART Baseline Profiles (for faster cold starts and smoother scrolling), fail-fast release signing, and disables dependency metadata blocks (`includeInApk = false`, `includeInBundle = false`).
+- **Static Analysis & CI**: `.github/workflows/release.yml` runs `:app:lintRelease` (uploading HTML/XML Lint reports), `:app:assembleRelease`, `apksigner` verification, commit-based release notes generation, GitHub Releases publishing, and Telegram delivery.
+- **`copyChangelogs` Task (hooked to `preBuild`)**: Scans `fastlane/metadata/android/en-US/changelog/*.txt`, picks the highest numeric `<versionCode>.txt` (currently `19.txt`), and copies it into `app/src/main/assets/changelogs/` (gitignored) so `ChangelogManager` can display offline update notes with zero network calls.
 
 ---
 
 ## 7. Automated JVM Unit Test Suites (`app/src/test/`)
 
-Run all **32 unit tests** across the **9 suites** with `./gradlew testDebugUnitTest`:
+Run all **47 unit tests** across the **12 suites** with `./gradlew testDebugUnitTest`:
 
 | Test Suite | Tests | Coverage Focus |
 |---|---:|---|
-| `tools/AndroidAutoSessionTest.kt` | 10 | Android Auto browse tree IDs, Spanish/English voice query normalization, Auto-only Hi-Res/Hi-Fi subtitle badges, and `ArtworkContentProvider` URI generation |
+| `tools/AndroidAutoSessionTest.kt` | 12 | Android Auto browse tree IDs, Spanish/English voice query normalization, Auto-only Hi-Res/Hi-Fi subtitle badges, and `ArtworkContentProvider` URI generation |
 | `audio/HiResDspAudioProcessorTest.kt` | 6 | 64-bit Float biquad EQ filtering, zero-bypass (`NOT_SET`) when flat/disabled, Auto-Preamp soft limiter anti-clipping, BS2B crossfeed, and 16/24/32-bit PCM handling |
-| `audio/OutputConfigurationUtilsTest.kt` | 3 | Signal Path classification (Bit-Perfect USB verdict, float transcoding, sample-rate downsampling detection) |
+| `core/SafeExecutionTest.kt` | 5 | `runSafeCatching` / `runSafeOrDefault` / `runSafeOrNull` logging, strict rethrow of `CancellationException` and JVM `Error`s |
+| `audio/OutputConfigurationUtilsTest.kt` | 4 | Signal Path classification (Bit-Perfect USB verdict, float transcoding, sample-rate downsampling detection) and `DirectOutputAudioSink` reflection fallback |
+| `security/CredentialSecurityTest.kt` | 4 | AES-256-GCM + PBKDF2-HMAC-SHA256 round-trip, wrong-password/AAD rejection, and `NetworkSecurityHelper` cleartext policy |
 | `providers/AudioCodecAndProvidersTest.kt` | 3 | Container/codec inspection (ALAC vs AAC in `.m4a`, DSD/FLAC Hi-Res badges) and remote provider raw stream URLs |
 | `providers/ScrobbleManagerTest.kt` | 3 | Scrobble threshold rules (50% duration / 4-minute cap), metadata sanitization, and multi-target dispatch |
+| `settings/SettingsStoresTest.kt` | 3 | Domain settings stores defaults, numeric clamping (`crossfeedMode`, `autoResumeDelaySeconds`, `nothingGlyphMode`, `remoteAudioCacheSizeMb`), sorting fallbacks, and duration filtering |
 | `tools/CueSheetParserTest.kt` | 2 | Single-file `.cue` sheet parsing, `INDEX 01` frame-to-millisecond math, `PERFORMER`, and `REM DISCNUMBER` |
 | `CharsetUtilsTest.kt` | 2 | BOM & legacy encoding detection (`UTF-8`, `Windows-1252`, `ISO-8859-1`) for `.lrc` and `.cue` files |
 | `WavMetadataTest.kt` | 2 | RIFF/WAV `LIST INFO` and embedded ID3v2 tag extraction |

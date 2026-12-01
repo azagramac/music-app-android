@@ -58,7 +58,7 @@ class SubsonicClient(
         return runCatching {
             val request = Request.Builder().url(url).get().build()
             httpClient.newCall(request).execute().use { response ->
-                val bodyStr = response.body?.string().orEmpty()
+                val bodyStr = response.body.string()
                 if (!response.isSuccessful) {
                     error("HTTP ${response.code}: ${response.message}")
                 }
@@ -135,8 +135,8 @@ class SubsonicClient(
                     "getAlbumList2.view",
                     mapOf("type" to "alphabeticalByName", "size" to pageSize.toString(), "offset" to offset.toString()),
                 )
-                if (res.isFailure) {
-                    return@withContext Result.failure(res.exceptionOrNull()!!)
+                res.exceptionOrNull()?.let { err ->
+                    return@withContext Result.failure(err)
                 }
                 val albumArray = res.getOrThrow().asJsonObject
                     .getAsJsonObject("albumList2")

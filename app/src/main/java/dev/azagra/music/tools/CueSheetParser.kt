@@ -54,14 +54,15 @@ object CueSheetParser {
         val tracks = mutableListOf<ParsedCueTrack>()
 
         fun flushCurrentTrack() {
-            if (inTrack && currentTrackNum > 0 && currentTrackIndex01 != null) {
+            val startMs = currentTrackIndex01
+            if (inTrack && currentTrackNum > 0 && startMs != null) {
                 tracks.add(
                     ParsedCueTrack(
                         trackNumber = currentTrackNum,
                         title = currentTrackTitle?.takeIf { it.isNotBlank() } ?: "Track $currentTrackNum",
                         performer = currentTrackPerformer,
                         fileName = currentFile,
-                        startMs = currentTrackIndex01!!,
+                        startMs = startMs,
                     )
                 )
             }

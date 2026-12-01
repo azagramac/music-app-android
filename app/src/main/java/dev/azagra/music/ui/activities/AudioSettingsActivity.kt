@@ -334,12 +334,14 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
         val coroutineScope = rememberCoroutineScope()
         val credentialVault = remember { CredentialVault.getInstance(context) }
         val isVaultLocked by credentialVault.isLockedFlow.collectAsStateWithLifecycle()
+        val isSensitiveVerified by credentialVault.isSensitiveVerifiedFlow.collectAsStateWithLifecycle()
+        val requiresVaultAuth = isVaultLocked || (credentialVault.isEncryptionEnabled && !isSensitiveVerified)
         var showScrobbleUnlock by remember { mutableStateOf(false) }
 
-        var lbToken by remember(isVaultLocked) { mutableStateOf(playbackManager.listenBrainzToken) }
-        var lfmApiKey by remember(isVaultLocked) { mutableStateOf(settingsManager.lastFmApiKey) }
-        var lfmSecret by remember(isVaultLocked) { mutableStateOf(settingsManager.lastFmApiSecret) }
-        var lfmUser by remember(isVaultLocked) { mutableStateOf(settingsManager.lastFmUsername) }
+        var lbToken by remember(requiresVaultAuth) { mutableStateOf(if (requiresVaultAuth) "" else playbackManager.listenBrainzToken) }
+        var lfmApiKey by remember(requiresVaultAuth) { mutableStateOf(if (requiresVaultAuth) "" else settingsManager.lastFmApiKey) }
+        var lfmSecret by remember(requiresVaultAuth) { mutableStateOf(if (requiresVaultAuth) "" else settingsManager.lastFmApiSecret) }
+        var lfmUser by remember(requiresVaultAuth) { mutableStateOf(settingsManager.lastFmUsername) }
         var lfmPass by remember { mutableStateOf("") }
         var isLoggingIn by remember { mutableStateOf(false) }
 
@@ -404,7 +406,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             onCheckedChange = { playbackManager.updateScrobbleBroadcastEnabled(it) }
                         )
                     }
-                    if (isVaultLocked) {
+                    if (requiresVaultAuth) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.errorContainer,
@@ -447,7 +449,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     OutlinedTextField(
                         value = lbToken,
                         onValueChange = { lbToken = it },
-                        enabled = !isVaultLocked,
+                        enabled = !requiresVaultAuth,
                         label = { Text(stringResource(R.string.listenbrainz_token_label)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
@@ -502,7 +504,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
-                            enabled = !isVaultLocked && !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank() && lfmUser.isNotBlank() && lfmPass.isNotBlank(),
+                            enabled = !requiresVaultAuth && !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank() && lfmUser.isNotBlank() && lfmPass.isNotBlank(),
                             onClick = {
                                 isLoggingIn = true
                                 coroutineScope.launch {
@@ -526,7 +528,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
             confirmButton = {
                 Button(
                     onClick = {
-                        if (!isVaultLocked) {
+                        if (!requiresVaultAuth) {
                             playbackManager.updateListenBrainzToken(lbToken)
                         }
                         showScrobbleDialog = false

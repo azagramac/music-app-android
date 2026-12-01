@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import android.os.Bundle
+import dev.azagra.music.core.runSafeUnit
 import android.content.Intent
 import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
@@ -283,10 +284,21 @@ fun SettingsScreen(
     val isEncryptionEnabled by credentialVault.isEncryptionEnabledFlow.collectAsStateWithLifecycle()
     val isBiometricEnabled by credentialVault.isBiometricEnabledFlow.collectAsStateWithLifecycle()
     val isVaultLocked by credentialVault.isLockedFlow.collectAsStateWithLifecycle()
+    val isSensitiveVerified by credentialVault.isSensitiveVerifiedFlow.collectAsStateWithLifecycle()
+    val requiresVaultAuth = isVaultLocked || (isEncryptionEnabled && !isSensitiveVerified)
     var showEnableEncryptionDialog by remember { mutableStateOf(false) }
     var showManageEncryptionDialog by remember { mutableStateOf(false) }
     var showVaultUnlockDialog by remember { mutableStateOf(false) }
+    var pendingVaultAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showDisableEncryptionDialog by remember { mutableStateOf(false) }
+    val runWithVaultAuth: (() -> Unit) -> Unit = { action ->
+        if (credentialVault.isLocked || credentialVault.needsSensitiveAuth) {
+            pendingVaultAction = action
+            showVaultUnlockDialog = true
+        } else {
+            action()
+        }
+    }
 
     // ─── Section 7: Sistema y Acerca de ───
     var isHapticVibrationEnabled by remember { mutableStateOf(settingsManager.isHapticVibrationEnabled) }
@@ -395,12 +407,12 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         uri?.let {
-            try {
+            runSafeUnit("SettingsActivity", "takeBackupPersistablePermission") {
                 context.contentResolver.takePersistableUriPermission(
                     it,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-            } catch (_: Exception) {}
+            }
             settingsManager.autoSyncBackupUri = it.toString()
             autoSyncBackupUri = it.toString()
             scope.launch {
@@ -681,8 +693,14 @@ fun SettingsScreen(
                 ProvidersManager.getInstance(context).reloadFromVault()
                 PlaybackManager.getInstance(context).refreshCredentialsFromVault()
                 Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                val action = pendingVaultAction
+                pendingVaultAction = null
+                action?.invoke()
             },
-            onDismiss = { showVaultUnlockDialog = false },
+            onDismiss = {
+                showVaultUnlockDialog = false
+                pendingVaultAction = null
+            },
         )
     }
 
@@ -739,9 +757,9 @@ fun SettingsScreen(
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!errorText.isNullOrBlank()) {
+                    errorText?.takeIf { it.isNotBlank() }?.let { message ->
                         Text(
-                            text = errorText!!,
+                            text = message,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -845,16 +863,17 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = stringResource(
-                            if (isVaultLocked) R.string.credential_encryption_desc_locked
+                            if (requiresVaultAuth) R.string.credential_encryption_desc_locked
                             else R.string.credential_encryption_desc_unlocked
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (isVaultLocked) {
+                    if (requiresVaultAuth) {
                         Button(
                             onClick = {
                                 showManageEncryptionDialog = false
+                                pendingVaultAction = { showManageEncryptionDialog = true }
                                 showVaultUnlockDialog = true
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -979,9 +998,9 @@ fun SettingsScreen(
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!errorText.isNullOrBlank()) {
+                    errorText?.takeIf { it.isNotBlank() }?.let { message ->
                         Text(
-                            text = errorText!!,
+                            text = message,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -1808,7 +1827,7 @@ fun SettingsScreen(
                 section = backupSectionTitle,
                 icon = Icons.Default.CloudDownload,
                 keywords = listOf("export", "exportar", "backup", "copia", "seguridad", "guardar"),
-                onClick = { exportLauncher.launch("playlists_backup.json") }
+                onClick = { runWithVaultAuth { exportLauncher.launch("playlists_backup.json") } }
             ),
             SearchableSetting(
                 id = "import_playlists",
@@ -1817,7 +1836,7 @@ fun SettingsScreen(
                 section = backupSectionTitle,
                 icon = Icons.Default.Refresh,
                 keywords = listOf("import", "importar", "restore", "restaurar", "backup", "cargar"),
-                onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
+                onClick = { runWithVaultAuth { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) } }
             ),
             SearchableSetting(
                 id = "auto_sync_backup",
@@ -2526,7 +2545,7 @@ fun SettingsScreen(
                             supportingText = stringResource(R.string.export_playlists_desc),
                             icon = Icons.Default.CloudDownload,
                             position = SectionPosition.FIRST,
-                            onClick = { exportLauncher.launch("playlists_backup.json") }
+                            onClick = { runWithVaultAuth { exportLauncher.launch("playlists_backup.json") } }
                         )
 
                         SettingsPreferenceItem(
@@ -2534,7 +2553,7 @@ fun SettingsScreen(
                             supportingText = stringResource(R.string.import_playlists_desc),
                             icon = Icons.Default.Refresh,
                             position = SectionPosition.MIDDLE,
-                            onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) }
+                            onClick = { runWithVaultAuth { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) } }
                         )
 
                         val hasExportDestination = !autoSyncBackupUri.isNullOrBlank()

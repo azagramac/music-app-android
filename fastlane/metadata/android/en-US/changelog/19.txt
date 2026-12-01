@@ -1,0 +1,5 @@
+- Upgraded core UI and networking stack: Jetpack Compose BOM 2026.11.01, stable Material 3 1.5.0, OkHttp 5.5.1, minSdk 33 (Android 13+), and compileSdk 37.1.
+- Fixed HTTP 401 on cold start with encrypted remote providers (Jellyfin/Subsonic/Ampache) via transparent Android Keystore auto-unlock while keeping biometric/password verification for sensitive actions (server edits, scrobbling credentials, security settings, and backups).
+- Hardened error handling across the app: eliminated all 35 !! non-null assertions, replaced all 44 empty silent catch blocks with runSafeCatching/runSafeUnit (never swallowing CancellationException), and ensured MediaMetadataRetriever/MediaExtractor native releases in finally blocks.
+- Refactored SettingsManager into 5 domain stores under dev.azagra.music.settings (Audio, Appearance, Library, Widgets, Scrobble) with full SharedPreferences backwards compatibility.
+- Improved CI/CD pipeline: added Android Lint static analysis with artifact uploads and automated GitHub Release notes generated directly from git commits.

@@ -181,9 +181,9 @@ fun VaultUnlockDialog(
                     isError = errorMessage != null,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (!errorMessage.isNullOrBlank()) {
+                errorMessage?.takeIf { it.isNotBlank() }?.let { message ->
                     Text(
-                        text = errorMessage!!,
+                        text = message,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )

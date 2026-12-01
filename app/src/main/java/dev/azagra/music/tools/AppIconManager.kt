@@ -1,6 +1,7 @@
 package dev.azagra.music.tools
 
 import android.content.ComponentName
+import dev.azagra.music.core.runSafeUnit
 import android.content.Context
 import android.content.pm.PackageManager
 
@@ -22,13 +23,13 @@ object AppIconManager {
         val packageName = context.packageName
 
         // Ensure main activity component remains enabled
-        try {
+        runSafeUnit("AppIconManager", "enableMainActivity") {
             pm.setComponentEnabledSetting(
                 ComponentName(packageName, "$packageName.ui.activities.MainActivity"),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
                 PackageManager.DONT_KILL_APP
             )
-        } catch (_: Exception) {}
+        }
 
         // Enable chosen alias and disable the others
         ALIAS_MAP.forEach { (key, aliasClass) ->
@@ -37,13 +38,13 @@ object AppIconManager {
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             }
-            try {
+            runSafeUnit("AppIconManager", "setIconAlias($aliasClass)") {
                 pm.setComponentEnabledSetting(
                     ComponentName(packageName, aliasClass),
                     targetState,
                     PackageManager.DONT_KILL_APP
                 )
-            } catch (_: Exception) {}
+            }
         }
 
         SettingsManager.getInstance(context).appIcon = iconKey

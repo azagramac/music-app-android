@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import android.content.Context
+import dev.azagra.music.core.runSafeUnit
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -148,21 +149,20 @@ fun WidgetCustomizationScreen(
     var widgetVinylCover by remember { mutableStateOf(settingsManager.widgetVinylCover) }
 
     // Toggle for live preview between Light and Dark mode
+    val systemDarkForPreview = isSystemInDarkTheme()
     var previewIsNight by remember {
-        mutableStateOf(
-            (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        )
+        mutableStateOf(systemDarkForPreview)
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun notifyWidgetUpdate() {
-        try {
+        runSafeUnit("WidgetCustomizationActivity", "notifyWidgetUpdate") {
             val serviceIntent = Intent(context, MusicService::class.java).apply {
                 action = MusicService.ACTION_UPDATE_WIDGET
             }
             context.startService(serviceIntent)
-        } catch (_: Exception) {}
+        }
 
         val broadcastIntent = Intent("dev.azagra.music.WIDGET_UPDATE").apply {
             `package` = context.packageName

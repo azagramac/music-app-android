@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import android.content.Context
+import dev.azagra.music.core.runSafeUnit
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -397,8 +398,7 @@ fun FontCustomizationScreen(
         }
     }
 
-    if (fontToDelete != null) {
-        val target = fontToDelete!!
+    fontToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { fontToDelete = null },
             title = {
@@ -762,14 +762,14 @@ private fun FontPreferenceRow(
 private fun getFileNameFromUri(context: Context, uri: Uri): String? {
     var result: String? = null
     if (uri.scheme == "content") {
-        try {
+        runSafeUnit("FontCustomizationActivity", "queryFontDisplayName") {
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (nameIndex != -1 && cursor.moveToFirst()) {
                     result = cursor.getString(nameIndex)
                 }
             }
-        } catch (_: Exception) {}
+        }
     }
     if (result == null) {
         result = uri.path?.let { File(it).name }
