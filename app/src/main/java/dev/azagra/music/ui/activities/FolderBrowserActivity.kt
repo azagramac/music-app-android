@@ -166,10 +166,11 @@ fun FolderBrowserScreen(
 
     // Contenido del directorio actual
     val dirContents = remember(currentDir) {
-        if (currentDir == null) {
+        val dir = currentDir
+        if (dir == null) {
             null
         } else {
-            val file = File(currentDir!!)
+            val file = File(dir)
             if (!file.isDirectory) {
                 null
             } else {
@@ -209,13 +210,14 @@ fun FolderBrowserScreen(
     }
 
     val navigateUp: () -> Unit = {
-        if (currentDir != null) {
-            val isAtRootVolume = storageVolumes.any { it.path == currentDir }
+        val dir = currentDir
+        if (dir != null) {
+            val isAtRootVolume = storageVolumes.any { it.path == dir }
             if (isAtRootVolume) {
                 currentDir = null
             } else {
-                val parent = File(currentDir!!).parent
-                if (parent == null || !storageVolumes.any { currentDir!!.startsWith(it.path) && parent.startsWith(it.path) }) {
+                val parent = File(dir).parent
+                if (parent == null || !storageVolumes.any { dir.startsWith(it.path) && parent.startsWith(it.path) }) {
                     currentDir = null
                 } else {
                     currentDir = parent
@@ -236,17 +238,17 @@ fun FolderBrowserScreen(
         topBar = {
             TopAppBar(
                 title = {
+                    val dir = currentDir
                     Column {
                         Text(
-                            text = if (currentDir == null) stringResource(R.string.manage_audio_folders)
-                            else currentDir!!.substringAfterLast("/"),
+                            text = dir?.substringAfterLast("/") ?: stringResource(R.string.manage_audio_folders),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Bold
                         )
-                        if (currentDir != null) {
+                        if (dir != null) {
                             Text(
-                                text = currentDir!!,
+                                text = dir,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -278,8 +280,9 @@ fun FolderBrowserScreen(
             )
         },
         floatingActionButton = {
-            if (currentDir != null) {
-                val currentFile = File(currentDir!!)
+            val dir = currentDir
+            if (dir != null) {
+                val currentFile = File(dir)
                 val currentName = currentFile.name
                 ExtendedFloatingActionButton(
                     onClick = {
@@ -537,8 +540,9 @@ fun FolderBrowserScreen(
                 }
             }
         } else {
+            val activeDir = currentDir ?: return@Scaffold
             val (subdirs, songs) = dirContents ?: (emptyList<Pair<String, String>>() to emptyList())
-            val currentFile = remember(currentDir) { File(currentDir!!) }
+            val currentFile = remember(activeDir) { File(activeDir) }
             val currentName = remember(currentFile) { currentFile.name }
             val isCurrentExcluded = isFolderExcluded(currentName, currentDir, hiddenFolders)
 

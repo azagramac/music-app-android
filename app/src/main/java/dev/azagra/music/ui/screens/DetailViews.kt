@@ -97,7 +97,7 @@ fun PlaylistDetailView(
 ) {
     val playbackManager = PlaybackManager.getInstance(LocalContext.current)
     val settingsManager = SettingsManager.getInstance(LocalContext.current)
-    val vibrator = LocalContext.current.getSystemService(Vibrator::class.java)!!
+    val vibrator = LocalContext.current.getSystemService(Vibrator::class.java)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var showPlaylistOptions by remember { mutableStateOf(false) }
@@ -378,7 +378,7 @@ fun PlaylistDetailView(
                                 )
                             }
                             if (settingsManager.isHapticVibrationEnabled) {
-                                vibrator.triggerLightVibration()
+                                vibrator?.triggerLightVibration()
                             }
                             if (isCurrentPlaylistPlaying) {
                                 if (isPlaying) playbackManager.pause() else playbackManager.resume()
@@ -735,7 +735,7 @@ fun AlbumDetailView(
     val context = LocalContext.current
     val playbackManager = PlaybackManager.getInstance(context)
     val settingsManager = SettingsManager.getInstance(context)
-    val vibrator = context.getSystemService(Vibrator::class.java)!!
+    val vibrator = context.getSystemService(Vibrator::class.java)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val isPlaying = playbackManager.isPlaying
@@ -808,16 +808,17 @@ fun AlbumDetailView(
     }
 
     val displayedSongs = remember(songs, selectedAlbumName) {
-        if (selectedAlbumName == null) {
+        val selected = selectedAlbumName
+        if (selected == null) {
             songs
-        } else if (selectedAlbumName == "__SINGLES__") {
+        } else if (selected == "__SINGLES__") {
             songs.filter {
                 it.album.isBlank() ||
                 it.album.equals("<unknown>", ignoreCase = true) ||
                 it.album.equals("unknown", ignoreCase = true)
             }
         } else {
-            songs.filter { it.album.trim().equals(selectedAlbumName!!.trim(), ignoreCase = true) }
+            songs.filter { it.album.trim().equals(selected.trim(), ignoreCase = true) }
         }
     }
 
@@ -1103,7 +1104,7 @@ fun AlbumDetailView(
                                 )
                             }
                             if (settingsManager.isHapticVibrationEnabled) {
-                                vibrator.triggerLightVibration()
+                                vibrator?.triggerLightVibration()
                             }
                             if (isCurrentPlayingInSelection) {
                                 if (isPlaying) playbackManager.pause() else playbackManager.resume()
@@ -1237,7 +1238,7 @@ fun AlbumDetailView(
                                         activeControlsPrimary = activeControlsPrimary,
                                         onClick = {
                                             if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator.triggerLightVibration()
+                                                vibrator?.triggerLightVibration()
                                             }
                                             selectedAlbumName = null
                                         }
@@ -1260,7 +1261,7 @@ fun AlbumDetailView(
                                         activeControlsPrimary = activeControlsPrimary,
                                         onClick = {
                                             if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator.triggerLightVibration()
+                                                vibrator?.triggerLightVibration()
                                             }
                                             selectedAlbumName = if (isSelected) null else albumItem.name
                                         }
@@ -1292,7 +1293,7 @@ fun AlbumDetailView(
                                         activeControlsPrimary = activeControlsPrimary,
                                         onClick = {
                                             if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator.triggerLightVibration()
+                                                vibrator?.triggerLightVibration()
                                             }
                                             selectedAlbumName = null
                                         }
@@ -1316,7 +1317,7 @@ fun AlbumDetailView(
                                         activeControlsPrimary = activeControlsPrimary,
                                         onClick = {
                                             if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator.triggerLightVibration()
+                                                vibrator?.triggerLightVibration()
                                             }
                                             selectedAlbumName = if (isSelected) null else albumItem.name
                                         }
@@ -1338,7 +1339,7 @@ fun AlbumDetailView(
                                             activeControlsPrimary = activeControlsPrimary,
                                             onClick = {
                                                 if (settingsManager.isHapticVibrationEnabled) {
-                                                    vibrator.triggerLightVibration()
+                                                    vibrator?.triggerLightVibration()
                                                 }
                                                 selectedAlbumName = if (isSelected) null else "__SINGLES__"
                                             }
@@ -1704,7 +1705,7 @@ fun FolderDetailView(
     val context = LocalContext.current
     val playbackManager = PlaybackManager.getInstance(context)
     val settingsManager = SettingsManager.getInstance(context)
-    val vibrator = context.getSystemService(Vibrator::class.java)!!
+    val vibrator = context.getSystemService(Vibrator::class.java)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val isPlaying = playbackManager.isPlaying
@@ -1959,7 +1960,7 @@ fun FolderDetailView(
                                 )
                             }
                             if (settingsManager.isHapticVibrationEnabled) {
-                                vibrator.triggerLightVibration()
+                                vibrator?.triggerLightVibration()
                             }
                             if (isCurrentFolderPlaying) {
                                 if (isPlaying) playbackManager.pause() else playbackManager.resume()

@@ -1,6 +1,8 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package dev.azagra.music.tools
 
+import dev.azagra.music.core.runSafeUnit
+
 import android.app.*
 import android.app.UiModeManager
 import android.content.*
@@ -422,9 +424,9 @@ class MusicService : MediaLibraryService() {
                             val speed = pm.playbackSpeed
                             val pitch = pm.playbackPitch
                             if (speed != 1.0f || pitch != 1.0f) {
-                                try {
+                                runSafeUnit("MusicService", "applyPlaybackParameters") {
                                     player.playbackParameters = PlaybackParameters(speed, pitch)
-                                } catch (_: Throwable) {}
+                                }
                             }
                             val startPlay = pendingStartPlayOnReady
                             if (startPlay) {
@@ -1297,19 +1299,19 @@ class MusicService : MediaLibraryService() {
             ACTION_DISMISS -> {
                 isNotificationDismissed = true
                 pauseTimeoutJob?.cancel()
-                try {
+                runSafeUnit("MusicService", "pausePlayersOnDismiss") {
                     exoPlayer?.pause()
                     secondaryPlayer?.pause()
-                } catch (_: Exception) {}
+                }
                 val pm = PlaybackManager.getInstance(applicationContext)
                 pm.updatePlayingState(false)
                 pm.savePlaybackState(wasPlaying = false)
                 stopWidgetUpdateTimer()
                 stopForeground(STOP_FOREGROUND_REMOVE)
-                try {
+                runSafeUnit("MusicService", "cancelNotification") {
                     val notificationManager = getSystemService(NotificationManager::class.java)
                     notificationManager?.cancel(1)
-                } catch (_: Exception) {}
+                }
                 updatePlaybackState()
                 stopSelf()
             }
@@ -1342,19 +1344,19 @@ class MusicService : MediaLibraryService() {
         if (shouldStopOnClose || !playing) {
             isNotificationDismissed = true
             pauseTimeoutJob?.cancel()
-            try {
+            runSafeUnit("MusicService", "pausePlayersOnStop") {
                 exoPlayer?.pause()
                 secondaryPlayer?.pause()
-            } catch (_: Exception) {}
+            }
             val pm = PlaybackManager.getInstance(applicationContext)
             pm.updatePlayingState(false)
             pm.savePlaybackState(wasPlaying = false)
             stopWidgetUpdateTimer()
             stopForeground(STOP_FOREGROUND_REMOVE)
-            try {
+            runSafeUnit("MusicService", "cancelNotification") {
                 val notificationManager = getSystemService(NotificationManager::class.java)
                 notificationManager?.cancel(1)
-            } catch (_: Exception) {}
+            }
             updatePlaybackState()
             stopSelf()
             return
@@ -2536,8 +2538,9 @@ class MusicService : MediaLibraryService() {
             val sessionPendingIntent = PendingIntent.getActivity(
                 this, 0, sessionIntent, PendingIntent.FLAG_IMMUTABLE
             )
+            val adapter = musicPlayerAdapter ?: return
             val initialLayout = buildCustomLayout()
-            val newSession = MediaLibrarySession.Builder(this, musicPlayerAdapter!!, librarySessionCallback)
+            val newSession = MediaLibrarySession.Builder(this, adapter, librarySessionCallback)
                 .setSessionActivity(sessionPendingIntent)
                 .setCustomLayout(initialLayout)
                 .setMediaButtonPreferences(initialLayout)
@@ -2566,10 +2569,10 @@ class MusicService : MediaLibraryService() {
         currentAudioDeviceInfo = null
         currentDirectOutputActive = false
         PlaybackManager.getInstance(applicationContext).updateOutputConfiguration(null)
-        try {
+        runSafeUnit("MusicService", "releasePrimaryPlayer") {
             exoPlayer?.stop()
             exoPlayer?.release()
-        } catch (_: Exception) {}
+        }
         exoPlayer = null
         primaryRenderersFactory = null
         primaryTrackSelector = null
@@ -2577,10 +2580,10 @@ class MusicService : MediaLibraryService() {
 
     private fun releaseSecondaryPlayer() {
         isSecondaryPrepared = false
-        try {
+        runSafeUnit("MusicService", "releaseSecondaryPlayer") {
             secondaryPlayer?.stop()
             secondaryPlayer?.release()
-        } catch (_: Exception) {}
+        }
         secondaryPlayer = null
         secondaryRenderersFactory = null
         secondaryTrackSelector = null
@@ -2841,13 +2844,13 @@ class MusicService : MediaLibraryService() {
 
                 isSecondaryPrepared = true
 
-                try {
+                runSafeUnit("MusicService", "applySecondaryPlaybackParameters") {
                     val speed = playbackManager.playbackSpeed
                     val pitch = playbackManager.playbackPitch
                     if (speed != 1.0f || pitch != 1.0f) {
                         sec.playbackParameters = PlaybackParameters(speed, pitch)
                     }
-                } catch (_: Throwable) {}
+                }
 
                 sec.play()
 
@@ -2918,10 +2921,10 @@ class MusicService : MediaLibraryService() {
                 applyBalance(playbackManager.balance)
                 exoPlayer?.repeatMode = if (playbackManager.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 
-                try {
+                runSafeUnit("MusicService", "releaseSwappedPlayer") {
                     oldPlayer?.stop()
                     oldPlayer?.release()
-                } catch (_: Exception) {}
+                }
 
                 isCrossfading = false
                 playbackManager.isTransitioning = false
@@ -2983,30 +2986,33 @@ class MusicService : MediaLibraryService() {
 
         val scheme = song.uri.scheme?.lowercase()
         if (bitmap == null && scheme != "http" && scheme != "https" && scheme != "rtsp") {
-            try {
+            runSafeUnit("MusicService", "loadEmbeddedAlbumArt") {
                 val retriever = MediaMetadataRetriever()
-                if (song.uri.scheme == "file" && song.path.isNotBlank() && java.io.File(song.path).exists()) {
-                    retriever.setDataSource(song.path)
-                } else {
-                    retriever.setDataSource(this, song.uri)
+                try {
+                    if (song.uri.scheme == "file" && song.path.isNotBlank() && java.io.File(song.path).exists()) {
+                        retriever.setDataSource(song.path)
+                    } else {
+                        retriever.setDataSource(this, song.uri)
+                    }
+                    val pic = retriever.embeddedPicture
+                    if (pic != null) {
+                        val boundsOpts = android.graphics.BitmapFactory.Options().apply {
+                            inJustDecodeBounds = true
+                        }
+                        android.graphics.BitmapFactory.decodeByteArray(pic, 0, pic.size, boundsOpts)
+                        var inSample = 1
+                        while (boundsOpts.outWidth / (inSample * 2) >= 1024 && boundsOpts.outHeight / (inSample * 2) >= 1024) {
+                            inSample *= 2
+                        }
+                        val decodeOpts = android.graphics.BitmapFactory.Options().apply {
+                            inSampleSize = inSample
+                        }
+                        bitmap = android.graphics.BitmapFactory.decodeByteArray(pic, 0, pic.size, decodeOpts)
+                    }
+                } finally {
+                    retriever.release()
                 }
-                val pic = retriever.embeddedPicture
-                retriever.release()
-                if (pic != null) {
-                    val boundsOpts = android.graphics.BitmapFactory.Options().apply {
-                        inJustDecodeBounds = true
-                    }
-                    android.graphics.BitmapFactory.decodeByteArray(pic, 0, pic.size, boundsOpts)
-                    var inSample = 1
-                    while (boundsOpts.outWidth / (inSample * 2) >= 1024 && boundsOpts.outHeight / (inSample * 2) >= 1024) {
-                        inSample *= 2
-                    }
-                    val decodeOpts = android.graphics.BitmapFactory.Options().apply {
-                        inSampleSize = inSample
-                    }
-                    bitmap = android.graphics.BitmapFactory.decodeByteArray(pic, 0, pic.size, decodeOpts)
-                }
-            } catch (_: Exception) {}
+            }
         }
 
         return bitmap
@@ -3025,10 +3031,10 @@ class MusicService : MediaLibraryService() {
             isNotificationDismissed = true
             abandonAudioFocus()
             stopForeground(STOP_FOREGROUND_REMOVE)
-            try {
+            runSafeUnit("MusicService", "cancelNotification") {
                 val notificationManager = getSystemService(NotificationManager::class.java)
                 notificationManager?.cancel(1)
-            } catch (_: Exception) {}
+            }
             stopSelf()
         }
 
@@ -3169,15 +3175,15 @@ class MusicService : MediaLibraryService() {
         PlaybackManager.getInstance(applicationContext).isTransitioning = false
         monitorJob?.cancel()
 
-        try {
+        runSafeUnit("MusicService", "resetPlayerPosition") {
             exoPlayer?.seekTo(0L)
-        } catch (_: Exception) {}
-        try {
+        }
+        runSafeUnit("MusicService", "pausePrimaryPlayer") {
             exoPlayer?.pause()
-        } catch (_: Exception) {}
-        try {
+        }
+        runSafeUnit("MusicService", "pauseSecondaryPlayer") {
             secondaryPlayer?.pause()
-        } catch (_: Exception) {}
+        }
 
         PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
         updatePlaybackState()
@@ -3190,10 +3196,10 @@ class MusicService : MediaLibraryService() {
             delay(PAUSE_TIMEOUT_MS)
             isNotificationDismissed = true
             stopForeground(STOP_FOREGROUND_REMOVE)
-            try {
+            runSafeUnit("MusicService", "cancelNotification") {
                 val notificationManager = getSystemService(NotificationManager::class.java)
                 notificationManager?.cancel(1)
-            } catch (_: Exception) {}
+            }
             stopSelf()
         }
 
@@ -3285,14 +3291,14 @@ class MusicService : MediaLibraryService() {
                 }
             }
 
-            try {
+            runSafeUnit("MusicService", "scanGlobalLyricsDir") {
                 val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
                 val globalLyrics = File(musicDir, "Lyrics")
                 if (globalLyrics.isDirectory) {
                     possibleLrcFiles.add(File(globalLyrics, "$baseName.lrc"))
                     possibleLrcFiles.add(File(globalLyrics, "$baseName.LRC"))
                 }
-            } catch (_: Exception) {}
+            }
 
             val lrcFile = possibleLrcFiles.firstOrNull { it.exists() && it.isFile }
 
@@ -3510,7 +3516,7 @@ class MusicService : MediaLibraryService() {
 
     private fun broadcastMediaMetadata(song: Song?, isPlaying: Boolean) {
         if (song == null) return
-        try {
+        runSafeUnit("MusicService", "broadcastMediaMetadata") {
             val dur = if (song.duration > 0) song.duration else duration().toLong().coerceAtLeast(0L)
             val pos = currentPosition().toLong().coerceAtLeast(0L)
             val metaIntent = Intent("com.android.music.metachanged").apply {
@@ -3542,7 +3548,7 @@ class MusicService : MediaLibraryService() {
                 putExtra("scrobbling_source", packageName)
             }
             sendBroadcast(stateIntent)
-        } catch (_: Exception) {}
+        }
     }
 
     fun currentSong(): Song? {
@@ -3703,13 +3709,13 @@ class MusicService : MediaLibraryService() {
         effectTransitionJob?.cancel()
         spatialRampJob?.cancel()
         pauseTimeoutJob?.cancel()
-        try {
+        runSafeUnit("MusicService", "stopPlayersOnDestroy") {
             PlaybackManager.getInstance(applicationContext).savePlaybackState(wasPlaying = false)
             exoPlayer?.volume = 0f
             secondaryPlayer?.volume = 0f
             exoPlayer?.stop()
             secondaryPlayer?.stop()
-        } catch (_: Exception) {}
+        }
         try {
             equalizer?.release()
             bassBoost?.release()
@@ -3726,9 +3732,9 @@ class MusicService : MediaLibraryService() {
         releasePrimaryPlayer()
         releaseSecondaryPlayer()
         mediaSession?.let {
-            try {
+            runSafeUnit("MusicService", "removeMediaSession") {
                 removeSession(it)
-            } catch (_: Exception) {}
+            }
             it.release()
         }
         mediaSession = null
@@ -3736,10 +3742,10 @@ class MusicService : MediaLibraryService() {
         musicPlayerAdapter = null
         serviceScope.cancel()
         abandonAudioFocus()
-        try {
+        runSafeUnit("MusicService", "cancelNotificationOnDestroy") {
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager?.cancel(1)
-        } catch (_: Exception) {}
+        }
         super.onDestroy()
     }
 

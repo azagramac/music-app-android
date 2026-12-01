@@ -1,6 +1,7 @@
 package dev.azagra.music.tools
 
 import android.Manifest
+import dev.azagra.music.core.runSafeUnit
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
@@ -241,13 +242,16 @@ class MusicProvider(private val context: Context) {
 
                 // If MediaStore duration is missing/zero, attempt extraction directly
                 if (duration <= 0L && file.exists()) {
-                    try {
+                    runSafeUnit("MusicProvider", "extractFallbackDuration") {
                         val retriever = MediaMetadataRetriever()
-                        retriever.setDataSource(file.absolutePath)
-                        duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                        discTagStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
-                        retriever.release()
-                    } catch (_: Throwable) {}
+                        try {
+                            retriever.setDataSource(file.absolutePath)
+                            duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            discTagStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER)
+                        } finally {
+                            retriever.release()
+                        }
+                    }
                 }
 
                 if (title.isBlank() || title.equals("<unknown>", ignoreCase = true)) {
@@ -462,7 +466,7 @@ class MusicProvider(private val context: Context) {
 
         val audioFolderUriStr = settingsManager.musicFolderUri
         if (!audioFolderUriStr.isNullOrBlank()) {
-            try {
+            runSafeUnit("MusicProvider", "scanCustomAudioFolder") {
                 val customFolder = if (audioFolderUriStr.startsWith("/")) {
                     File(audioFolderUriStr)
                 } else {
@@ -475,7 +479,7 @@ class MusicProvider(private val context: Context) {
                     }
                 }
                 if (customFolder != null && customFolder.exists()) scanDirForMissing(customFolder)
-            } catch (_: Exception) {}
+            }
         }
 
         if (missingFiles.isNotEmpty()) {
@@ -492,9 +496,9 @@ class MusicProvider(private val context: Context) {
                 }
             }
             if (missingPaths.isNotEmpty()) {
-                try {
+                runSafeUnit("MusicProvider", "scanMissingMediaFiles") {
                     MediaScannerConnection.scanFile(context, missingPaths.toTypedArray(), null, null)
-                } catch (_: Exception) {}
+                }
             }
         }
 

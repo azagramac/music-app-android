@@ -638,11 +638,11 @@ private fun RemoteServerEditorDialog(
                     }
                 }
 
-                if (!testStatus.isNullOrBlank()) {
+                testStatus?.takeIf { it.isNotBlank() }?.let { status ->
                     Text(
-                        text = testStatus!!,
+                        text = status,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (testStatus!!.startsWith("Error") || testStatus!!.startsWith("Connection failed")) {
+                        color = if (status.startsWith("Error") || status.startsWith("Connection failed")) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.primary

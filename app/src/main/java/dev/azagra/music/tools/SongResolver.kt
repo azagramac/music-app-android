@@ -1,6 +1,7 @@
 package dev.azagra.music.tools
 
 import android.content.ContentUris
+import dev.azagra.music.core.runSafeUnit
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -112,7 +113,7 @@ object SongResolver {
 
         var resolvedPath: String = if (scheme == "file") uri.path ?: "" else ""
         if (resolvedPath.isEmpty() && scheme == "content") {
-            try {
+            runSafeUnit("SongResolver", "queryContentPath") {
                 context.contentResolver.query(uri, arrayOf(MediaStore.Audio.Media.DATA), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) {
                         val idx = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
@@ -122,7 +123,7 @@ object SongResolver {
                         }
                     }
                 }
-            } catch (_: Throwable) {}
+            }
         }
 
         val resolvedFile = resolvedPath.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() && it.canRead() }

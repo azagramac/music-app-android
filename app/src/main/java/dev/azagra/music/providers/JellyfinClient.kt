@@ -77,8 +77,7 @@ class JellyfinClient(
 
     suspend fun testConnection(): Result<String> = withContext(Dispatchers.IO) {
         val tokenRes = authenticate()
-        if (tokenRes.isFailure) return@withContext Result.failure(tokenRes.exceptionOrNull()!!)
-        val token = tokenRes.getOrThrow()
+        val token = tokenRes.getOrElse { return@withContext Result.failure(it) }
         val base = baseHttpUrl ?: return@withContext Result.failure(IllegalStateException("Invalid URL"))
         runCatching {
             val url = base.newBuilder().addPathSegments("System/Info").build()

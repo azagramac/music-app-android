@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import android.content.Context
+import dev.azagra.music.core.runSafeUnit
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -156,12 +157,12 @@ fun WidgetCustomizationScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun notifyWidgetUpdate() {
-        try {
+        runSafeUnit("WidgetCustomizationActivity", "notifyWidgetUpdate") {
             val serviceIntent = Intent(context, MusicService::class.java).apply {
                 action = MusicService.ACTION_UPDATE_WIDGET
             }
             context.startService(serviceIntent)
-        } catch (_: Exception) {}
+        }
 
         val broadcastIntent = Intent("dev.azagra.music.WIDGET_UPDATE").apply {
             `package` = context.packageName

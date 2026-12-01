@@ -1,6 +1,7 @@
 package dev.azagra.music.tools
 
 import android.app.PendingIntent
+import dev.azagra.music.core.runSafeUnit
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -412,19 +413,22 @@ class MusicWidgetProvider : AppWidgetProvider() {
             }
 
             if (bitmap == null) {
-                try {
+                runSafeUnit("MusicWidgetProvider", "extractEmbeddedArt") {
                     val retriever = MediaMetadataRetriever()
-                    if (song.uri.scheme == "file" && song.path.isNotBlank() && java.io.File(song.path).exists()) {
-                        retriever.setDataSource(song.path)
-                    } else {
-                        retriever.setDataSource(context, song.uri)
+                    try {
+                        if (song.uri.scheme == "file" && song.path.isNotBlank() && java.io.File(song.path).exists()) {
+                            retriever.setDataSource(song.path)
+                        } else {
+                            retriever.setDataSource(context, song.uri)
+                        }
+                        val pic = retriever.embeddedPicture
+                        if (pic != null) {
+                            bitmap = BitmapFactory.decodeByteArray(pic, 0, pic.size)
+                        }
+                    } finally {
+                        retriever.release()
                     }
-                    val pic = retriever.embeddedPicture
-                    retriever.release()
-                    if (pic != null) {
-                        bitmap = BitmapFactory.decodeByteArray(pic, 0, pic.size)
-                    }
-                } catch (_: Exception) {}
+                }
             }
 
             return bitmap

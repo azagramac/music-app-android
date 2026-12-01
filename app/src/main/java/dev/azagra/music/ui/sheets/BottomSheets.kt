@@ -913,9 +913,10 @@ fun QueueBottomSheet(
         }
     )
 
-    if (showOptionsSheet && optionsSong != null) {
+    val selectedOptionsSong = optionsSong
+    if (showOptionsSheet && selectedOptionsSong != null) {
         SongOptionsBottomSheet(
-            song = optionsSong!!,
+            song = selectedOptionsSong,
             onDismiss = { showOptionsSheet = false },
             onAddToPlaylistClick = { 
                 showOptionsSheet = false
@@ -932,24 +933,24 @@ fun QueueBottomSheet(
         )
     }
 
-    if (showAddToPlaylist && optionsSong != null) {
+    if (showAddToPlaylist && selectedOptionsSong != null) {
         AddToPlaylistDialog(
-            song = optionsSong!!,
+            song = selectedOptionsSong,
             viewModel = musicViewModel,
             playbackManager = playbackManager,
             onDismiss = { showAddToPlaylist = false }
         )
     }
 
-    if (showEditSheet && optionsSong != null) {
+    if (showEditSheet && selectedOptionsSong != null) {
         EditSongBottomSheet(
-            song = optionsSong!!,
+            song = selectedOptionsSong,
             onDismiss = { showEditSheet = false },
             onRestore = {
                 musicViewModel.restoreOriginalMetadata(
-                    song = optionsSong!!,
+                    song = selectedOptionsSong,
                     onSuccess = {
-                        val updatedSong = musicViewModel.allSongs.find { it.id == optionsSong!!.id }
+                        val updatedSong = musicViewModel.allSongs.find { it.id == selectedOptionsSong.id }
                         if (updatedSong != null) {
                             playbackManager.updateSongMetadata(updatedSong)
                         }
@@ -960,19 +961,19 @@ fun QueueBottomSheet(
             },
             onSave = { updatedTitle, updatedArtist, updatedAlbum, updatedGenre, updatedCoverUri ->
                 musicViewModel.updateMetadata(
-                    song = optionsSong!!,
+                    song = selectedOptionsSong,
                     title = updatedTitle,
                     artist = updatedArtist,
                     album = updatedAlbum,
                     genre = updatedGenre,
                     coverUri = updatedCoverUri,
                     onSuccess = {
-                        val updatedSong = optionsSong!!.copy(
+                        val updatedSong = selectedOptionsSong.copy(
                             title = updatedTitle,
                             artist = updatedArtist,
                             album = updatedAlbum,
                             genre = updatedGenre,
-                            coverUrl = updatedCoverUri?.toString() ?: optionsSong!!.coverUrl
+                            coverUrl = updatedCoverUri?.toString() ?: selectedOptionsSong.coverUrl
                         )
                         playbackManager.updateSongMetadata(updatedSong)
                         Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()

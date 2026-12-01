@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import android.os.Bundle
+import dev.azagra.music.core.runSafeUnit
 import android.content.Intent
 import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
@@ -406,12 +407,12 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         uri?.let {
-            try {
+            runSafeUnit("SettingsActivity", "takeBackupPersistablePermission") {
                 context.contentResolver.takePersistableUriPermission(
                     it,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
-            } catch (_: Exception) {}
+            }
             settingsManager.autoSyncBackupUri = it.toString()
             autoSyncBackupUri = it.toString()
             scope.launch {
@@ -756,9 +757,9 @@ fun SettingsScreen(
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!errorText.isNullOrBlank()) {
+                    errorText?.takeIf { it.isNotBlank() }?.let { message ->
                         Text(
-                            text = errorText!!,
+                            text = message,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -997,9 +998,9 @@ fun SettingsScreen(
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (!errorText.isNullOrBlank()) {
+                    errorText?.takeIf { it.isNotBlank() }?.let { message ->
                         Text(
-                            text = errorText!!,
+                            text = message,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
