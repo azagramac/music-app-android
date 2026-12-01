@@ -1,0 +1,5 @@
+- Optional AES-256-GCM + PBKDF2-SHA256 credential encryption with password verification & biometric unlock.
+- Excluded server/scrobble credentials from cloud backup & device transfer.
+- Blocked public cleartext HTTP with local HTTP & Subsonic legacy auth warnings.
+- Restricted exported MediaSession onConnect & ArtworkContentProvider callers.
+- Replaced Monero (XMR) donation option with Tron (TRX).

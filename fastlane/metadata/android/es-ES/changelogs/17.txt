@@ -1,0 +1,5 @@
+- Cifrado opcional AES-256-GCM + PBKDF2-SHA256 de credenciales con verificación de contraseña y biometría.
+- Exclusión de credenciales de servidores y scrobbling del backup en la nube y transferencia.
+- Bloqueo de HTTP público en claro con avisos en HTTP local y auth clásica de Subsonic.
+- Restricción de acceso en MediaSession (onConnect) y ArtworkContentProvider.
+- Sustitución de Monero (XMR) por Tron (TRX) en Acerca de.
