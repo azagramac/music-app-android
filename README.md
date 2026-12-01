@@ -4,7 +4,7 @@
 
   <p align="center">
     <a href="https://github.com/azagramac/music-app-android/releases/latest">
-      <img src="https://img.shields.io/github/v/release/azagramac/music-app-android?include_prereleases&sort=semver&style=for-the-badge&logo=github&label=Release&color=A92D63" alt="Latest GitHub Release" />
+      <img src="https://img.shields.io/github/v/release/azagramac/music-app-android?sort=semver&style=for-the-badge&logo=github&label=Release&color=A92D63" alt="Latest GitHub Release" />
     </a>
     <a href="https://github.com/azagramac/music-app-android/actions/workflows/release.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/azagramac/music-app-android/release.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=Release%20CI" alt="Release CI Status" />

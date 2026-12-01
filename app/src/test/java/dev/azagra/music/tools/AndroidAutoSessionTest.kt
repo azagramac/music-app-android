@@ -138,4 +138,84 @@ class AndroidAutoSessionTest {
         assertFalse(MusicService.resolveAndroidAutoActive(uiModeCar = false, hasLiveCarControllers = true, clearedByExitOrHeadset = true))
         assertTrue(MusicService.resolveAndroidAutoActive(uiModeCar = true, hasLiveCarControllers = false, clearedByExitOrHeadset = true))
     }
+
+    @Test
+    fun mediaSessionControllerAccessAllowsTrustedAndRejectsUnknownThirdParty() {
+        assertTrue(
+            MusicService.isAllowedController(
+                ownPackage = "dev.azagra.music",
+                callerPackage = "dev.azagra.music",
+                isTrusted = false,
+                isSystemOrAutoController = false,
+            )
+        )
+        assertTrue(
+            MusicService.isAllowedController(
+                ownPackage = "dev.azagra.music",
+                callerPackage = "com.google.android.projection.gearhead",
+                isTrusted = false,
+                isSystemOrAutoController = true,
+            )
+        )
+        assertTrue(
+            MusicService.isAllowedController(
+                ownPackage = "dev.azagra.music",
+                callerPackage = "com.android.systemui",
+                isTrusted = true,
+                isSystemOrAutoController = false,
+            )
+        )
+        assertFalse(
+            MusicService.isAllowedController(
+                ownPackage = "dev.azagra.music",
+                callerPackage = "com.malicious.thirdparty",
+                isTrusted = false,
+                isSystemOrAutoController = false,
+            )
+        )
+    }
+
+    @Test
+    fun artworkProviderAccessAllowsOwnAppSystemAndAutoButRejectsThirdParty() {
+        assertTrue(
+            ArtworkContentProvider.isAllowedCaller(
+                ownPackage = "dev.azagra.music",
+                ownUid = 10200,
+                callingUid = 10200,
+                callingPackage = null,
+            )
+        )
+        assertTrue(
+            ArtworkContentProvider.isAllowedCaller(
+                ownPackage = "dev.azagra.music",
+                ownUid = 10200,
+                callingUid = 1000,
+                callingPackage = null,
+            )
+        )
+        assertTrue(
+            ArtworkContentProvider.isAllowedCaller(
+                ownPackage = "dev.azagra.music",
+                ownUid = 10200,
+                callingUid = 10300,
+                callingPackage = "com.google.android.projection.gearhead",
+            )
+        )
+        assertFalse(
+            ArtworkContentProvider.isAllowedCaller(
+                ownPackage = "dev.azagra.music",
+                ownUid = 10200,
+                callingUid = 10400,
+                callingPackage = "com.random.scraper",
+            )
+        )
+        assertFalse(
+            ArtworkContentProvider.isAllowedCaller(
+                ownPackage = "dev.azagra.music",
+                ownUid = 10200,
+                callingUid = 10400,
+                callingPackage = null,
+            )
+        )
+    }
 }

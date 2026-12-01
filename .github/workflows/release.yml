@@ -1,4 +1,4 @@
-name: Release Build & Publish
+name: Build package APK
 
 permissions:
   contents: write
@@ -23,16 +23,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Setup Android SDK licenses & platform 37
         run: |
@@ -95,16 +95,44 @@ jobs:
             exit 1
           fi
 
+          IS_PRERELEASE="false"
           if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
             TAG="${GITHUB_REF_NAME}"
-          elif [ -n "${INPUT_TAG}" ]; then
-            TAG="${INPUT_TAG}"
+            if [[ "${TAG}" == *-* ]]; then
+              IS_PRERELEASE="true"
+            fi
           else
-            TAG="v${VERSION}"
+            if [ "${GITHUB_REF_NAME:-}" != "main" ] && [ "${GITHUB_REF_NAME:-}" != "master" ]; then
+              IS_PRERELEASE="true"
+            fi
+            if [ -n "${INPUT_TAG}" ]; then
+              TAG="${INPUT_TAG}"
+              if [[ "${TAG}" == *-* ]]; then
+                IS_PRERELEASE="true"
+              fi
+            elif [ "${IS_PRERELEASE}" = "true" ]; then
+              TAG="v${VERSION}-testing.${GITHUB_RUN_NUMBER}"
+            else
+              TAG="v${VERSION}"
+            fi
+          fi
+
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            MAKE_LATEST="false"
+            RELEASE_NAME="Music ${TAG} (Testing)"
+            APK_SUFFIX="-testing"
+          else
+            MAKE_LATEST="true"
+            RELEASE_NAME="Music ${TAG}"
+            APK_SUFFIX=""
           fi
 
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "is_prerelease=${IS_PRERELEASE}" >> "${GITHUB_OUTPUT}"
+          echo "make_latest=${MAKE_LATEST}" >> "${GITHUB_OUTPUT}"
+          echo "release_name=${RELEASE_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "apk_suffix=${APK_SUFFIX}" >> "${GITHUB_OUTPUT}"
 
       - name: Build signed release APK
         run: |
@@ -115,6 +143,7 @@ jobs:
         id: asset
         env:
           VERSION: ${{ steps.meta.outputs.version }}
+          APK_SUFFIX: ${{ steps.meta.outputs.apk_suffix }}
         run: |
           set -euo pipefail
           SRC_APK="app/build/outputs/apk/release/Music-release.apk"
@@ -124,7 +153,7 @@ jobs:
           fi
 
           mkdir -p dist
-          OUT_APK="dist/Music-${VERSION}-arm64-v8a-release.apk"
+          OUT_APK="dist/Music-${VERSION}${APK_SUFFIX}-arm64-v8a-release.apk"
           cp "${SRC_APK}" "${OUT_APK}"
 
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" | sort -V | tail -n 1 || true)
@@ -149,14 +178,20 @@ jobs:
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
           APK_NAME: ${{ steps.asset.outputs.apk_name }}
           APK_SIZE: ${{ steps.asset.outputs.apk_size }}
           APK_SHA256: ${{ steps.asset.outputs.apk_sha256 }}
         run: |
+          CHANNEL="Latest (Stable)"
+          if [ "${IS_PRERELEASE:-false}" = "true" ]; then
+            CHANNEL="Pre-release (Testing)"
+          fi
           {
             echo "### Music Release Summary (\`${RELEASE_TAG:-N/A}\`)"
             echo "| Field | Value |"
             echo "| :--- | :--- |"
+            echo "| **Channel** | \`${CHANNEL}\` |"
             echo "| **Version** | \`v${VERSION:-N/A}\` |"
             echo "| **ABI** | \`arm64-v8a\` |"
             echo "| **APK** | \`${APK_NAME:-N/A}\` |"
@@ -166,12 +201,13 @@ jobs:
 
       - name: Publish GitHub Release
         id: gh_release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
-          name: Music ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.release_name }}
           generate_release_notes: true
-          make_latest: true
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ steps.meta.outputs.make_latest }}
           files: |
             dist/*.apk
             dist/*.apk.sha256
@@ -185,6 +221,7 @@ jobs:
           APK_SIZE: ${{ steps.asset.outputs.apk_size }}
           APK_SHA256: ${{ steps.asset.outputs.apk_sha256 }}
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
           VERSION: ${{ steps.meta.outputs.version }}
           RELEASE_URL: ${{ steps.gh_release.outputs.url }}
           RUN_NUM: ${{ github.run_number }}
@@ -204,9 +241,11 @@ jobs:
           sha_short = html.escape(os.environ["APK_SHA256"][:16])
           commit_short = html.escape(os.environ["GITHUB_SHA"][:7])
           release_url = html.escape(os.environ["RELEASE_URL"])
+          is_prerelease = os.environ.get("IS_PRERELEASE", "false").lower() == "true"
 
+          header = f"🧪 <b>[PRE-RELEASE] Music {tag}</b>" if is_prerelease else f"🚀 <b>[RELEASE] Music {tag}</b>"
           caption = (
-              f"🚀 <b>[RELEASE] Music {tag}</b>\n"
+              f"{header}\n"
               f"🏷 <b>Version:</b> <code>v{version}</code> · <b>Build:</b> <code>#{run_num}</code>\n"
               f"📦 <b>APK:</b> <code>{apk_name}</code> ({apk_size}) · <code>arm64-v8a</code>\n"
               f"🔒 <b>SHA-256:</b> <code>{sha_short}...</code>\n"

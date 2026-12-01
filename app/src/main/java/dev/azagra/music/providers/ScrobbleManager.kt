@@ -6,6 +6,7 @@ import android.util.Log
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import dev.azagra.music.security.CleartextGuardInterceptor
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ object ScrobbleManager {
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .addInterceptor(CleartextGuardInterceptor())
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()

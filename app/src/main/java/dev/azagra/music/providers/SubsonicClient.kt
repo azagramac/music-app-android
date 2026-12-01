@@ -5,6 +5,7 @@ import androidx.core.net.toUri
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import dev.azagra.music.audio.AudioCodecInspector
+import dev.azagra.music.security.CleartextGuardInterceptor
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,6 +21,7 @@ class SubsonicClient(
     private val useRawLossless: Boolean = true,
 ) {
     private val httpClient = OkHttpClient.Builder()
+        .addInterceptor(CleartextGuardInterceptor())
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

@@ -3,6 +3,7 @@ package dev.azagra.music.providers
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import dev.azagra.music.security.CredentialVault
 import dev.azagra.music.tools.SettingsManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,7 @@ class ProvidersManager private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val settingsManager = SettingsManager.getInstance(appContext)
+    private val vault = CredentialVault.getInstance(appContext)
     private val gson = Gson()
 
     private val _providers = MutableStateFlow(loadProviders())
@@ -25,7 +27,7 @@ class ProvidersManager private constructor(context: Context) {
     private val _changeVersion = MutableStateFlow(0L)
     val changeVersion: StateFlow<Long> = _changeVersion.asStateFlow()
 
-    private fun loadProviders(): List<RemoteProviderConfig> {
+    private fun readRawProviders(): List<RemoteProviderConfig> {
         val json = prefs.getString(KEY_PROVIDERS_JSON, null) ?: return emptyList()
         return runCatching {
             val type = object : TypeToken<List<RemoteProviderConfig>>() {}.type
@@ -33,11 +35,73 @@ class ProvidersManager private constructor(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    private fun loadProviders(): List<RemoteProviderConfig> {
+        val raw = readRawProviders()
+        if (!vault.isEncryptionEnabled) return raw
+        if (vault.isLocked) {
+            return raw.map { it.copy(password = "", cachedToken = null) }
+        }
+        return raw.map { cfg ->
+            cfg.copy(
+                password = vault.decryptSecret(passwordFieldKey(cfg.id), cfg.password),
+                cachedToken = cfg.cachedToken?.let { tok ->
+                    vault.decryptSecret(tokenFieldKey(cfg.id), tok).ifEmpty { null }
+                },
+            )
+        }
+    }
+
+    private fun writeProvidersToPrefs(list: List<RemoteProviderConfig>, encrypt: Boolean) {
+        val toStore = if (!encrypt) {
+            list
+        } else if (vault.isLocked) {
+            val existingById = readRawProviders().associateBy { it.id }
+            list.map { cfg ->
+                val rawExisting = existingById[cfg.id]
+                cfg.copy(
+                    password = rawExisting?.password ?: cfg.password,
+                    cachedToken = rawExisting?.cachedToken ?: cfg.cachedToken,
+                )
+            }
+        } else {
+            list.map { cfg ->
+                cfg.copy(
+                    password = vault.encryptSecret(passwordFieldKey(cfg.id), cfg.password),
+                    cachedToken = cfg.cachedToken?.takeIf { it.isNotEmpty() }?.let { tok ->
+                        vault.encryptSecret(tokenFieldKey(cfg.id), tok)
+                    },
+                )
+            }
+        }
+        prefs.edit().putString(KEY_PROVIDERS_JSON, gson.toJson(toStore)).apply()
+    }
+
     private fun persistProviders(list: List<RemoteProviderConfig>) {
-        prefs.edit().putString(KEY_PROVIDERS_JSON, gson.toJson(list)).apply()
+        writeProvidersToPrefs(list, encrypt = vault.isEncryptionEnabled)
         _providers.value = list
         notifyChanged()
     }
+
+    fun reloadFromVault() {
+        _providers.value = loadProviders()
+        notifyChanged()
+    }
+
+    fun migrateCredentialsToEncrypted() {
+        val current = _providers.value
+        writeProvidersToPrefs(current, encrypt = true)
+    }
+
+    fun migrateCredentialsToPlain() {
+        val current = loadProviders()
+        writeProvidersToPrefs(current, encrypt = false)
+        _providers.value = current
+        notifyChanged()
+    }
+
+    private fun passwordFieldKey(providerId: String): String = "provider_${providerId}_password"
+
+    private fun tokenFieldKey(providerId: String): String = "provider_${providerId}_token"
 
     fun notifyChanged() {
         _changeVersion.value = _changeVersion.value + 1L
@@ -60,7 +124,7 @@ class ProvidersManager private constructor(context: Context) {
         val existing = current.find { it.id == providerId } ?: return
         if (existing.cachedToken == token) return
         val updated = current.map { if (it.id == providerId) it.copy(cachedToken = token) else it }
-        prefs.edit().putString(KEY_PROVIDERS_JSON, gson.toJson(updated)).apply()
+        writeProvidersToPrefs(updated, encrypt = vault.isEncryptionEnabled)
         _providers.value = updated
     }
 

@@ -8,8 +8,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Binder
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.util.Size
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
@@ -56,10 +58,13 @@ class ArtworkContentProvider : ContentProvider() {
         if (!mode.contains("r") || mode.contains("w")) {
             throw SecurityException("Read-only artwork provider")
         }
-        val songId = parseSongIdFromPath(uri.path)
-            ?: throw FileNotFoundException("Invalid artwork URI: $uri")
         val ctx = context?.applicationContext
             ?: throw FileNotFoundException("Provider context unavailable")
+        if (!isAllowedCaller(ctx.packageName, Process.myUid(), Binder.getCallingUid(), callingPackage)) {
+            throw SecurityException("Unauthorized artwork access from ${callingPackage ?: "uid:${Binder.getCallingUid()}"}")
+        }
+        val songId = parseSongIdFromPath(uri.path)
+            ?: throw FileNotFoundException("Invalid artwork URI: $uri")
 
         val cacheDir = cacheDirectory(ctx)
         val cacheFile = File(cacheDir, "song_${songId}.jpg")
@@ -406,5 +411,26 @@ class ArtworkContentProvider : ContentProvider() {
             val cacheFile = File(cacheDirectory(context), "song_${songId}.jpg")
             runCatching { cacheFile.delete() }
         }
+
+        internal fun isAllowedCaller(
+            ownPackage: String,
+            ownUid: Int,
+            callingUid: Int,
+            callingPackage: String?,
+        ): Boolean {
+            if (callingUid == ownUid || callingUid == Process.SYSTEM_UID) return true
+            val pkg = callingPackage?.trim().orEmpty()
+            if (pkg.isEmpty()) return false
+            if (pkg == ownPackage) return true
+            if (MusicService.isAndroidAutoPackage(pkg)) return true
+            return pkg in ALLOWED_CALLER_PACKAGES
+        }
+
+        private val ALLOWED_CALLER_PACKAGES = setOf(
+            "com.android.systemui",
+            "com.android.bluetooth",
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.wearable.app",
+        )
     }
 }

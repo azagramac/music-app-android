@@ -2,9 +2,9 @@ package dev.azagra.music.ui.activities
 
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -21,9 +21,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,6 +45,9 @@ import dev.azagra.music.providers.ProviderType
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
 import dev.azagra.music.providers.RemoteProviderConfig
+import dev.azagra.music.security.CredentialVault
+import dev.azagra.music.security.NetworkSecurityHelper
+import dev.azagra.music.security.VaultUnlockDialog
 import dev.azagra.music.tools.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
@@ -52,7 +57,7 @@ import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.bounceClick
 import kotlinx.coroutines.launch
 
-class ProvidersActivity : ComponentActivity() {
+class ProvidersActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settingsManager = SettingsManager.getInstance(this)
@@ -85,9 +90,12 @@ fun ProvidersScreen(onBack: () -> Unit) {
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val providersManager = remember { ProvidersManager.getInstance(context) }
     val musicProvider = remember { MusicProvider(context) }
+    val credentialVault = remember { CredentialVault.getInstance(context) }
 
     val providers by providersManager.providers.collectAsState()
     val activeProviderKey by providersManager.activeProviderKey.collectAsState()
+    val isVaultLocked by credentialVault.isLockedFlow.collectAsState()
+    var showUnlockDialog by remember { mutableStateOf(false) }
     var splitLocalDevices by remember { mutableStateOf(settingsManager.isSplitLocalDevicesEnabled) }
     val localVolumes = remember(splitLocalDevices) {
         if (splitLocalDevices) musicProvider.getLocalStorageVolumes() else emptyList<LocalStorageVolume>()
@@ -106,6 +114,20 @@ fun ProvidersScreen(onBack: () -> Unit) {
     var showAddDialog by remember { mutableStateOf(false) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (showUnlockDialog) {
+        VaultUnlockDialog(
+            hasBlurBackground = hasBlurBackground,
+            isDarkTheme = isDarkTheme,
+            onUnlocked = {
+                showUnlockDialog = false
+                providersManager.reloadFromVault()
+                playbackManager.refreshCredentialsFromVault()
+                Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showUnlockDialog = false },
+        )
+    }
 
     if (showAddDialog || editingProvider != null) {
         RemoteServerEditorDialog(
@@ -177,7 +199,13 @@ fun ProvidersScreen(onBack: () -> Unit) {
             },
             floatingActionButton = {
                 ExtendedFloatingActionButton(
-                    onClick = { showAddDialog = true },
+                    onClick = {
+                        if (isVaultLocked) {
+                            showUnlockDialog = true
+                        } else {
+                            showAddDialog = true
+                        }
+                    },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.add_remote_server)) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -193,6 +221,48 @@ fun ProvidersScreen(onBack: () -> Unit) {
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .padding(bottom = 84.dp)
             ) {
+                if (isVaultLocked) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.vault_locked_banner_title),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Text(
+                                    text = stringResource(R.string.vault_locked_banner_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.9f),
+                                )
+                            }
+                            Button(
+                                onClick = { showUnlockDialog = true },
+                                shape = RoundedCornerShape(percent = 50),
+                            ) {
+                                Text(stringResource(R.string.vault_unlock_action))
+                            }
+                        }
+                    }
+                }
+
                 SettingsSection(title = stringResource(R.string.local_storage_section)) {
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.split_local_devices_title),
@@ -264,7 +334,13 @@ fun ProvidersScreen(onBack: () -> Unit) {
                             supportingText = stringResource(R.string.music_providers_desc),
                             icon = Icons.Default.Cloud,
                             position = SectionPosition.SINGLE,
-                            onClick = { showAddDialog = true }
+                            onClick = {
+                                if (isVaultLocked) {
+                                    showUnlockDialog = true
+                                } else {
+                                    showAddDialog = true
+                                }
+                            }
                         )
                     } else {
                         providers.forEachIndexed { idx, server ->
@@ -283,7 +359,13 @@ fun ProvidersScreen(onBack: () -> Unit) {
                                 position = pos,
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(onClick = { editingProvider = server }) {
+                                        IconButton(onClick = {
+                                            if (isVaultLocked) {
+                                                showUnlockDialog = true
+                                            } else {
+                                                editingProvider = server
+                                            }
+                                        }) {
                                             Icon(
                                                 Icons.Default.Edit,
                                                 contentDescription = null,
@@ -331,8 +413,48 @@ private fun RemoteServerEditorDialog(
     var username by remember { mutableStateOf(initial?.username ?: "") }
     var password by remember { mutableStateOf(initial?.password ?: "") }
     var useLegacyAuth by remember { mutableStateOf(initial?.useLegacyAuth ?: false) }
+    var showLegacyAuthWarning by remember { mutableStateOf(false) }
     var testStatus by remember { mutableStateOf<String?>(null) }
     var isTesting by remember { mutableStateOf(false) }
+
+    val isHttp = NetworkSecurityHelper.isHttpUrl(url)
+    val isPublicHttp = NetworkSecurityHelper.isPublicHttpUrl(url)
+
+    if (showLegacyAuthWarning) {
+        AlertDialog(
+            onDismissRequest = { showLegacyAuthWarning = false },
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.subsonic_legacy_auth_warning_title),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            text = {
+                Text(text = stringResource(R.string.subsonic_legacy_auth_warning_msg))
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        useLegacyAuth = true
+                        showLegacyAuthWarning = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(stringResource(R.string.subsonic_legacy_auth_enable_anyway))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLegacyAuthWarning = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 
     val containerBg = if (hasBlurBackground) {
         if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.96f) else Color(0xFFF5F5F5).copy(alpha = 0.96f)
@@ -403,8 +525,40 @@ private fun RemoteServerEditorDialog(
                     label = { Text(stringResource(R.string.server_url)) },
                     placeholder = { Text(selectedType.defaultPortHint) },
                     singleLine = true,
+                    isError = isPublicHttp,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (isHttp) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isPublicHttp) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            Color(0xFFFFB300).copy(alpha = 0.18f)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (isPublicHttp) MaterialTheme.colorScheme.error else Color(0xFFFFA000),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (isPublicHttp) R.string.http_public_blocked else R.string.http_local_warning
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isPublicHttp) MaterialTheme.colorScheme.onErrorContainer else titleColor,
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
@@ -422,15 +576,22 @@ private fun RemoteServerEditorDialog(
                 )
 
                 if (selectedType == ProviderType.SUBSONIC) {
+                    val onToggleLegacy = { target: Boolean ->
+                        if (target && !useLegacyAuth) {
+                            showLegacyAuthWarning = true
+                        } else {
+                            useLegacyAuth = false
+                        }
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { useLegacyAuth = !useLegacyAuth }
+                            .clickable { onToggleLegacy(!useLegacyAuth) }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(checked = useLegacyAuth, onCheckedChange = { useLegacyAuth = it })
+                        Checkbox(checked = useLegacyAuth, onCheckedChange = onToggleLegacy)
                         Text(
                             text = stringResource(R.string.subsonic_legacy_auth),
                             style = MaterialTheme.typography.bodySmall,
@@ -445,7 +606,7 @@ private fun RemoteServerEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     OutlinedButton(
-                        enabled = !isTesting && url.isNotBlank(),
+                        enabled = !isTesting && url.isNotBlank() && !isPublicHttp,
                         onClick = {
                             scope.launch {
                                 isTesting = true
@@ -488,7 +649,7 @@ private fun RemoteServerEditorDialog(
         },
         confirmButton = {
             Button(
-                enabled = url.isNotBlank() && username.isNotBlank(),
+                enabled = url.isNotBlank() && username.isNotBlank() && !isPublicHttp,
                 onClick = {
                     val saved = (initial ?: RemoteProviderConfig(
                         type = selectedType,

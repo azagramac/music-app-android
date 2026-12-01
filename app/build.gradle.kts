@@ -95,10 +95,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (isSigningConfigured) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (isSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -164,6 +162,7 @@ dependencies {
     implementation(libs.androidx.compose.animation.graphics)
     implementation(libs.coil.compose)
     implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.biometric)
 
     implementation(libs.gson)
     implementation(libs.jaudiotagger)
@@ -221,6 +220,20 @@ val copyChangelogs = tasks.register("copyChangelogs") {
 
 tasks.named("preBuild") {
     dependsOn(copyChangelogs)
+}
+
+gradle.taskGraph.whenReady {
+    val wantsReleaseBuild = allTasks.any { task ->
+        task.project == project &&
+            (task.name.equals("assembleRelease", ignoreCase = true) ||
+                task.name.equals("bundleRelease", ignoreCase = true) ||
+                task.name.equals("packageRelease", ignoreCase = true))
+    }
+    if (wantsReleaseBuild && !isSigningConfigured) {
+        throw GradleException(
+            "Release signing is not configured. Provide keystore.properties with valid storeFile, storePassword, keyAlias, and keyPassword."
+        )
+    }
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
