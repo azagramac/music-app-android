@@ -22,20 +22,20 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-val storePath = keystoreProperties.getProperty("storeFile")
-val storePassword = keystoreProperties.getProperty("storePassword")
-val keyAlias = keystoreProperties.getProperty("keyAlias")
-val keyPassword = keystoreProperties.getProperty("keyPassword")
+val releaseStorePath = keystoreProperties.getProperty("storeFile")
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")
 
-val keystoreFile = storePath?.takeIf { it.isNotBlank() }?.let {
+val releaseKeystoreFile = releaseStorePath?.takeIf { it.isNotBlank() }?.let {
     rootProject.file(it).takeIf { f -> f.exists() && f.length() > 0 }
         ?: file(it).takeIf { f -> f.exists() && f.length() > 0 }
 }
 
-val isSigningConfigured = keystoreFile != null &&
-    !storePassword.isNullOrBlank() &&
-    !keyAlias.isNullOrBlank() &&
-    !keyPassword.isNullOrBlank()
+val isSigningConfigured = releaseKeystoreFile != null &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
 
 android {
     namespace = "dev.azagra.music"
@@ -79,10 +79,10 @@ android {
         }
         create("release") {
             if (isSigningConfigured) {
-                storeFile = keystoreFile
-                this.storePassword = storePassword
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
