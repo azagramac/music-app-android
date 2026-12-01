@@ -167,7 +167,7 @@ For the complete package tree, Mermaid signal-pipeline diagram, Room database sc
 | **Application ID** | `dev.azagra.music` |
 | **Release Versioning** | Semantic Versioning (`MAJOR.MINOR.PATCH`) — tracked dynamically via [GitHub Releases](https://github.com/azagramac/music-app-android/releases/latest) & [`app/build.gradle.kts`](app/build.gradle.kts) |
 | **License** | GNU General Public License v3.0 (`GPL-3.0`) |
-| **Language & UI** | 100% Kotlin (`2.4.21`, 101 main source files), Jetpack Compose (`BOM 2026.09.00`), Material 3 Expressive (`1.5.0-beta02`), Edge-to-Edge |
+| **Language & UI** | 100% Kotlin (`2.4.21`, 101 main source files), Jetpack Compose (`BOM 2026.11.01`), Material 3 Expressive (`1.5.0`), Edge-to-Edge |
 | **Android SDK Levels** | `minSdk = 24` (Android 7.0) · `compileSdk = 37` · `targetSdk = 37` (Android 16 verified) |
 | **Target ABI & Size** | `arm64-v8a` only (~14 MB R8-minified & resource-shrunk APK with bundled FFmpeg, `includeInApk = false`) |
 | **Build Toolchain** | Android Gradle Plugin `9.5.0`, Gradle Wrapper `9.8.2`, JDK 21, KSP `2.3.13` |
@@ -220,13 +220,13 @@ For the complete package tree, Mermaid signal-pipeline diagram, Room database sc
 | **AndroidX Media3** (`exoplayer`, `hls`, `rtsp`, `smoothstreaming`, `midi`, `datasource`, `database`, `session`, `common`) | `1.11.1` | Core playback engine, streaming protocols, MIDI, `SimpleCache`, and Android Auto `MediaLibraryService` | Apache 2.0 |
 | **NextLib Media3 Extensions** (`nextlib-media3ext`) | `1.11.1-0.16.0` | `FfmpegAudioRenderer` software decoding for lossless, surround, and Hi-Res formats | GPL-3.0 |
 | **FFmpeg** (`libavcodec`, `libavutil`, `libswresample`, `libswscale`) | Bundled via NextLib | Native `arm64-v8a` audio decoders | LGPL 2.1 / GPL |
-| **OkHttp** | `4.12.0` | HTTP/HTTPS client for Subsonic/Navidrome, Jellyfin, Ampache, ListenBrainz, and Last.fm | Apache 2.0 |
+| **OkHttp** | `5.5.1` | Shared HTTP/HTTPS client (`SharedHttpClient`) for Subsonic/Navidrome, Jellyfin, Ampache, ListenBrainz, and Last.fm | Apache 2.0 |
 | **Nothing Glyph SDK** (`glyph-matrix-sdk-2.0.aar`) | `2.0` | Hardware SDK for Nothing Phone rear LED Glyph progress and ambient pulse | Proprietary (Nothing) |
 | **Jaudiotagger** | `3.0.1` | Tag and embedded cover reading/writing across FLAC, ID3, Vorbis, WAV, DSF, and MP4/M4A | LGPL 2.1 |
 | **Coil Compose** (`coil-compose`) | `2.7.0` | Async image loading + custom `AudioThumbnailFetcher` (25% RAM / 64 MB disk cache) | Apache 2.0 |
 | **AndroidX Room** (`room3-runtime`, `room3-compiler`) | `3.0.3` | Local SQLite database (`music_database`, v8) for playlists, stats, overrides, and favorites | Apache 2.0 |
 | **Gson** | `2.15.0` | JSON serialization for library index caches, remote catalogs, lyrics, and playlist backups | Apache 2.0 |
-| **Jetpack Compose & Material 3** | `BOM 2026.09.00` / `1.5.0-beta02` | Declarative UI, Material 3 Expressive components, motion, and adaptive icons | Apache 2.0 |
+| **Jetpack Compose & Material 3** | `BOM 2026.11.01` / `1.5.0` | Declarative UI, Material 3 Expressive components, motion, and adaptive icons | Apache 2.0 |
 | **AndroidX Activity, Core, AppCompat, Media, Lifecycle & DocumentFile** | `activity-compose 1.13.0`, `core-ktx 1.19.1`, `appcompat 1.8.0`, `media 1.8.0`, `lifecycle 2.11.0`, `documentfile 1.1.0` | Edge-to-edge UI, SAF folder access, per-app locales, media button receivers, and lifecycle state | Apache 2.0 |
 | **Desugar JDK Libs NIO** | `2.1.5` | Java `java.time` / `java.nio` API support down to Android API 24 | GPL-2.0 w/ CPE |
 | **Quicksand Font** | — | Display typography designed by Andrew Paglinawan | OFL 1.1 |
