@@ -34,13 +34,13 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Setup Android SDK licenses & platform 37
+      - name: Setup Android SDK licenses & platform 37.1
         run: |
           set -euo pipefail
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "${SDKMANAGER}" ]; then
             yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
-            "${SDKMANAGER}" "platforms;android-37" "build-tools;37.0.0" || true
+            "${SDKMANAGER}" "platforms;android-37.1" "build-tools;37.0.0" || true
           fi
 
       - name: Prepare release signing keystore

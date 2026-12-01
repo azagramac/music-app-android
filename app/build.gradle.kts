@@ -39,7 +39,11 @@ val isSigningConfigured = releaseKeystoreFile != null &&
 
 android {
     namespace = "dev.azagra.music"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "dev.azagra.music"
@@ -115,8 +119,6 @@ android {
     lint {
         disable += "MissingTranslation"
         abortOnError = false
-        htmlReport = true
-        xmlReport = true
     }
 
     dependenciesInfo {
