@@ -5,26 +5,24 @@ import androidx.core.net.toUri
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import dev.azagra.music.audio.AudioCodecInspector
-import dev.azagra.music.security.CleartextGuardInterceptor
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 
 class SubsonicClient(
     private val config: RemoteProviderConfig,
     private val useRawLossless: Boolean = true,
 ) {
-    private val httpClient = OkHttpClient.Builder()
-        .addInterceptor(CleartextGuardInterceptor())
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = SharedHttpClient.client
 
     private val baseHttpUrl: HttpUrl?
         get() = ProvidersManager.normalizeUrl(config.url).toHttpUrlOrNull()
@@ -87,41 +85,98 @@ class SubsonicClient(
         }
     }
 
+    suspend fun getScanStatusSignature(): String? = withContext(Dispatchers.IO) {
+        val res = getJson("getScanStatus.view").getOrNull()?.asJsonObject ?: return@withContext null
+        val status = res.getAsJsonObject("scanStatus") ?: return@withContext null
+        val scanning = status.get("scanning")?.asBoolean ?: false
+        if (scanning) return@withContext null
+        val count = status.get("count")?.asLong ?: return@withContext null
+        val lastScan = status.get("lastScan")?.asString.orEmpty()
+        "$count:$lastScan"
+    }
+
     suspend fun fetchAllSongs(): Result<List<Song>> = withContext(Dispatchers.IO) {
-        val albumIds = mutableListOf<String>()
-        var offset = 0
+        val collected = LinkedHashMap<String, Song>()
+
+        // Fast path: paginated search3.view (OpenSubsonic / Navidrome / modern Subsonic)
+        var songOffset = 0
         val pageSize = 500
         while (true) {
             val res = getJson(
-                "getAlbumList2.view",
-                mapOf("type" to "alphabeticalByName", "size" to pageSize.toString(), "offset" to offset.toString()),
+                "search3.view",
+                mapOf(
+                    "query" to "",
+                    "artistCount" to "0",
+                    "albumCount" to "0",
+                    "songCount" to pageSize.toString(),
+                    "songOffset" to songOffset.toString(),
+                ),
             )
-            if (res.isFailure) {
-                return@withContext Result.failure(res.exceptionOrNull()!!)
-            }
-            val albumArray = res.getOrThrow().asJsonObject
-                .getAsJsonObject("albumList2")
-                ?.getAsJsonArray("album")
-            if (albumArray == null || albumArray.size() == 0) break
+            val songArray = res.getOrNull()?.asJsonObject
+                ?.getAsJsonObject("searchResult3")
+                ?.getAsJsonArray("song")
+            if (songArray == null || songArray.size() == 0) break
 
-            for (el in albumArray) {
-                val id = el.asJsonObject.get("id")?.asString
-                if (!id.isNullOrBlank()) albumIds.add(id)
+            for (el in songArray) {
+                val obj = el.asJsonObject
+                val idStr = obj.get("id")?.asString ?: continue
+                collected[idStr] = mapSong(obj, fallbackAlbum = "")
             }
-            if (albumArray.size() < pageSize) break
-            offset += pageSize
+            if (songArray.size() < pageSize) break
+            songOffset += pageSize
         }
 
-        val collected = LinkedHashMap<String, Song>()
-        for (albumId in albumIds) {
-            val albumRes = getJson("getAlbum.view", mapOf("id" to albumId))
-            val albumObj = albumRes.getOrNull()?.asJsonObject?.getAsJsonObject("album") ?: continue
-            val albumTitle = albumObj.get("name")?.asString ?: albumObj.get("title")?.asString ?: ""
-            val songArray = albumObj.getAsJsonArray("song") ?: continue
-            for (songEl in songArray) {
-                val songObj = songEl.asJsonObject
-                val idStr = songObj.get("id")?.asString ?: continue
-                collected[idStr] = mapSong(songObj, fallbackAlbum = albumTitle)
+        // Fallback for older Subsonic servers: paginated album list + bounded concurrent getAlbum
+        if (collected.isEmpty()) {
+            val albumIds = mutableListOf<String>()
+            var offset = 0
+            while (true) {
+                val res = getJson(
+                    "getAlbumList2.view",
+                    mapOf("type" to "alphabeticalByName", "size" to pageSize.toString(), "offset" to offset.toString()),
+                )
+                if (res.isFailure) {
+                    return@withContext Result.failure(res.exceptionOrNull()!!)
+                }
+                val albumArray = res.getOrThrow().asJsonObject
+                    .getAsJsonObject("albumList2")
+                    ?.getAsJsonArray("album")
+                if (albumArray == null || albumArray.size() == 0) break
+
+                for (el in albumArray) {
+                    val id = el.asJsonObject.get("id")?.asString
+                    if (!id.isNullOrBlank()) albumIds.add(id)
+                }
+                if (albumArray.size() < pageSize) break
+                offset += pageSize
+            }
+
+            val semaphore = Semaphore(MAX_CONCURRENT_ALBUM_FETCHES)
+            val albumBatches = coroutineScope {
+                albumIds.map { albumId ->
+                    async(Dispatchers.IO) {
+                        semaphore.withPermit {
+                            val albumRes = getJson("getAlbum.view", mapOf("id" to albumId))
+                            val albumObj = albumRes.getOrNull()?.asJsonObject?.getAsJsonObject("album")
+                                ?: return@withPermit emptyList<Pair<String, Song>>()
+                            val albumTitle = albumObj.get("name")?.asString ?: albumObj.get("title")?.asString ?: ""
+                            val songArray = albumObj.getAsJsonArray("song")
+                                ?: return@withPermit emptyList<Pair<String, Song>>()
+                            buildList {
+                                for (songEl in songArray) {
+                                    val songObj = songEl.asJsonObject
+                                    val idStr = songObj.get("id")?.asString ?: continue
+                                    add(idStr to mapSong(songObj, fallbackAlbum = albumTitle))
+                                }
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            for (batch in albumBatches) {
+                for ((idStr, song) in batch) {
+                    collected[idStr] = song
+                }
             }
         }
 
@@ -239,6 +294,7 @@ class SubsonicClient(
     companion object {
         const val SUBSONIC_API_VERSION = "1.16.1"
         private const val CLIENT_NAME = "Music"
+        private const val MAX_CONCURRENT_ALBUM_FETCHES = 6
         private val SALT_CHARS = ('A'..'Z') + ('a'..'z') + ('0'..'9')
 
         fun generateSalt(length: Int = 16): String =

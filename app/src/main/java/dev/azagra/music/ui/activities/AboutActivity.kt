@@ -370,21 +370,21 @@ fun AboutScreen() {
 
                         Spacer(modifier = Modifier.height(18.dp))
 
-                        // Action Buttons Row
+                        // Action Button Row (Centered GitHub Fork Link)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             Button(
                                 onClick = {
                                     runCatching { uriHandler.openUri("https://github.com/azagramac/music-app-android") }
                                 },
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .widthIn(min = 180.dp)
                                     .height(44.dp)
                                     .bounceClick(),
                                 shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
                                     contentColor = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary
@@ -400,36 +400,6 @@ fun AboutScreen() {
                                     text = "GitHub",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            FilledTonalButton(
-                                onClick = {
-                                    runCatching { uriHandler.openUri("https://github.com/MrDemonc/Lune") }
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .bounceClick(),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = if (hasBlurBackground) (if (isDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.22f)) else MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-                                    contentColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Code,
-                                    contentDescription = stringResource(R.string.about_original_lune),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.about_original_lune),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

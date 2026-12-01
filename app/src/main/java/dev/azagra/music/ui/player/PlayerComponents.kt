@@ -139,6 +139,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -934,7 +935,7 @@ fun FullPlayer(
     LaunchedEffect(song.id) {
         playbackManager.preloadSurroundingArtwork()
     }
-    val liveVisualizerData by playbackManager.visualizerData.collectAsState()
+    val liveVisualizerData by playbackManager.visualizerData.collectAsStateWithLifecycle()
     val effectiveVisualizerData = if (visualizerData.isNotEmpty()) visualizerData else liveVisualizerData
 
     DisposableEffect(isPlaying, showWaveform) {
@@ -3326,7 +3327,7 @@ private fun MiniPlayerWaveform(
         passedMagnitudes
     } else {
         val pm = remember(context) { PlaybackManager.getInstance(context) }
-        val pmData by pm.visualizerData.collectAsState()
+        val pmData by pm.visualizerData.collectAsStateWithLifecycle()
         pmData
     }
     WaveformVisualizer(

@@ -6,7 +6,6 @@ import android.util.Log
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import dev.azagra.music.security.CleartextGuardInterceptor
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.CoroutineScope
@@ -15,12 +14,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.security.MessageDigest
 import java.util.TreeMap
-import java.util.concurrent.TimeUnit
 
 /**
  * Handles ListenBrainz, Last.fm, Subsonic/Navidrome `scrobble.view` / `star.view`,
@@ -30,13 +27,7 @@ object ScrobbleManager {
     private const val TAG = "ScrobbleManager"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .addInterceptor(CleartextGuardInterceptor())
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
-    }
+    private val httpClient get() = SharedHttpClient.client
 
     fun shouldScrobble(playedMs: Long, durationMs: Long): Boolean {
         if (durationMs < 30_000L) return false

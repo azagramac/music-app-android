@@ -73,6 +73,7 @@ import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.utils.fastSmoothScrollToItem
 import dev.azagra.music.ui.theme.getControlsPrimaryColor
 import dev.azagra.music.ui.viewmodels.MusicViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun PlaylistDetailView(
@@ -744,7 +745,7 @@ fun AlbumDetailView(
     var selectedAlbumName by remember(album.id) { mutableStateOf<String?>(null) }
     var showEditCoversSheet by remember { mutableStateOf(false) }
 
-    val categoryUpdates by CategoryCoverManager.updates.collectAsState()
+    val categoryUpdates by CategoryCoverManager.updates.collectAsStateWithLifecycle()
     val customCovers = remember(album.name, category, categoryUpdates) {
         CategoryCoverManager.getCustomCovers(context, category, album.name)
     }
@@ -1712,7 +1713,7 @@ fun FolderDetailView(
 
     var showEditCoversSheet by remember { mutableStateOf(false) }
 
-    val categoryUpdates by CategoryCoverManager.updates.collectAsState()
+    val categoryUpdates by CategoryCoverManager.updates.collectAsStateWithLifecycle()
     val customCovers = remember(folderName, categoryUpdates) {
         CategoryCoverManager.getCustomCovers(context, "FOLDERS", folderName)
     }

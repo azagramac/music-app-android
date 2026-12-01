@@ -6,28 +6,21 @@ import androidx.core.net.toUri
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import dev.azagra.music.audio.AudioCodecInspector
-import dev.azagra.music.security.CleartextGuardInterceptor
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 class JellyfinClient(
     private var config: RemoteProviderConfig,
     private val onTokenUpdated: (String) -> Unit = {},
 ) {
-    private val httpClient = OkHttpClient.Builder()
-        .addInterceptor(CleartextGuardInterceptor())
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val httpClient get() = SharedHttpClient.client
 
     private val gson = Gson()
 

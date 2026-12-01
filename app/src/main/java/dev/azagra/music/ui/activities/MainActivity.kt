@@ -191,6 +191,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import coil.imageLoader
 import coil.request.ImageRequest
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : AppCompatActivity() {
     companion object {
@@ -817,7 +818,7 @@ fun MainScreen(
     var folderHierarchyMode by remember { mutableStateOf(settingsManager.folderHierarchyMode) }
     var tracksViewStyle by remember { mutableIntStateOf(settingsManager.tracksViewStyle) }
     var showSectionHeaders by remember { mutableStateOf(settingsManager.showSectionHeaders) }
-    val categoryCoverUpdates by CategoryCoverManager.updates.collectAsState()
+    val categoryCoverUpdates by CategoryCoverManager.updates.collectAsStateWithLifecycle()
 
     val pagerState = rememberPagerState(
         pageCount = { folders.size },
@@ -1301,7 +1302,7 @@ fun MainScreen(
 
                 TopAppBar(
                     title = { 
-                        val customTitle by settingsManager.customTitleFlow.collectAsState()
+                        val customTitle by settingsManager.customTitleFlow.collectAsStateWithLifecycle()
                         val appDefaultTitle = if (customTitle.isEmpty()) stringResource(R.string.app_name) else customTitle
 
                         Row(
@@ -2696,7 +2697,7 @@ fun MainScreen(
                                         isPlaying = isPlaying,
                                         progress = playbackProgress,
                                         showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
-                                        visualizerData = playbackManager.visualizerData.collectAsState().value,
+                                        visualizerData = playbackManager.visualizerData.collectAsStateWithLifecycle().value,
                                         currentOutputIcon = playbackManager.currentOutputIcon,
                                         coverShape = coverShape,
                                         coverScale = coverScale,

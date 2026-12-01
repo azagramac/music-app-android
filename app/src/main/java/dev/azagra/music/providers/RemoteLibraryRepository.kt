@@ -29,8 +29,25 @@ object RemoteLibraryRepository {
     suspend fun syncRemoteSongs(context: Context, config: RemoteProviderConfig): Result<List<Song>> {
         val manager = ProvidersManager.getInstance(context)
         val rawLossless = SettingsManager.getInstance(context).isRemoteRawLosslessEnabled
+        val syncPrefs = context.applicationContext.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+        val sigKey = "scan_sig_${config.id}_raw_$rawLossless"
+
         val result = when (config.type) {
-            ProviderType.SUBSONIC -> SubsonicClient(config, useRawLossless = rawLossless).fetchAllSongs()
+            ProviderType.SUBSONIC -> {
+                val client = SubsonicClient(config, useRawLossless = rawLossless)
+                val cached = getCachedRemoteSongs(context, config.id)
+                val remoteSig = client.getScanStatusSignature()
+                val savedSig = syncPrefs.getString(sigKey, null)
+                if (remoteSig != null && remoteSig == savedSig && cached.isNotEmpty()) {
+                    Result.success(cached)
+                } else {
+                    client.fetchAllSongs().also { res ->
+                        if (res.isSuccess && remoteSig != null) {
+                            syncPrefs.edit().putString(sigKey, remoteSig).apply()
+                        }
+                    }
+                }
+            }
             ProviderType.JELLYFIN -> JellyfinClient(config) { token ->
                 manager.updateCachedToken(config.id, token)
             }.fetchAllSongs()
@@ -41,6 +58,8 @@ object RemoteLibraryRepository {
         }
         return result
     }
+
+    private const val SYNC_PREFS_NAME = "music_remote_sync"
 
     fun getCachedRemoteSongs(context: Context, providerId: String): List<Song> {
         val cacheFile = File(context.filesDir, "remote_songs_${providerId}.json")

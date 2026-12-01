@@ -56,6 +56,7 @@ import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.bounceClick
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class AudioSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -332,7 +333,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     if (showScrobbleDialog) {
         val coroutineScope = rememberCoroutineScope()
         val credentialVault = remember { CredentialVault.getInstance(context) }
-        val isVaultLocked by credentialVault.isLockedFlow.collectAsState()
+        val isVaultLocked by credentialVault.isLockedFlow.collectAsStateWithLifecycle()
         var showScrobbleUnlock by remember { mutableStateOf(false) }
 
         var lbToken by remember(isVaultLocked) { mutableStateOf(playbackManager.listenBrainzToken) }

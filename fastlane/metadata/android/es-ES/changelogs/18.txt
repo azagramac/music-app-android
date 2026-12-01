@@ -1,0 +1,4 @@
+- Mayor estabilidad en MusicService con SupervisorJob, CoroutineExceptionHandler y ExoPlayer WAKE_MODE_NETWORK.
+- Sincronización Subsonic/Navidrome mucho más rápida con search3 paginado, scanStatus incremental y OkHttpClient compartido.
+- Migración de los flujos Compose a collectAsStateWithLifecycle() y reactivación de Baseline Profiles ART.
+- Log y test para la reflexión de salida directa Media3 y pulido de la pantalla Acerca de.

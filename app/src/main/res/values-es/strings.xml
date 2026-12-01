@@ -454,7 +454,7 @@
 
     <!-- Donate -->
     <string name="donate_title">Apoya el Proyecto</string>
-    <string name="donate_desc">Apoya el desarrollo de Música</string>
+    <string name="donate_desc">Apoya el desarrollo</string>
     <string name="paypal">PayPal</string>
     <string name="tron">Tron</string>
     <string name="tron_address">TJNmexnwqUE2Kn33DixHaKb7RCGo3qoCYj</string>
@@ -703,8 +703,8 @@
     <string name="genre_artists_section">Artistas</string>
 
     <!-- Acerca de: Autor y Créditos -->
-    <string name="author_name">Joselazagra</string>
-    <string name="author_fork_desc">Mantenedor del fork (@azagramac) • Motor audiófilo, DSP 64-bit, FFmpeg, Android Auto y funciones de Twelve</string>
+    <string name="author_name">joselazagra</string>
+    <string name="author_fork_desc">Basado en el Fork original de Lune, mantenido y desarrollador por (@azagramac) • Enfocado en audio de alta fidelidad, privacidad y desarrollo Android open-source</string>
     <string name="credits_mrdemonc_desc">Agradecimiento especial al desarrollador original de Lune, reproductor y base de código sobre la que nace este fork</string>
     <string name="credits_twelve_title">Twelve (LineageOS 24.0)</string>
     <string name="credits_twelve_desc">Elementos del motor de audio, proveedores remotos (Subsonic, Jellyfin, Ampache) y mejoras de reproducción adaptadas de Twelve de LineageOS</string>
