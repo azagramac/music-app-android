@@ -426,8 +426,8 @@
     <string name="donate_title">Soutenez le Projet</string>
     <string name="donate_desc">Soutenez le développement de Music</string>
     <string name="paypal">PayPal</string>
-    <string name="monero">Monero</string>
-    <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
+    <string name="tron">Tron</string>
+    <string name="tron_address">TJNmexnwqUE2Kn33DixHaKb7RCGo3qoCYj</string>
     <string name="copied">Copié dans le presse-papier</string>
     <string name="internal_storage">Stockage interne</string>
     <string name="sd_card">Carte SD</string>

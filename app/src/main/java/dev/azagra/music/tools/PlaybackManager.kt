@@ -1801,6 +1801,12 @@ class PlaybackManager private constructor(private val context: Context) {
         isLastFmConnected = false
     }
 
+    fun refreshCredentialsFromVault() {
+        listenBrainzToken = settings.listenBrainzToken
+        lastFmUsername = settings.lastFmUsername
+        isLastFmConnected = settings.lastFmSessionKey.isNotBlank()
+    }
+
     fun updateNothingGlyphEnabled(enabled: Boolean) {
         isNothingGlyphEnabled = enabled
         settings.isNothingGlyphEnabled = enabled

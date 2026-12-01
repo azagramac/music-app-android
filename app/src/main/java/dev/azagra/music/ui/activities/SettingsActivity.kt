@@ -66,7 +66,14 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Fingerprint
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import dev.azagra.music.providers.ProvidersManager
+import dev.azagra.music.security.BiometricPromptHelper
+import dev.azagra.music.security.CredentialVault
+import dev.azagra.music.security.VaultUnlockDialog
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -271,6 +278,14 @@ fun SettingsScreen(
     // ─── Section 6: Privacidad e Inteligencia Artificial ───
     var showAiSection by remember { mutableStateOf(settingsManager.showAiSection) }
     var showResetAiDialog by remember { mutableStateOf(false) }
+    val credentialVault = remember { CredentialVault.getInstance(context) }
+    val isEncryptionEnabled by credentialVault.isEncryptionEnabledFlow.collectAsState()
+    val isBiometricEnabled by credentialVault.isBiometricEnabledFlow.collectAsState()
+    val isVaultLocked by credentialVault.isLockedFlow.collectAsState()
+    var showEnableEncryptionDialog by remember { mutableStateOf(false) }
+    var showManageEncryptionDialog by remember { mutableStateOf(false) }
+    var showVaultUnlockDialog by remember { mutableStateOf(false) }
+    var showDisableEncryptionDialog by remember { mutableStateOf(false) }
 
     // ─── Section 7: Sistema y Acerca de ───
     var isHapticVibrationEnabled by remember { mutableStateOf(settingsManager.isHapticVibrationEnabled) }
@@ -653,6 +668,360 @@ fun SettingsScreen(
                 }
             },
             shape = RoundedCornerShape(28.dp)
+        )
+    }
+
+    if (showVaultUnlockDialog) {
+        VaultUnlockDialog(
+            hasBlurBackground = hasBlurBackground,
+            isDarkTheme = isDarkTheme,
+            onUnlocked = {
+                showVaultUnlockDialog = false
+                ProvidersManager.getInstance(context).reloadFromVault()
+                PlaybackManager.getInstance(context).refreshCredentialsFromVault()
+                Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { showVaultUnlockDialog = false },
+        )
+    }
+
+    if (showEnableEncryptionDialog) {
+        val activity = remember(context) { BiometricPromptHelper.findFragmentActivity(context) }
+        val canBiometric = remember(activity) { activity != null && credentialVault.canUseBiometric(context) }
+        var password by remember { mutableStateOf("") }
+        var confirmPassword by remember { mutableStateOf("") }
+        var wantBiometrics by remember { mutableStateOf(canBiometric) }
+        var errorText by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showEnableEncryptionDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    stringResource(R.string.credential_encryption_enable_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.credential_encryption_enable_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            errorText = null
+                        },
+                        label = { Text(stringResource(R.string.vault_master_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        isError = errorText != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = confirmPassword,
+                        onValueChange = {
+                            confirmPassword = it
+                            errorText = null
+                        },
+                        label = { Text(stringResource(R.string.vault_confirm_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        isError = errorText != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (!errorText.isNullOrBlank()) {
+                        Text(
+                            text = errorText!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (canBiometric) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.vault_enable_biometrics),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                            )
+                            BouncySwitch(
+                                checked = wantBiometrics,
+                                onCheckedChange = { wantBiometrics = it },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        when {
+                            password.length < 4 -> {
+                                errorText = context.getString(R.string.vault_password_too_short)
+                            }
+                            password != confirmPassword -> {
+                                errorText = context.getString(R.string.vault_password_mismatch)
+                            }
+                            else -> {
+                                val chars = password.toCharArray()
+                                try {
+                                    credentialVault.enableEncryption(chars)
+                                    ProvidersManager.getInstance(context).migrateCredentialsToEncrypted()
+                                    settingsManager.migrateScrobbleSecretsToEncrypted()
+                                } finally {
+                                    chars.fill('\u0000')
+                                }
+                                showEnableEncryptionDialog = false
+                                Toast.makeText(context, context.getString(R.string.vault_enabled_toast), Toast.LENGTH_SHORT).show()
+                                if (wantBiometrics && activity != null) {
+                                    val cipher = credentialVault.prepareBiometricEnrollCipher()
+                                    if (cipher != null) {
+                                        BiometricPromptHelper.authenticateWithCipher(
+                                            activity = activity,
+                                            cipher = cipher,
+                                            title = context.getString(R.string.vault_biometric_prompt_title),
+                                            subtitle = context.getString(R.string.vault_biometric_enroll_subtitle),
+                                            negativeButtonText = context.getString(R.string.cancel),
+                                            onAuthenticated = { authedCipher ->
+                                                if (credentialVault.completeBiometricEnroll(authedCipher)) {
+                                                    Toast.makeText(context, context.getString(R.string.vault_biometric_enabled_toast), Toast.LENGTH_SHORT).show()
+                                                }
+                                            },
+                                            onError = { msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                ) {
+                    Text(stringResource(R.string.save), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEnableEncryptionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (showManageEncryptionDialog) {
+        val activity = remember(context) { BiometricPromptHelper.findFragmentActivity(context) }
+        val canBiometric = remember(activity) { activity != null && credentialVault.canUseBiometric(context) }
+
+        AlertDialog(
+            onDismissRequest = { showManageEncryptionDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    stringResource(R.string.vault_manage_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (isVaultLocked) R.string.credential_encryption_desc_locked
+                            else R.string.credential_encryption_desc_unlocked
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (isVaultLocked) {
+                        Button(
+                            onClick = {
+                                showManageEncryptionDialog = false
+                                showVaultUnlockDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(percent = 50),
+                        ) {
+                            Text(stringResource(R.string.vault_unlock_action), fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        if (canBiometric) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.vault_enable_biometrics),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                                )
+                                BouncySwitch(
+                                    checked = isBiometricEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (enable && activity != null) {
+                                            val cipher = credentialVault.prepareBiometricEnrollCipher()
+                                            if (cipher != null) {
+                                                BiometricPromptHelper.authenticateWithCipher(
+                                                    activity = activity,
+                                                    cipher = cipher,
+                                                    title = context.getString(R.string.vault_biometric_prompt_title),
+                                                    subtitle = context.getString(R.string.vault_biometric_enroll_subtitle),
+                                                    negativeButtonText = context.getString(R.string.cancel),
+                                                    onAuthenticated = { authedCipher ->
+                                                        if (credentialVault.completeBiometricEnroll(authedCipher)) {
+                                                            Toast.makeText(context, context.getString(R.string.vault_biometric_enabled_toast), Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    },
+                                                    onError = { msg ->
+                                                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            credentialVault.disableBiometric()
+                                            Toast.makeText(context, context.getString(R.string.vault_biometric_disabled_toast), Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                credentialVault.lock()
+                                ProvidersManager.getInstance(context).reloadFromVault()
+                                PlaybackManager.getInstance(context).refreshCredentialsFromVault()
+                                showManageEncryptionDialog = false
+                                Toast.makeText(context, context.getString(R.string.vault_locked_toast), Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(percent = 50),
+                        ) {
+                            Text(stringResource(R.string.vault_lock_now))
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showManageEncryptionDialog = false
+                                showDisableEncryptionDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(percent = 50),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                        ) {
+                            Text(stringResource(R.string.vault_disable_action))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showManageEncryptionDialog = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            },
+        )
+    }
+
+    if (showDisableEncryptionDialog) {
+        var confirmPass by remember { mutableStateOf("") }
+        var errorText by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showDisableEncryptionDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Text(
+                    stringResource(R.string.vault_disable_title),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.vault_disable_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = confirmPass,
+                        onValueChange = {
+                            confirmPass = it
+                            errorText = null
+                        },
+                        label = { Text(stringResource(R.string.vault_master_password)) },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        isError = errorText != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (!errorText.isNullOrBlank()) {
+                        Text(
+                            text = errorText!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = confirmPass.isNotEmpty(),
+                    onClick = {
+                        val chars = confirmPass.toCharArray()
+                        val unlocked = try {
+                            credentialVault.unlockWithPassword(chars)
+                        } finally {
+                            chars.fill('\u0000')
+                        }
+                        if (unlocked) {
+                            ProvidersManager.getInstance(context).migrateCredentialsToPlain()
+                            settingsManager.migrateScrobbleSecretsToPlain()
+                            credentialVault.disableEncryption()
+                            PlaybackManager.getInstance(context).refreshCredentialsFromVault()
+                            showDisableEncryptionDialog = false
+                            Toast.makeText(context, context.getString(R.string.vault_disabled_toast), Toast.LENGTH_SHORT).show()
+                        } else {
+                            errorText = context.getString(R.string.vault_wrong_password)
+                        }
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                ) {
+                    Text(stringResource(R.string.vault_disable_action), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDisableEncryptionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
         )
     }
 
@@ -1485,6 +1854,27 @@ fun SettingsScreen(
                 }
             ),
             SearchableSetting(
+                id = "credential_encryption",
+                title = context.getString(R.string.credential_encryption_title),
+                description = context.getString(
+                    when {
+                        !isEncryptionEnabled -> R.string.credential_encryption_desc_plain
+                        isVaultLocked -> R.string.credential_encryption_desc_locked
+                        else -> R.string.credential_encryption_desc_unlocked
+                    }
+                ),
+                section = privacyAiSectionTitle,
+                icon = Icons.Default.Lock,
+                keywords = listOf("cifrado", "encryption", "aes", "gcm", "sha256", "biometria", "biometric", "password", "contraseña", "vault", "seguridad"),
+                onClick = {
+                    if (isEncryptionEnabled) {
+                        showManageEncryptionDialog = true
+                    } else {
+                        showEnableEncryptionDialog = true
+                    }
+                }
+            ),
+            SearchableSetting(
                 id = "reset_ai_habits",
                 title = context.getString(R.string.reset_ai_habits),
                 description = context.getString(R.string.reset_ai_habits_desc),
@@ -2200,6 +2590,45 @@ fun SettingsScreen(
                                     thumbContent = {
                                         Icon(
                                             imageVector = if (showAiSection) Icons.Default.Check else Icons.Default.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize)
+                                        )
+                                    }
+                                )
+                            }
+                        )
+
+                        SettingsPreferenceItem(
+                            headlineText = stringResource(R.string.credential_encryption_title),
+                            supportingText = stringResource(
+                                when {
+                                    !isEncryptionEnabled -> R.string.credential_encryption_desc_plain
+                                    isVaultLocked -> R.string.credential_encryption_desc_locked
+                                    else -> R.string.credential_encryption_desc_unlocked
+                                }
+                            ),
+                            icon = if (isEncryptionEnabled && isBiometricEnabled) Icons.Default.Fingerprint else Icons.Default.Lock,
+                            position = SectionPosition.MIDDLE,
+                            onClick = {
+                                if (isEncryptionEnabled) {
+                                    showManageEncryptionDialog = true
+                                } else {
+                                    showEnableEncryptionDialog = true
+                                }
+                            },
+                            trailingContent = {
+                                BouncySwitch(
+                                    checked = isEncryptionEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (enable) {
+                                            showEnableEncryptionDialog = true
+                                        } else {
+                                            showDisableEncryptionDialog = true
+                                        }
+                                    },
+                                    thumbContent = {
+                                        Icon(
+                                            imageVector = if (isEncryptionEnabled) Icons.Default.Check else Icons.Default.Close,
                                             contentDescription = null,
                                             modifier = Modifier.size(SwitchDefaults.IconSize)
                                         )

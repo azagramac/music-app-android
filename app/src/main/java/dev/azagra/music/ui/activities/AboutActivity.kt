@@ -810,7 +810,7 @@ fun DonateDialog(
     val uriHandler = LocalUriHandler.current
     val song = currentSong ?: remember { PlaybackManager.getInstance(context).currentSong }
     val blurColors = rememberBlurSheetColors(song)
-    var showMonero by remember { mutableStateOf(false) }
+    var showTron by remember { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -883,7 +883,7 @@ fun DonateDialog(
 
                     // PayPal Option Card
                     Surface(
-                        onClick = { uriHandler.openUri("https://paypal.me/TommyZambrano") },
+                        onClick = { uriHandler.openUri("https://paypal.me/AzagraMac") },
                         shape = RoundedCornerShape(20.dp),
                         color = if (blurColors.hasBlur) {
                             blurColors.itemContainerColor
@@ -930,7 +930,7 @@ fun DonateDialog(
                                     color = blurColors.textColor
                                 )
                                 Text(
-                                    text = "paypal.me/TommyZambrano",
+                                    text = "paypal.me/AzagraMac",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = blurColors.textSecondaryColor
                                 )
@@ -947,9 +947,9 @@ fun DonateDialog(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Monero Option Card (Expandable)
+                    // Tron Option Card (Expandable)
                     Surface(
-                        onClick = { showMonero = !showMonero },
+                        onClick = { showTron = !showTron },
                         shape = RoundedCornerShape(20.dp),
                         color = if (blurColors.hasBlur) {
                             blurColors.itemContainerColor
@@ -993,20 +993,20 @@ fun DonateDialog(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = stringResource(R.string.monero),
+                                        text = stringResource(R.string.tron),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = blurColors.textColor
                                     )
                                     Text(
-                                        text = "XMR Crypto",
+                                        text = "TRX Crypto",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = blurColors.textSecondaryColor
                                     )
                                 }
 
                                 Icon(
-                                    imageVector = if (showMonero) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                    imageVector = if (showTron) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                                     contentDescription = null,
                                     tint = blurColors.textSecondaryColor,
                                     modifier = Modifier.size(24.dp)
@@ -1014,7 +1014,7 @@ fun DonateDialog(
                             }
 
                             AnimatedVisibility(
-                                visible = showMonero,
+                                visible = showTron,
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
@@ -1039,7 +1039,7 @@ fun DonateDialog(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = stringResource(R.string.monero_address),
+                                                text = stringResource(R.string.tron_address),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontFamily = FontFamily.Monospace,
                                                 color = blurColors.textColor,
@@ -1051,7 +1051,7 @@ fun DonateDialog(
                                             IconButton(
                                                 onClick = {
                                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                    val clip = ClipData.newPlainText("Monero Address", context.getString(R.string.monero_address))
+                                                    val clip = ClipData.newPlainText("Tron Address", context.getString(R.string.tron_address))
                                                     clipboard.setPrimaryClip(clip)
                                                     Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                                                 },

@@ -455,8 +455,8 @@
     <string name="donate_title">Support the Project</string>
     <string name="donate_desc">Support the development of Music</string>
     <string name="paypal">PayPal</string>
-    <string name="monero">Monero</string>
-    <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
+    <string name="tron">Tron</string>
+    <string name="tron_address">TJNmexnwqUE2Kn33DixHaKb7RCGo3qoCYj</string>
     <string name="copied">Copied to clipboard</string>
     <string name="internal_storage">Internal Storage</string>
     <string name="sd_card">SD Card</string>
@@ -788,4 +788,46 @@
     <string name="auto_most_played">Most Played</string>
     <string name="auto_folders">Folders</string>
     <string name="auto_remote_servers">Remote Servers</string>
+
+    <!-- Credential Encryption & Network Security -->
+    <string name="credential_encryption_title">Credential Encryption (AES-256-GCM)</string>
+    <string name="credential_encryption_desc_plain">Plain text storage (optional). Tap to encrypt server passwords and scrobble tokens.</string>
+    <string name="credential_encryption_desc_unlocked">Encrypted (AES-256-GCM + SHA-256) • Unlocked</string>
+    <string name="credential_encryption_desc_locked">Encrypted (AES-256-GCM + SHA-256) • Locked</string>
+    <string name="credential_encryption_enable_title">Enable Credential Encryption</string>
+    <string name="credential_encryption_enable_desc">Encrypts server passwords, Jellyfin tokens, ListenBrainz token, and Last.fm credentials using AES-256-GCM and PBKDF2-SHA256.</string>
+    <string name="vault_master_password">Master password</string>
+    <string name="vault_confirm_password">Confirm master password</string>
+    <string name="vault_password_too_short">Password must be at least 4 characters</string>
+    <string name="vault_password_mismatch">Passwords do not match</string>
+    <string name="vault_wrong_password">Incorrect master password</string>
+    <string name="vault_enable_biometrics">Unlock with device biometric sensor</string>
+    <string name="vault_biometric_prompt_title">Credential Vault</string>
+    <string name="vault_biometric_enroll_subtitle">Authenticate to bind biometric unlock to your encrypted credentials</string>
+    <string name="vault_biometric_unlock_subtitle">Authenticate with biometrics to unlock your credentials</string>
+    <string name="vault_biometric_enabled_toast">Biometric unlock enabled</string>
+    <string name="vault_biometric_disabled_toast">Biometric unlock disabled</string>
+    <string name="vault_biometric_failed">Biometric unlock failed. Please use your master password.</string>
+    <string name="vault_biometric_invalidated">Biometrics changed on this device. Unlock with your master password and re-enable biometrics.</string>
+    <string name="vault_use_password">Use password</string>
+    <string name="vault_unlock_title">Unlock Encrypted Credentials</string>
+    <string name="vault_unlock_desc">Enter your master password or use biometrics to access server passwords and scrobbling tokens.</string>
+    <string name="vault_unlock_action">Unlock</string>
+    <string name="vault_unlock_with_biometrics">Unlock with biometrics</string>
+    <string name="vault_locked_banner_title">Credentials are locked</string>
+    <string name="vault_locked_banner_desc">Unlock your vault to view, edit, or sync remote server passwords and scrobbling tokens.</string>
+    <string name="vault_manage_title">Credential Encryption</string>
+    <string name="vault_lock_now">Lock vault now</string>
+    <string name="vault_locked_toast">Credential vault locked</string>
+    <string name="vault_unlocked_toast">Credential vault unlocked</string>
+    <string name="vault_enabled_toast">Credentials encrypted with AES-256-GCM</string>
+    <string name="vault_disable_title">Disable Encryption (Plain Text)</string>
+    <string name="vault_disable_desc">Confirm your master password to decrypt credentials back to plain text storage.</string>
+    <string name="vault_disable_action">Disable encryption</string>
+    <string name="vault_disabled_toast">Encryption disabled; credentials stored in plain text</string>
+    <string name="http_local_warning">Warning: HTTP sends credentials unencrypted over your local network. Prefer HTTPS when available.</string>
+    <string name="http_public_blocked">Cleartext HTTP to public internet hosts is blocked for security. Use HTTPS or a local/VPN address.</string>
+    <string name="subsonic_legacy_auth_warning_title">Insecure Legacy Authentication</string>
+    <string name="subsonic_legacy_auth_warning_msg">Legacy authentication sends your Subsonic password in plain text inside the URL query string (p=), where it can be recorded in proxy and server logs. Enable only if your server does not support token authentication.</string>
+    <string name="subsonic_legacy_auth_enable_anyway">Enable anyway</string>
 </resources>

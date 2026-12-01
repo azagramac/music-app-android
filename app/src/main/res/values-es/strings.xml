@@ -456,8 +456,8 @@
     <string name="donate_title">Apoya el Proyecto</string>
     <string name="donate_desc">Apoya el desarrollo de Música</string>
     <string name="paypal">PayPal</string>
-    <string name="monero">Monero</string>
-    <string name="monero_address">88s5Re4p6a3P9TtqaG1G2Yeq5Ppp1w1npXebyLjktuxYgurFAGn4GRbKuPKGbx1pD1bBwohtAriL7JqB12ECp4SnMN1T3q9</string>
+    <string name="tron">Tron</string>
+    <string name="tron_address">TJNmexnwqUE2Kn33DixHaKb7RCGo3qoCYj</string>
     <string name="copied">Copiado al portapapeles</string>
     <string name="internal_storage">Almacenamiento interno</string>
     <string name="sd_card">Tarjeta SD</string>
@@ -789,4 +789,46 @@
     <string name="auto_most_played">Más escuchadas</string>
     <string name="auto_folders">Carpetas</string>
     <string name="auto_remote_servers">Servidores remotos</string>
+
+    <!-- Cifrado de credenciales y seguridad de red -->
+    <string name="credential_encryption_title">Cifrado de credenciales (AES-256-GCM)</string>
+    <string name="credential_encryption_desc_plain">Almacenamiento en texto plano (opcional). Pulsa para cifrar contraseñas y tokens.</string>
+    <string name="credential_encryption_desc_unlocked">Cifrado (AES-256-GCM + SHA-256) • Desbloqueado</string>
+    <string name="credential_encryption_desc_locked">Cifrado (AES-256-GCM + SHA-256) • Bloqueado</string>
+    <string name="credential_encryption_enable_title">Activar cifrado de credenciales</string>
+    <string name="credential_encryption_enable_desc">Cifra las contraseñas de servidores, tokens de Jellyfin, token de ListenBrainz y credenciales de Last.fm con AES-256-GCM y PBKDF2-SHA256.</string>
+    <string name="vault_master_password">Contraseña maestra</string>
+    <string name="vault_confirm_password">Confirmar contraseña maestra</string>
+    <string name="vault_password_too_short">La contraseña debe tener al menos 4 caracteres</string>
+    <string name="vault_password_mismatch">Las contraseñas no coinciden</string>
+    <string name="vault_wrong_password">Contraseña maestra incorrecta</string>
+    <string name="vault_enable_biometrics">Desbloquear con sensor biométrico del dispositivo</string>
+    <string name="vault_biometric_prompt_title">Almacén de credenciales</string>
+    <string name="vault_biometric_enroll_subtitle">Autentícate para vincular la biometría a tus credenciales cifradas</string>
+    <string name="vault_biometric_unlock_subtitle">Usa la biometría para desbloquear tus credenciales</string>
+    <string name="vault_biometric_enabled_toast">Desbloqueo biométrico activado</string>
+    <string name="vault_biometric_disabled_toast">Desbloqueo biométrico desactivado</string>
+    <string name="vault_biometric_failed">Error al desbloquear con biometría. Usa tu contraseña maestra.</string>
+    <string name="vault_biometric_invalidated">La biometría del dispositivo cambió. Desbloquea con tu contraseña maestra y vuelve a activarla.</string>
+    <string name="vault_use_password">Usar contraseña</string>
+    <string name="vault_unlock_title">Desbloquear credenciales cifradas</string>
+    <string name="vault_unlock_desc">Introduce tu contraseña maestra o usa la biometría para acceder a las contraseñas de servidores y tokens de scrobbling.</string>
+    <string name="vault_unlock_action">Desbloquear</string>
+    <string name="vault_unlock_with_biometrics">Desbloquear con biometría</string>
+    <string name="vault_locked_banner_title">Credenciales bloqueadas</string>
+    <string name="vault_locked_banner_desc">Desbloquea el almacén para ver, editar o sincronizar contraseñas de servidores y tokens de scrobbling.</string>
+    <string name="vault_manage_title">Cifrado de credenciales</string>
+    <string name="vault_lock_now">Bloquear ahora</string>
+    <string name="vault_locked_toast">Almacén de credenciales bloqueado</string>
+    <string name="vault_unlocked_toast">Almacén de credenciales desbloqueado</string>
+    <string name="vault_enabled_toast">Credenciales cifradas con AES-256-GCM</string>
+    <string name="vault_disable_title">Desactivar cifrado (texto plano)</string>
+    <string name="vault_disable_desc">Confirma tu contraseña maestra para descifrar las credenciales y volver al almacenamiento en claro.</string>
+    <string name="vault_disable_action">Desactivar cifrado</string>
+    <string name="vault_disabled_toast">Cifrado desactivado; credenciales guardadas en texto plano</string>
+    <string name="http_local_warning">Aviso: HTTP envía las credenciales sin cifrar por tu red local. Usa HTTPS siempre que sea posible.</string>
+    <string name="http_public_blocked">El tráfico HTTP en claro hacia dominios públicos está bloqueado por seguridad. Usa HTTPS o una dirección de red local/VPN.</string>
+    <string name="subsonic_legacy_auth_warning_title">Autenticación clásica insegura</string>
+    <string name="subsonic_legacy_auth_warning_msg">La autenticación clásica envía tu contraseña de Subsonic en texto plano dentro de la URL (p=), donde puede quedar registrada en logs de proxies o servidores. Actívala solo si tu servidor no soporta autenticación por token.</string>
+    <string name="subsonic_legacy_auth_enable_anyway">Activar igualmente</string>
 </resources>

@@ -3,9 +3,9 @@ package dev.azagra.music.ui.activities
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Speaker
@@ -33,7 +34,10 @@ import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.ScrobbleManager
+import dev.azagra.music.security.CredentialVault
+import dev.azagra.music.security.VaultUnlockDialog
 import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -53,7 +57,7 @@ import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.bounceClick
 
-class AudioSettingsActivity : ComponentActivity() {
+class AudioSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settingsManager = SettingsManager.getInstance(this)
@@ -327,12 +331,30 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
 
     if (showScrobbleDialog) {
         val coroutineScope = rememberCoroutineScope()
-        var lbToken by remember { mutableStateOf(playbackManager.listenBrainzToken) }
-        var lfmApiKey by remember { mutableStateOf(settingsManager.lastFmApiKey) }
-        var lfmSecret by remember { mutableStateOf(settingsManager.lastFmApiSecret) }
-        var lfmUser by remember { mutableStateOf(settingsManager.lastFmUsername) }
+        val credentialVault = remember { CredentialVault.getInstance(context) }
+        val isVaultLocked by credentialVault.isLockedFlow.collectAsState()
+        var showScrobbleUnlock by remember { mutableStateOf(false) }
+
+        var lbToken by remember(isVaultLocked) { mutableStateOf(playbackManager.listenBrainzToken) }
+        var lfmApiKey by remember(isVaultLocked) { mutableStateOf(settingsManager.lastFmApiKey) }
+        var lfmSecret by remember(isVaultLocked) { mutableStateOf(settingsManager.lastFmApiSecret) }
+        var lfmUser by remember(isVaultLocked) { mutableStateOf(settingsManager.lastFmUsername) }
         var lfmPass by remember { mutableStateOf("") }
         var isLoggingIn by remember { mutableStateOf(false) }
+
+        if (showScrobbleUnlock) {
+            VaultUnlockDialog(
+                hasBlurBackground = hasBlurBackground,
+                isDarkTheme = isDarkTheme,
+                onUnlocked = {
+                    showScrobbleUnlock = false
+                    ProvidersManager.getInstance(context).reloadFromVault()
+                    playbackManager.refreshCredentialsFromVault()
+                    Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = { showScrobbleUnlock = false },
+            )
+        }
 
         AlertDialog(
             onDismissRequest = { showScrobbleDialog = false },
@@ -381,11 +403,53 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             onCheckedChange = { playbackManager.updateScrobbleBroadcastEnabled(it) }
                         )
                     }
+                    if (isVaultLocked) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.vault_locked_banner_title),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                    )
+                                }
+                                Text(
+                                    text = stringResource(R.string.vault_locked_banner_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                )
+                                Button(
+                                    onClick = { showScrobbleUnlock = true },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(stringResource(R.string.vault_unlock_action))
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = lbToken,
                         onValueChange = { lbToken = it },
+                        enabled = !isVaultLocked,
                         label = { Text(stringResource(R.string.listenbrainz_token_label)) },
                         singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     HorizontalDivider()
@@ -437,7 +501,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
-                            enabled = !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank() && lfmUser.isNotBlank() && lfmPass.isNotBlank(),
+                            enabled = !isVaultLocked && !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank() && lfmUser.isNotBlank() && lfmPass.isNotBlank(),
                             onClick = {
                                 isLoggingIn = true
                                 coroutineScope.launch {
@@ -461,7 +525,9 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
             confirmButton = {
                 Button(
                     onClick = {
-                        playbackManager.updateListenBrainzToken(lbToken)
+                        if (!isVaultLocked) {
+                            playbackManager.updateListenBrainzToken(lbToken)
+                        }
                         showScrobbleDialog = false
                     }
                 ) {

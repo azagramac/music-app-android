@@ -840,6 +840,27 @@ class MusicService : MediaLibraryService() {
                 pkg.endsWith(".car")
         }
 
+        internal fun isAllowedController(
+            ownPackage: String,
+            callerPackage: String,
+            isTrusted: Boolean,
+            isSystemOrAutoController: Boolean,
+        ): Boolean {
+            if (isTrusted || isSystemOrAutoController) return true
+            val normalized = callerPackage.trim()
+            if (normalized.isEmpty()) return false
+            if (normalized == ownPackage) return true
+            if (isAndroidAutoPackage(normalized)) return true
+            return normalized in TRUSTED_MEDIA_PACKAGES
+        }
+
+        private val TRUSTED_MEDIA_PACKAGES = setOf(
+            "com.android.systemui",
+            "com.android.bluetooth",
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.wearable.app",
+        )
+
         internal fun resolveAndroidAutoActive(
             uiModeCar: Boolean,
             hasLiveCarControllers: Boolean,
@@ -2408,6 +2429,20 @@ class MusicService : MediaLibraryService() {
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
+            val isSystemOrAuto = session.isMediaNotificationController(controller) ||
+                session.isAutoCompanionController(controller) ||
+                session.isAutomotiveController(controller) ||
+                isAndroidAutoPackage(controller.packageName)
+            if (!isAllowedController(
+                    ownPackage = packageName,
+                    callerPackage = controller.packageName,
+                    isTrusted = controller.isTrusted,
+                    isSystemOrAutoController = isSystemOrAuto,
+                )
+            ) {
+                Log.w("MusicService", "Rejected unauthorized MediaSession controller: ${controller.packageName} (uid=${controller.uid})")
+                return MediaSession.ConnectionResult.reject()
+            }
             if (isAndroidAutoPackage(controller.packageName)) {
                 val controllerKey = "${controller.packageName}:${controller.uid}:${controller.hashCode()}"
                 if (connectedCarControllers.add(controllerKey)) {

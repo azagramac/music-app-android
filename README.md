@@ -4,7 +4,7 @@
 
   <p align="center">
     <a href="https://github.com/azagramac/music-app-android/releases/latest">
-      <img src="https://img.shields.io/github/v/release/azagramac/music-app-android?include_prereleases&sort=semver&style=for-the-badge&logo=github&label=Release&color=A92D63" alt="Latest GitHub Release" />
+      <img src="https://img.shields.io/github/v/release/azagramac/music-app-android?sort=semver&style=for-the-badge&logo=github&label=Release&color=A92D63" alt="Latest GitHub Release" />
     </a>
     <a href="https://github.com/azagramac/music-app-android/actions/workflows/release.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/azagramac/music-app-android/release.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=Release%20CI" alt="Release CI Status" />
@@ -95,7 +95,7 @@
 
 | Area | Upstream Base (`Lune v1.5.7`) | Enhancements in `Music` (`dev.azagra.music`) |
 |---|---|---|
-| **Playback Core** | Legacy `android.media.MediaPlayer` (`media3-session` used only for session transport) | Full migration to dual **Media3 ExoPlayer `1.11.1`** with **true gapless playback**, configurable `AudioOffload`, *Skip Silence*, and `HLS` / `RTSP` / `SmoothStreaming` support |
+| **Playback Core** | Legacy `android.media.MediaPlayer` (`media3-session` used only for session transport) | Full migration to dual **[Media3 ExoPlayer](https://developer.android.com/jetpack/androidx/releases/media3#version_1110_3) `1.11.1`** with **true gapless playback**, configurable `AudioOffload`, *Skip Silence*, and `HLS` / `RTSP` / `SmoothStreaming` support |
 | **FFmpeg & Hi-Res Decoding** | Relies solely on device `MediaPlayer` codecs (`MP3`, `FLAC`, `WAV`, `AAC`, `OGG`, `Opus`, `M4A`) | Bundled native `arm64-v8a` **FFmpeg (`nextlib-media3ext`)** + MIDI synthesizer adding **ALAC, DSD (`.dsf`/`.dff`), AIFF, APE, WavPack (`.wv`), WMA, TrueHD, AC-3, E-AC-3, DTS, and MIDI**, plus container inspection distinguishing ALAC vs AAC inside `.m4a` |
 | **Direct Output & 32-bit Float** | Basic settings flags over `MediaPlayer` without custom `AudioSink` or Android 14+ exclusive mixer access | Custom **`DirectOutputAudioSink`** *(from LineageOS Twelve concepts)* negotiating real **`MIXER_BEHAVIOR_BIT_PERFECT`** on Android 14–16 for USB DACs/wired headphones, **32-bit Float PCM** output, pinned output device selection, and pure stereo attributes (`SPATIALIZATION_BEHAVIOR_NEVER`) |
 | **Internal 64-bit DSP & EQ** | 5-band Android System `Equalizer` + L/R volume-attenuation balance | Custom **`HiResDspAudioProcessor`** running in **64-bit Float (`Double`)**: **10-band ISO Parametric EQ**, **Auto-Preamp + `tanh` soft anti-clipping limiter**, **16-bit TPDF dithering**, **9 AutoEQ presets**, **BS2B Crossfeed** (3 profiles), true Bit-Perfect zero-copy bypass, and 24/32-bit `BalanceAudioProcessor` |

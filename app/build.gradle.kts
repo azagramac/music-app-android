@@ -22,6 +22,21 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+val releaseStorePath = keystoreProperties.getProperty("storeFile")
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")
+
+val releaseKeystoreFile = releaseStorePath?.takeIf { it.isNotBlank() }?.let {
+    rootProject.file(it).takeIf { f -> f.exists() && f.length() > 0 }
+        ?: file(it).takeIf { f -> f.exists() && f.length() > 0 }
+}
+
+val isSigningConfigured = releaseKeystoreFile != null &&
+    !releaseStorePassword.isNullOrBlank() &&
+    !releaseKeyAlias.isNullOrBlank() &&
+    !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "dev.azagra.music"
     compileSdk = 37
@@ -30,28 +45,13 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 16
-        versionName = "2.0.0"
+        versionCode = 17
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
     }
-
-    val storePath = keystoreProperties.getProperty("storeFile")
-    val storePassword = keystoreProperties.getProperty("storePassword")
-    val keyAlias = keystoreProperties.getProperty("keyAlias")
-    val keyPassword = keystoreProperties.getProperty("keyPassword")
-
-    val keystoreFile = storePath?.takeIf { it.isNotBlank() }?.let {
-        rootProject.file(it).takeIf { f -> f.exists() && f.length() > 0 }
-            ?: file(it).takeIf { f -> f.exists() && f.length() > 0 }
-    }
-
-    val isSigningConfigured = keystoreFile != null &&
-        !storePassword.isNullOrBlank() &&
-        !keyAlias.isNullOrBlank() &&
-        !keyPassword.isNullOrBlank()
 
     val debugStorePath = keystoreProperties.getProperty("debugStoreFile")
     val debugStorePassword = keystoreProperties.getProperty("debugStorePassword")
@@ -79,10 +79,10 @@ android {
         }
         create("release") {
             if (isSigningConfigured) {
-                storeFile = keystoreFile
-                this.storePassword = storePassword
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -95,10 +95,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (isSigningConfigured) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (isSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
@@ -164,6 +162,7 @@ dependencies {
     implementation(libs.androidx.compose.animation.graphics)
     implementation(libs.coil.compose)
     implementation(libs.androidx.documentfile)
+    implementation(libs.androidx.biometric)
 
     implementation(libs.gson)
     implementation(libs.jaudiotagger)
@@ -221,6 +220,20 @@ val copyChangelogs = tasks.register("copyChangelogs") {
 
 tasks.named("preBuild") {
     dependsOn(copyChangelogs)
+}
+
+gradle.taskGraph.whenReady {
+    val wantsReleaseBuild = allTasks.any { task ->
+        task.project == project &&
+            (task.name.equals("assembleRelease", ignoreCase = true) ||
+                task.name.equals("bundleRelease", ignoreCase = true) ||
+                task.name.equals("packageRelease", ignoreCase = true))
+    }
+    if (wantsReleaseBuild && !isSigningConfigured) {
+        throw GradleException(
+            "Release signing is not configured. Provide keystore.properties with valid storeFile, storePassword, keyAlias, and keyPassword."
+        )
+    }
 }
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
