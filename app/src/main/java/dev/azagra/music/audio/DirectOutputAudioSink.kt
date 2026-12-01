@@ -41,21 +41,41 @@ class DirectOutputAudioSink(
     private val audioManager = context.getSystemService(AudioManager::class.java)
 
     private val audioOutputField = runCatching {
-        DefaultAudioSink::class.java.getDeclaredField("audioOutput").apply {
+        DefaultAudioSink::class.java.getDeclaredField(FIELD_AUDIO_OUTPUT).apply {
             isAccessible = true
         }
+    }.onFailure { err ->
+        Log.w(LOG_TAG, "Media3 reflection fallback: DefaultAudioSink.$FIELD_AUDIO_OUTPUT not found (${err.message})")
     }.getOrNull()
 
     private val audioTrackField = runCatching {
-        AudioTrackAudioOutput::class.java.getDeclaredField("audioTrack").apply {
+        AudioTrackAudioOutput::class.java.getDeclaredField(FIELD_AUDIO_TRACK).apply {
             isAccessible = true
         }
+    }.onFailure { err ->
+        Log.w(LOG_TAG, "Media3 reflection fallback: AudioTrackAudioOutput.$FIELD_AUDIO_TRACK not found (${err.message})")
     }.getOrNull()
+
+    private var loggedReflectionFallback = false
 
     private val audioTrack: AudioTrack?
         get() = runCatching {
-            val output = audioOutputField?.get(defaultAudioSink) ?: return@runCatching null
-            audioTrackField?.get(output) as? AudioTrack
+            val outputField = audioOutputField
+            val trackField = audioTrackField
+            if (outputField == null || trackField == null) {
+                if (!loggedReflectionFallback) {
+                    loggedReflectionFallback = true
+                    Log.w(LOG_TAG, "DirectOutputAudioSink running without AudioTrack reflection; Bit-Perfect negotiation unavailable")
+                }
+                return@runCatching null
+            }
+            val output = outputField.get(defaultAudioSink) ?: return@runCatching null
+            trackField.get(output) as? AudioTrack
+        }.onFailure { err ->
+            if (!loggedReflectionFallback) {
+                loggedReflectionFallback = true
+                Log.w(LOG_TAG, "AudioTrack reflection read failed: ${err.message}")
+            }
         }.getOrNull()
 
     private val handler = Handler(Looper.getMainLooper())
@@ -337,5 +357,7 @@ class DirectOutputAudioSink(
 
     companion object {
         private const val LOG_TAG = "DirectOutputAudioSink"
+        internal const val FIELD_AUDIO_OUTPUT = "audioOutput"
+        internal const val FIELD_AUDIO_TRACK = "audioTrack"
     }
 }

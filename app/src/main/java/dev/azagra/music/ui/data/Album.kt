@@ -40,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.random.Random
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 data class Album(
     val id: Long,
@@ -132,7 +133,7 @@ fun AlbumCard(
     category: String = "ALBUMS"
 ) {
     val context = LocalContext.current
-    val categoryUpdates by CategoryCoverManager.updates.collectAsState()
+    val categoryUpdates by CategoryCoverManager.updates.collectAsStateWithLifecycle()
     val customCovers = remember(album.name, category, categoryUpdates) {
         CategoryCoverManager.getCustomCovers(context, category, album.name)
     }

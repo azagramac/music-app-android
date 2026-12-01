@@ -115,6 +115,7 @@ import dev.azagra.music.tools.PlaybackManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.bounceClick
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -279,9 +280,9 @@ fun SettingsScreen(
     var showAiSection by remember { mutableStateOf(settingsManager.showAiSection) }
     var showResetAiDialog by remember { mutableStateOf(false) }
     val credentialVault = remember { CredentialVault.getInstance(context) }
-    val isEncryptionEnabled by credentialVault.isEncryptionEnabledFlow.collectAsState()
-    val isBiometricEnabled by credentialVault.isBiometricEnabledFlow.collectAsState()
-    val isVaultLocked by credentialVault.isLockedFlow.collectAsState()
+    val isEncryptionEnabled by credentialVault.isEncryptionEnabledFlow.collectAsStateWithLifecycle()
+    val isBiometricEnabled by credentialVault.isBiometricEnabledFlow.collectAsStateWithLifecycle()
+    val isVaultLocked by credentialVault.isLockedFlow.collectAsStateWithLifecycle()
     var showEnableEncryptionDialog by remember { mutableStateOf(false) }
     var showManageEncryptionDialog by remember { mutableStateOf(false) }
     var showVaultUnlockDialog by remember { mutableStateOf(false) }

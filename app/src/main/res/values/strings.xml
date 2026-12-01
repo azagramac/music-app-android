@@ -703,7 +703,7 @@
 
     <!-- About: Author & Credits -->
     <string name="author_name">Joselazagra</string>
-    <string name="author_fork_desc">Fork maintainer (@azagramac) • Audiophile engine, 64-bit DSP, FFmpeg, Android Auto &amp; Twelve features</string>
+    <string name="author_fork_desc">Developer &amp; maintainer (@azagramac) • Focused on high-fidelity audio, privacy, and open-source Android development</string>
     <string name="credits_mrdemonc_desc">Special thanks to the original creator of Lune, the player and codebase this fork is built upon</string>
     <string name="credits_twelve_title">Twelve (LineageOS 24.0)</string>
     <string name="credits_twelve_desc">Audio engine components, remote server providers (Subsonic, Jellyfin, Ampache), and playback improvements adapted from LineageOS Twelve</string>

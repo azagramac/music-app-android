@@ -56,6 +56,7 @@ import dev.azagra.music.ui.components.BouncySwitch
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.bounceClick
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class ProvidersActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,9 +93,9 @@ fun ProvidersScreen(onBack: () -> Unit) {
     val musicProvider = remember { MusicProvider(context) }
     val credentialVault = remember { CredentialVault.getInstance(context) }
 
-    val providers by providersManager.providers.collectAsState()
-    val activeProviderKey by providersManager.activeProviderKey.collectAsState()
-    val isVaultLocked by credentialVault.isLockedFlow.collectAsState()
+    val providers by providersManager.providers.collectAsStateWithLifecycle()
+    val activeProviderKey by providersManager.activeProviderKey.collectAsStateWithLifecycle()
+    val isVaultLocked by credentialVault.isLockedFlow.collectAsStateWithLifecycle()
     var showUnlockDialog by remember { mutableStateOf(false) }
     var splitLocalDevices by remember { mutableStateOf(settingsManager.isSplitLocalDevicesEnabled) }
     val localVolumes = remember(splitLocalDevices) {

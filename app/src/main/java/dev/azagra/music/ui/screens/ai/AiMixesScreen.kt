@@ -49,6 +49,7 @@ import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.viewmodels.MusicViewModel
 import kotlin.math.sin
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Material 3 Expressive Asymmetric Card Shapes
@@ -141,7 +142,7 @@ fun AiMixesScreen(
 ) {
     val context = LocalContext.current
     val aiEngine = remember { MusicAiEngine.getInstance(context) }
-    val mixes by aiEngine.aiMixes.collectAsState()
+    val mixes by aiEngine.aiMixes.collectAsStateWithLifecycle()
     val blurColors = rememberBlurSheetColors(playbackManager.currentSong)
 
     LaunchedEffect(allSongs) {

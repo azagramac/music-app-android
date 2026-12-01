@@ -1,0 +1,4 @@
+- Hardened MusicService with SupervisorJob + CoroutineExceptionHandler and ExoPlayer WAKE_MODE_NETWORK.
+- Faster Subsonic/Navidrome sync via paginated search3, incremental scanStatus, and shared OkHttpClient.
+- Migrated all Compose StateFlows to collectAsStateWithLifecycle() and re-enabled ART Baseline Profiles.
+- Added DirectOutputAudioSink reflection fallback logging/tests and polished the About screen.

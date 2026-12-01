@@ -104,4 +104,15 @@ class OutputConfigurationUtilsTest {
         val lossyResult = OutputConfigurationUtils.classify(source, lossyTranscoding, dacDevice)
         assertTrue(OutputConfiguration.Verdict.Issue.POST_PROCESSING_LOSSY_COMPRESSION in lossyResult.verdict.potentialIssues)
     }
+
+    @Test
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun media3DirectOutputReflectionFieldsExist() {
+        val audioOutputField = androidx.media3.exoplayer.audio.DefaultAudioSink::class.java
+            .getDeclaredField(DirectOutputAudioSink.FIELD_AUDIO_OUTPUT)
+        val audioTrackField = androidx.media3.exoplayer.audio.AudioTrackAudioOutput::class.java
+            .getDeclaredField(DirectOutputAudioSink.FIELD_AUDIO_TRACK)
+        assertTrue(audioOutputField.name == DirectOutputAudioSink.FIELD_AUDIO_OUTPUT)
+        assertTrue(audioTrackField.name == DirectOutputAudioSink.FIELD_AUDIO_TRACK)
+    }
 }

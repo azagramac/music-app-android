@@ -15,7 +15,6 @@ import android.net.Uri
 import android.content.ContentUris
 import android.os.Bundle
 import android.os.Environment
-import android.os.PowerManager
 import dev.azagra.music.data.MusicDatabase
 import dev.azagra.music.audio.BalanceAudioProcessor
 import dev.azagra.music.audio.BluetoothAudioInspector
@@ -141,7 +140,10 @@ class MusicService : MediaLibraryService() {
     @Volatile private var isSecondaryPrepared = false
     private var mediaSession: MediaLibrarySession? = null
     private val binder = MusicBinder()
-    private val serviceScope = CoroutineScope(Dispatchers.Main + Job())
+    private val serviceExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.e("MusicService", "Uncaught coroutine error in serviceScope", throwable)
+    }
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + serviceExceptionHandler)
 
     internal var equalizer: Equalizer? = null
     internal var bassBoost: BassBoost? = null
@@ -162,7 +164,6 @@ class MusicService : MediaLibraryService() {
     private var resumeOnFocusGain = false
     internal var wasPlayingBeforeLoss = false
     private var isDucked = false
-    private var wakeLock: PowerManager.WakeLock? = null
 
     private val playbackAudioAttributes: AudioAttributes by lazy {
         AudioAttributes.Builder()
@@ -184,40 +185,6 @@ class MusicService : MediaLibraryService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .setSpatializationBehavior(spatialBehavior)
             .build()
-    }
-
-    private fun acquireWakeLock(timeoutMs: Long = 0L) {
-        try {
-            if (wakeLock == null) {
-                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Music:MusicPlaybackWakeLock")?.apply {
-                    setReferenceCounted(false)
-                }
-            }
-            wakeLock?.let { wl ->
-                if (!wl.isHeld) {
-                    if (timeoutMs > 0) {
-                        wl.acquire(timeoutMs)
-                    } else {
-                        wl.acquire()
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            Log.w("MusicService", "Error acquiring wake lock: ${e.message}")
-        }
-    }
-
-    private fun releaseWakeLock() {
-        try {
-            wakeLock?.let { wl ->
-                if (wl.isHeld) {
-                    wl.release()
-                }
-            }
-        } catch (e: Exception) {
-            Log.w("MusicService", "Error releasing wake lock: ${e.message}")
-        }
     }
 
     private fun buildOffloadPreferences(
@@ -461,7 +428,6 @@ class MusicService : MediaLibraryService() {
                             }
                             val startPlay = pendingStartPlayOnReady
                             if (startPlay) {
-                                acquireWakeLock()
                                 player.play()
                                 pm.startVisualizer()
                                 startWidgetUpdateTimer()
@@ -611,7 +577,7 @@ class MusicService : MediaLibraryService() {
             .setMediaSourceFactory(mediaSourceFactory)
             .setRenderersFactory(factory)
             .setTrackSelector(trackSelector)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build().apply {
                 skipSilenceEnabled = skipSilence
                 if (!isSecondary) {
@@ -765,7 +731,6 @@ class MusicService : MediaLibraryService() {
         } catch (e: Exception) {
             Log.e("MusicService", "Error pausing player on transient focus loss", e)
         }
-        releaseWakeLock()
         PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
         PlaybackManager.getInstance(applicationContext).stopVisualizer()
         updatePlaybackState()
@@ -2678,7 +2643,6 @@ class MusicService : MediaLibraryService() {
         PlaybackManager.getInstance(applicationContext).isTransitioning = false
         monitorJob?.cancel()
         requestAudioFocus()
-        acquireWakeLock()
         updateWidget()
 
         // Promote service to foreground immediately with the active song
@@ -2717,7 +2681,6 @@ class MusicService : MediaLibraryService() {
         } catch (e: Exception) {
             Log.e("MusicService", "Error configuring ExoPlayer in playSong", e)
             releasePrimaryPlayer()
-            releaseWakeLock()
             PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
         }
     }
@@ -2823,7 +2786,6 @@ class MusicService : MediaLibraryService() {
 
         val sec = createExoPlayer(isSecondary = true)
         secondaryPlayer = sec
-        acquireWakeLock()
 
         playbackManager.clearLyrics()
         serviceScope.launch {
@@ -3062,7 +3024,6 @@ class MusicService : MediaLibraryService() {
             delay(PAUSE_TIMEOUT_MS)
             isNotificationDismissed = true
             abandonAudioFocus()
-            releaseWakeLock()
             stopForeground(STOP_FOREGROUND_REMOVE)
             try {
                 val notificationManager = getSystemService(NotificationManager::class.java)
@@ -3079,7 +3040,6 @@ class MusicService : MediaLibraryService() {
         } catch (e: Exception) {
             Log.e("MusicService", "Error pausing player", e)
         }
-        releaseWakeLock()
         PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
         PlaybackManager.getInstance(applicationContext).stopVisualizer()
         updatePlaybackState()
@@ -3113,7 +3073,6 @@ class MusicService : MediaLibraryService() {
         }
         isNotificationDismissed = false
         pauseTimeoutJob?.cancel()
-        acquireWakeLock()
 
         if (exoPlayer == null) {
             if (pm.currentSong == null) {
@@ -3254,7 +3213,6 @@ class MusicService : MediaLibraryService() {
         monitorJob?.cancel()
         if (andPlay) {
             requestAudioFocus()
-            acquireWakeLock()
             // Promote service to foreground immediately with the active song
             showNotification(song, true)
         }
@@ -3280,7 +3238,6 @@ class MusicService : MediaLibraryService() {
         } catch (e: Exception) {
             Log.e("MusicService", "Error configuring ExoPlayer in restorePlayback", e)
             releasePrimaryPlayer()
-            if (andPlay) releaseWakeLock()
             PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
         }
     }
@@ -3779,8 +3736,6 @@ class MusicService : MediaLibraryService() {
         musicPlayerAdapter = null
         serviceScope.cancel()
         abandonAudioFocus()
-        releaseWakeLock()
-        wakeLock = null
         try {
             val notificationManager = getSystemService(NotificationManager::class.java)
             notificationManager?.cancel(1)

@@ -45,8 +45,8 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 24
         targetSdk = 37
-        versionCode = 17
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.1"
+        versionCode = 18
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -118,10 +118,6 @@ android {
     }
 
     packaging {
-        resources {
-            excludes.add("**/baseline.prof")
-            excludes.add("**/baseline.profm")
-        }
         jniLibs {
             keepDebugSymbols.add("**/libandroidx.graphics.path.so")
         }
@@ -173,20 +169,6 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
-}
-
-androidComponents {
-    onVariants { variant ->
-        val variantName = variant.name
-        val capitalizedName = variantName.replaceFirstChar { it.uppercase() }
-
-        tasks.matching {
-            it.name == "compile${capitalizedName}ArtProfile" ||
-                    it.name == "merge${capitalizedName}ArtProfile"
-        }.configureEach {
-            enabled = false
-        }
-    }
 }
 
 val copyChangelogs = tasks.register("copyChangelogs") {
