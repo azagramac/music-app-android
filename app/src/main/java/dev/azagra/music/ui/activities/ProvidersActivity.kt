@@ -96,7 +96,18 @@ fun ProvidersScreen(onBack: () -> Unit) {
     val providers by providersManager.providers.collectAsStateWithLifecycle()
     val activeProviderKey by providersManager.activeProviderKey.collectAsStateWithLifecycle()
     val isVaultLocked by credentialVault.isLockedFlow.collectAsStateWithLifecycle()
+    val isSensitiveVerified by credentialVault.isSensitiveVerifiedFlow.collectAsStateWithLifecycle()
+    val requiresVaultAuth = isVaultLocked || (credentialVault.isEncryptionEnabled && !isSensitiveVerified)
     var showUnlockDialog by remember { mutableStateOf(false) }
+    var pendingSensitiveAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val runSensitiveAction: (() -> Unit) -> Unit = { action ->
+        if (requiresVaultAuth) {
+            pendingSensitiveAction = action
+            showUnlockDialog = true
+        } else {
+            action()
+        }
+    }
     var splitLocalDevices by remember { mutableStateOf(settingsManager.isSplitLocalDevicesEnabled) }
     val localVolumes = remember(splitLocalDevices) {
         if (splitLocalDevices) musicProvider.getLocalStorageVolumes() else emptyList<LocalStorageVolume>()
@@ -125,8 +136,14 @@ fun ProvidersScreen(onBack: () -> Unit) {
                 providersManager.reloadFromVault()
                 playbackManager.refreshCredentialsFromVault()
                 Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                val action = pendingSensitiveAction
+                pendingSensitiveAction = null
+                action?.invoke()
             },
-            onDismiss = { showUnlockDialog = false },
+            onDismiss = {
+                showUnlockDialog = false
+                pendingSensitiveAction = null
+            },
         )
     }
 
@@ -200,13 +217,7 @@ fun ProvidersScreen(onBack: () -> Unit) {
             },
             floatingActionButton = {
                 ExtendedFloatingActionButton(
-                    onClick = {
-                        if (isVaultLocked) {
-                            showUnlockDialog = true
-                        } else {
-                            showAddDialog = true
-                        }
-                    },
+                    onClick = { runSensitiveAction { showAddDialog = true } },
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.add_remote_server)) },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -335,13 +346,7 @@ fun ProvidersScreen(onBack: () -> Unit) {
                             supportingText = stringResource(R.string.music_providers_desc),
                             icon = Icons.Default.Cloud,
                             position = SectionPosition.SINGLE,
-                            onClick = {
-                                if (isVaultLocked) {
-                                    showUnlockDialog = true
-                                } else {
-                                    showAddDialog = true
-                                }
-                            }
+                            onClick = { runSensitiveAction { showAddDialog = true } }
                         )
                     } else {
                         providers.forEachIndexed { idx, server ->
@@ -361,11 +366,7 @@ fun ProvidersScreen(onBack: () -> Unit) {
                                 trailingContent = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = {
-                                            if (isVaultLocked) {
-                                                showUnlockDialog = true
-                                            } else {
-                                                editingProvider = server
-                                            }
+                                            runSensitiveAction { editingProvider = server }
                                         }) {
                                             Icon(
                                                 Icons.Default.Edit,
@@ -374,7 +375,9 @@ fun ProvidersScreen(onBack: () -> Unit) {
                                                 tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        IconButton(onClick = { providersManager.deleteProvider(server.id) }) {
+                                        IconButton(onClick = {
+                                            runSensitiveAction { providersManager.deleteProvider(server.id) }
+                                        }) {
                                             Icon(
                                                 Icons.Default.Delete,
                                                 contentDescription = null,

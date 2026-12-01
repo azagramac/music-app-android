@@ -40,6 +40,9 @@ class CredentialVault private constructor(context: Context) {
     private val _isLockedFlow = MutableStateFlow(prefs.getBoolean(KEY_ENCRYPTION_ENABLED, false))
     val isLockedFlow: StateFlow<Boolean> = _isLockedFlow.asStateFlow()
 
+    private val _isSensitiveVerifiedFlow = MutableStateFlow(false)
+    val isSensitiveVerifiedFlow: StateFlow<Boolean> = _isSensitiveVerifiedFlow.asStateFlow()
+
     val isEncryptionEnabled: Boolean
         get() = _isEncryptionEnabledFlow.value
 
@@ -48,6 +51,18 @@ class CredentialVault private constructor(context: Context) {
 
     val isLocked: Boolean
         get() = isEncryptionEnabled && activeDekBytes == null
+
+    val isSensitiveVerified: Boolean
+        get() = _isSensitiveVerifiedFlow.value
+
+    val needsSensitiveAuth: Boolean
+        get() = isEncryptionEnabled && !_isSensitiveVerifiedFlow.value
+
+    init {
+        if (isEncryptionEnabled) {
+            tryAutoUnlockFromKeystore()
+        }
+    }
 
     fun canUseBiometric(context: Context = appContext): Boolean {
         val manager = BiometricManager.from(context)
@@ -72,9 +87,11 @@ class CredentialVault private constructor(context: Context) {
 
         activeDekBytes?.fill(0)
         activeDekBytes = dek
+        persistKeystoreAutoWrap(dek)
         _isEncryptionEnabledFlow.value = true
         _isBiometricEnabledFlow.value = false
         _isLockedFlow.value = false
+        _isSensitiveVerifiedFlow.value = true
     }
 
     @Synchronized
@@ -105,7 +122,9 @@ class CredentialVault private constructor(context: Context) {
             val dek = CredentialCrypto.decryptBytes(wrapped, kek, AAD_DEK_PASSWORD)
             activeDekBytes?.fill(0)
             activeDekBytes = dek
+            ensureKeystoreAutoWrap(dek)
             _isLockedFlow.value = false
+            _isSensitiveVerifiedFlow.value = true
             true
         }.getOrDefault(false)
     }
@@ -184,7 +203,9 @@ class CredentialVault private constructor(context: Context) {
             val dek = CredentialCrypto.decryptBytesWithCipher(wrapped, cipher, AAD_DEK_BIOMETRIC)
             activeDekBytes?.fill(0)
             activeDekBytes = dek
+            ensureKeystoreAutoWrap(dek)
             _isLockedFlow.value = false
+            _isSensitiveVerifiedFlow.value = true
             true
         }.getOrDefault(false)
     }
@@ -206,12 +227,14 @@ class CredentialVault private constructor(context: Context) {
     @Synchronized
     fun disableEncryption() {
         deleteBiometricKeystoreKey()
+        deleteAutoKeystoreKey()
         activeDekBytes?.fill(0)
         activeDekBytes = null
         prefs.edit().clear().commit()
         _isEncryptionEnabledFlow.value = false
         _isBiometricEnabledFlow.value = false
         _isLockedFlow.value = false
+        _isSensitiveVerifiedFlow.value = false
     }
 
     @Synchronized
@@ -219,6 +242,7 @@ class CredentialVault private constructor(context: Context) {
         activeDekBytes?.fill(0)
         activeDekBytes = null
         _isLockedFlow.value = isEncryptionEnabled
+        _isSensitiveVerifiedFlow.value = false
     }
 
     fun encryptSecret(fieldName: String, plaintext: String): String {
@@ -238,6 +262,62 @@ class CredentialVault private constructor(context: Context) {
         }.getOrDefault("")
     }
 
+    @Synchronized
+    private fun tryAutoUnlockFromKeystore(): Boolean {
+        val wrapped = prefs.getString(KEY_WRAPPED_DEK_KEYSTORE, null) ?: return false
+        return runCatching {
+            val iv = CredentialCrypto.extractIv(wrapped)
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            val secretKey = keyStore.getKey(AUTO_KEY_ALIAS, null) as? SecretKey ?: return false
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION).apply {
+                init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(CredentialCrypto.GCM_TAG_LENGTH_BITS, iv))
+            }
+            val dek = CredentialCrypto.decryptBytesWithCipher(wrapped, cipher, AAD_DEK_KEYSTORE)
+            activeDekBytes?.fill(0)
+            activeDekBytes = dek
+            _isLockedFlow.value = false
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun ensureKeystoreAutoWrap(dek: ByteArray) {
+        if (prefs.getString(KEY_WRAPPED_DEK_KEYSTORE, null) == null) {
+            persistKeystoreAutoWrap(dek)
+        }
+    }
+
+    private fun persistKeystoreAutoWrap(dek: ByteArray) {
+        runCatching {
+            deleteAutoKeystoreKey()
+            val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+            val spec = KeyGenParameterSpec.Builder(
+                AUTO_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(CredentialCrypto.AES_KEY_SIZE_BITS)
+                .setUserAuthenticationRequired(false)
+                .build()
+            keyGenerator.init(spec)
+            val secretKey = keyGenerator.generateKey()
+            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION).apply {
+                init(Cipher.ENCRYPT_MODE, secretKey)
+            }
+            val wrapped = CredentialCrypto.encryptBytesWithCipher(dek, cipher, AAD_DEK_KEYSTORE)
+            prefs.edit().putString(KEY_WRAPPED_DEK_KEYSTORE, wrapped).commit()
+        }
+    }
+
+    private fun deleteAutoKeystoreKey() {
+        runCatching {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (keyStore.containsAlias(AUTO_KEY_ALIAS)) {
+                keyStore.deleteEntry(AUTO_KEY_ALIAS)
+            }
+        }
+    }
+
     private fun deleteBiometricKeystoreKey() {
         runCatching {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -254,11 +334,14 @@ class CredentialVault private constructor(context: Context) {
         private const val KEY_SALT = "pbkdf2_salt"
         private const val KEY_WRAPPED_DEK_PASSWORD = "wrapped_dek_password"
         private const val KEY_WRAPPED_DEK_BIOMETRIC = "wrapped_dek_biometric"
+        private const val KEY_WRAPPED_DEK_KEYSTORE = "wrapped_dek_keystore"
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val BIOMETRIC_KEY_ALIAS = "music_vault_biometric_key"
+        private const val AUTO_KEY_ALIAS = "music_vault_auto_key"
         private const val AES_GCM_TRANSFORMATION = "AES/GCM/NoPadding"
         private val AAD_DEK_PASSWORD = "dek_password".toByteArray(Charsets.UTF_8)
         private val AAD_DEK_BIOMETRIC = "dek_biometric".toByteArray(Charsets.UTF_8)
+        private val AAD_DEK_KEYSTORE = "dek_keystore".toByteArray(Charsets.UTF_8)
 
         @Volatile
         private var INSTANCE: CredentialVault? = null
