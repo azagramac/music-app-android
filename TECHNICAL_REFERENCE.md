@@ -263,7 +263,7 @@ dev.azagra.music/
 ## 6. Build System & Custom Gradle Tasks (`app/build.gradle.kts`)
 
 - **Namespace & ID**: `dev.azagra.music` (`versionCode = 16`, `versionName = "2.0.0"`, `archivesName = "Music"`).
-- **SDK & Java**: `minSdk = 24`, `compileSdk = 37`, `targetSdk = 37`, `JavaVersion.VERSION_21`, core library desugaring enabled (`desugar_jdk_libs_nio:2.1.5`).
+- **SDK & Java**: `minSdk = 33`, `compileSdk = 37`, `targetSdk = 37`, `JavaVersion.VERSION_21`, core library desugaring enabled (`desugar_jdk_libs_nio:2.1.5`).
 - **ABI & Shrinking**: Restricted to `arm64-v8a`; `release` enables R8 (`isMinifyEnabled = true`), resource shrinking (`isShrinkResources = true`), and disables dependency metadata blocks (`includeInApk = false`, `includeInBundle = false`) plus baseline ART profile tasks for deterministic builds.
 - **`copyChangelogs` Task (hooked to `preBuild`)**: Scans `fastlane/metadata/android/en-US/changelog/*.txt`, picks the highest numeric `<versionCode>.txt` (currently `16.txt`), and copies it into `app/src/main/assets/changelogs/` (gitignored) so `ChangelogManager` can display offline update notes with zero network calls.
 

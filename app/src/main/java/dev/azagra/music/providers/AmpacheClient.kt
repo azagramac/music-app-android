@@ -40,7 +40,7 @@ class AmpacheClient(private val config: RemoteProviderConfig) {
         return runCatching {
             val req = Request.Builder().url(url).get().build()
             httpClient.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
+                val body = resp.body.string()
                 if (!resp.isSuccessful) error("HTTP ${resp.code}: ${resp.message}")
                 val json = JsonParser.parseString(body).asJsonObject
                 if (json.has("error")) {
@@ -82,7 +82,7 @@ class AmpacheClient(private val config: RemoteProviderConfig) {
                 if (!r.isSuccessful) {
                     return@withContext Result.failure(IllegalStateException("HTTP ${r.code}: ${r.message}"))
                 }
-                val root = JsonParser.parseString(r.body?.string().orEmpty()).asJsonObject
+                val root = JsonParser.parseString(r.body.string()).asJsonObject
                 if (root.has("error")) {
                     val msg = root.getAsJsonObject("error")?.get("errorMessage")?.asString ?: "Ampache error"
                     return@withContext Result.failure(IllegalStateException(msg))

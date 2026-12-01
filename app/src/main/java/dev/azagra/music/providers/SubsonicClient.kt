@@ -58,7 +58,7 @@ class SubsonicClient(
         return runCatching {
             val request = Request.Builder().url(url).get().build()
             httpClient.newCall(request).execute().use { response ->
-                val bodyStr = response.body?.string().orEmpty()
+                val bodyStr = response.body.string()
                 if (!response.isSuccessful) {
                     error("HTTP ${response.code}: ${response.message}")
                 }

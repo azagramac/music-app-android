@@ -43,7 +43,7 @@ android {
 
     defaultConfig {
         applicationId = "dev.azagra.music"
-        minSdk = 24
+        minSdk = 33
         targetSdk = 37
         versionCode = 18
         versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.2"
@@ -110,6 +110,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    lint {
+        disable += "MissingTranslation"
     }
 
     dependenciesInfo {

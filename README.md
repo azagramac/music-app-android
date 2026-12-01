@@ -12,7 +12,7 @@
     <a href="https://github.com/azagramac/music-app-android/releases">
       <img src="https://img.shields.io/github/downloads/azagramac/music-app-android/total?style=for-the-badge&logo=android&logoColor=white&label=Downloads&color=2E7D32" alt="GitHub Downloads" />
     </a>
-    <img src="https://img.shields.io/badge/Android-7.0%E2%80%9316%20(API%2024--37)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android API 24-37" />
+    <img src="https://img.shields.io/badge/Android-13%E2%80%9316%20(API%2033--37)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android API 33-37" />
     <img src="https://img.shields.io/badge/ABI-arm64--v8a-0091BD?style=for-the-badge&logo=arm&logoColor=white" alt="ABI arm64-v8a" />
     <img src="https://img.shields.io/badge/Kotlin-100%25-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin 100%" />
     <img src="https://img.shields.io/badge/Audio-32%2F64--bit%20Float%20%2B%20FFmpeg-F73487?style=for-the-badge" alt="32/64-bit Float + FFmpeg" />
@@ -168,7 +168,7 @@ For the complete package tree, Mermaid signal-pipeline diagram, Room database sc
 | **Release Versioning** | Semantic Versioning (`MAJOR.MINOR.PATCH`) — tracked dynamically via [GitHub Releases](https://github.com/azagramac/music-app-android/releases/latest) & [`app/build.gradle.kts`](app/build.gradle.kts) |
 | **License** | GNU General Public License v3.0 (`GPL-3.0`) |
 | **Language & UI** | 100% Kotlin (`2.4.21`, 101 main source files), Jetpack Compose (`BOM 2026.11.01`), Material 3 Expressive (`1.5.0`), Edge-to-Edge |
-| **Android SDK Levels** | `minSdk = 24` (Android 7.0) · `compileSdk = 37` · `targetSdk = 37` (Android 16 verified) |
+| **Android SDK Levels** | `minSdk = 33` (Android 13) · `compileSdk = 37` · `targetSdk = 37` (Android 16 verified) |
 | **Target ABI & Size** | `arm64-v8a` only (~14 MB R8-minified & resource-shrunk APK with bundled FFmpeg, `includeInApk = false`) |
 | **Build Toolchain** | Android Gradle Plugin `9.5.0`, Gradle Wrapper `9.8.2`, JDK 21, KSP `2.3.13` |
 | **Audio Pipeline** | Media3 ExoPlayer `1.11.1` + NextLib FFmpeg `1.11.1-0.16.0` + `HiResDspAudioProcessor` (64-bit) + `DirectOutputAudioSink` |
