@@ -22,6 +22,21 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+val storePath = keystoreProperties.getProperty("storeFile")
+val storePassword = keystoreProperties.getProperty("storePassword")
+val keyAlias = keystoreProperties.getProperty("keyAlias")
+val keyPassword = keystoreProperties.getProperty("keyPassword")
+
+val keystoreFile = storePath?.takeIf { it.isNotBlank() }?.let {
+    rootProject.file(it).takeIf { f -> f.exists() && f.length() > 0 }
+        ?: file(it).takeIf { f -> f.exists() && f.length() > 0 }
+}
+
+val isSigningConfigured = keystoreFile != null &&
+    !storePassword.isNullOrBlank() &&
+    !keyAlias.isNullOrBlank() &&
+    !keyPassword.isNullOrBlank()
+
 android {
     namespace = "dev.azagra.music"
     compileSdk = 37
@@ -37,21 +52,6 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
     }
-
-    val storePath = keystoreProperties.getProperty("storeFile")
-    val storePassword = keystoreProperties.getProperty("storePassword")
-    val keyAlias = keystoreProperties.getProperty("keyAlias")
-    val keyPassword = keystoreProperties.getProperty("keyPassword")
-
-    val keystoreFile = storePath?.takeIf { it.isNotBlank() }?.let {
-        rootProject.file(it).takeIf { f -> f.exists() && f.length() > 0 }
-            ?: file(it).takeIf { f -> f.exists() && f.length() > 0 }
-    }
-
-    val isSigningConfigured = keystoreFile != null &&
-        !storePassword.isNullOrBlank() &&
-        !keyAlias.isNullOrBlank() &&
-        !keyPassword.isNullOrBlank()
 
     val debugStorePath = keystoreProperties.getProperty("debugStoreFile")
     val debugStorePassword = keystoreProperties.getProperty("debugStorePassword")
