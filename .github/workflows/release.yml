@@ -83,6 +83,25 @@ jobs:
           keyPassword=${KEY_PASSWORD}
           EOF
 
+      - name: Android Lint - Static Code Analysis
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:lintRelease --no-daemon
+
+      - name: Upload Android Lint Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-reports
+          path: |
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.xml
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Resolve version and release tag
         id: meta
         env:
