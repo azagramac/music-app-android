@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Setup Java 21
         uses: actions/setup-java@v6
@@ -221,13 +223,45 @@ jobs:
             echo "| **SHA-256** | \`${APK_SHA256:-N/A}\` |"
           } >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Generate release notes from commits
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force || true
+          if [ "${IS_PRERELEASE}" = "true" ]; then
+            PREV_TAG=$(git tag --sort=-creatordate | grep -v "^${RELEASE_TAG}$" | head -n 1 || true)
+          else
+            PREV_TAG=$(git tag --sort=-creatordate | grep -v "-" | grep -v "^${RELEASE_TAG}$" | head -n 1 || true)
+          fi
+
+          NOTES_FILE="dist/RELEASE_NOTES.md"
+          {
+            echo "## What's Changed"
+            echo ""
+            if [ -n "${PREV_TAG}" ] && git rev-parse "${PREV_TAG}" >/dev/null 2>&1; then
+              COMMITS=$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\`)" || true)
+              if [ -n "${COMMITS}" ]; then
+                echo "${COMMITS}"
+              else
+                echo "- No direct commits since \`${PREV_TAG}\`."
+              fi
+              echo ""
+              echo "**Full Changelog**: https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${RELEASE_TAG}"
+            else
+              git log -n 20 --no-merges --pretty=format:"- %s (\`%h\`)"
+            fi
+          } > "${NOTES_FILE}"
+
       - name: Publish GitHub Release
         id: gh_release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.release_name }}
-          generate_release_notes: true
+          body_path: dist/RELEASE_NOTES.md
+          generate_release_notes: false
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           make_latest: ${{ steps.meta.outputs.make_latest }}
           files: |

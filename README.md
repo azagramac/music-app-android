@@ -95,23 +95,33 @@
 
 ## 🚀 Improvements Over Lune
 
-**Music** retains the entire **Lune `v1.5.7`** UI/UX feature set (Material 3 Expressive Equalizer cards, Volume Boost with safety warnings, App Icon switcher, Home/Inicio redesign, Cover Lyrics in Full Player, short-track duration filter, offline update changelog sheet, Settings search, Folder browser, RenderEffect blur, and resizable widgets) while replacing the underlying playback core and integrating **Twelve (LineageOS 24.0)** + custom audiophile and hardware subsystems:
+**Music** preserves the full **Lune `v1.5.7`** UI/UX foundation (Material 3 Expressive Equalizer cards, Volume Boost, App Icon switcher, Home/Inicio dashboard, Cover Lyrics, short-track filter, offline changelog sheet, Settings search, Folder browser, RenderEffect blur, and resizable widgets) while overhauling the audio engine, streaming/car ecosystem, security, reliability, and architecture:
 
-| Area | Upstream Base (`Lune v1.5.7`) | Enhancements in `Music` (`dev.azagra.music`) |
+### 🎧 Audio Engine, DSP & Hardware
+| Area | Upstream (Lune `v1.5.7` | Music `v2.0.3` |
 |---|---|---|
-| **Playback Core** | Legacy `android.media.MediaPlayer` (`media3-session` used only for session transport) | Full migration to dual **[Media3 ExoPlayer](https://developer.android.com/jetpack/androidx/releases/media3#version_1110_3) `1.11.1`** with **true gapless playback**, configurable `AudioOffload`, *Skip Silence*, and `HLS` / `RTSP` / `SmoothStreaming` support |
-| **FFmpeg & Hi-Res Decoding** | Relies solely on device `MediaPlayer` codecs (`MP3`, `FLAC`, `WAV`, `AAC`, `OGG`, `Opus`, `M4A`) | Bundled native `arm64-v8a` **FFmpeg (`nextlib-media3ext`)** + MIDI synthesizer adding **ALAC, DSD (`.dsf`/`.dff`), AIFF, APE, WavPack (`.wv`), WMA, TrueHD, AC-3, E-AC-3, DTS, and MIDI**, plus container inspection distinguishing ALAC vs AAC inside `.m4a` |
-| **Direct Output & 32-bit Float** | Basic settings flags over `MediaPlayer` without custom `AudioSink` or Android 14+ exclusive mixer access | Custom **`DirectOutputAudioSink`** *(from LineageOS Twelve concepts)* negotiating real **`MIXER_BEHAVIOR_BIT_PERFECT`** on Android 14–16 for USB DACs/wired headphones, **32-bit Float PCM** output, pinned output device selection, and pure stereo attributes (`SPATIALIZATION_BEHAVIOR_NEVER`) |
-| **Internal 64-bit DSP & EQ** | 5-band Android System `Equalizer` + L/R volume-attenuation balance | Custom **`HiResDspAudioProcessor`** running in **64-bit Float (`Double`)**: **10-band ISO Parametric EQ**, **Auto-Preamp + `tanh` soft anti-clipping limiter**, **16-bit TPDF dithering**, **9 AutoEQ presets**, **BS2B Crossfeed** (3 profiles), true Bit-Perfect zero-copy bypass, and 24/32-bit `BalanceAudioProcessor` |
-| **Live Signal Path Diagnostics** | Not available | Live **Signal Path** bottom sheet *(adapted from LineageOS Twelve)* inspecting `Source` → `Transcoding / DSP` → `Hardware Output Device` with automatic Bit-Perfect, Float, and downsampling verdicts |
-| **Bluetooth Hi-Res Telemetry** | Static file-level `HI-FI` / `HI-RES` chip only | Real-time **`BluetoothAudioInspector`** (Android 10–16 `extendedCodecType`) detecting **LDAC, LHDC, aptX, aptX HD, aptX Adaptive, LC3, Opus, AAC, and SBC** sample rate/bit depth with live Now Playing pills and amber lossy-link warnings (`SBC ↓` / `AAC ↓`) |
-| **Android Auto & Car Mode** | Basic `MediaLibraryService` tree without dedicated cover provider or car-specific metadata | Exported **`ArtworkContentProvider`** (`384×384` JPEG disk cache across all local/remote/CUE tabs), **Android Auto-only Hi-Res metadata badges**, ES/EN voice search normalization (`"pon"`, `"reproduce"`, `"play"`), and configurable **Auto-Resume (0–5 s)** |
-| **Self-Hosted Streaming & Cache** | Local device files only | Native **Subsonic / Navidrome**, **Jellyfin**, and **Ampache** clients *(inspired by LineageOS Twelve)* with **raw lossless streaming (`format=raw`)** by default + Media3 **`SimpleCache` (512 MB – 5 GB)** and gapless next-track prefetching |
-| **Scrobbling & Cloud Favorites** | Not available | Multi-target **`ScrobbleManager`** supporting **Subsonic/Navidrome** (`scrobble.view` + two-way `star`/`unstar` favorites), **ListenBrainz**, **Last.fm**, and Android broadcast scrobblers (Pano Scrobbler, etc.) |
-| **CUE Sheets & Multi-Disc** | Treats single-file CD rips as one long track; flat album tracklists | **`CueSheetParser`** splitting `.flac`/`.wav`/`.ape`/`.wv` + `.cue` images via ExoPlayer `ClippingConfiguration`, plus `ALBUM_ARTIST` and `DISCNUMBER` multi-disc indexing |
-| **Nothing Phone Glyph** | Not available | **`NothingGlyphController`** integrating Nothing's `glyph-matrix-sdk-2.0.aar` for C1 LED track progress, ambient pulse, and automatic suppression during Android Auto |
-| **Smart Sleep Timer** | Fixed minute countdown with abrupt stop | Adds **"End of current track"** mode and a **10-second progressive volume fade-out** |
-| **Identity, Testing & CI/CD** | Multi-ABI APK, network `updateContributors` build task, 5 unit tests (3 suites) | Deterministic `arm64-v8a` R8 build (~14 MB with FFmpeg, zero network calls during build), double-note adaptive emblem across all 4 launcher icons, **32 JVM unit tests (9 suites)**, and automated signed **GitHub Releases + Telegram** pipeline |
+| **Playback Core** | Legacy `android.media.MediaPlayer` | Dual **[Media3 ExoPlayer](https://developer.android.com/jetpack/androidx/releases/media3#version_1110_3) `1.11.1`** with **true gapless**, `AudioOffload`, *Skip Silence*, `C.WAKE_MODE_NETWORK`, and `HLS` / `RTSP` / `SmoothStreaming` |
+| **FFmpeg & Hi-Res Codecs** | Device `MediaPlayer` codecs only (`MP3`, `FLAC`, `WAV`, `AAC`, `OGG`, `Opus`, `M4A`) | Bundled `arm64-v8a` **FFmpeg (`nextlib-media3ext`)** + MIDI adding **ALAC, DSD (`.dsf`/`.dff`), AIFF, APE, WavPack, WMA, TrueHD, AC-3/E-AC-3, DTS, MIDI**, plus `.m4a` ALAC vs AAC container inspection |
+| **Direct Output & 32-bit Float** | Basic flags over `MediaPlayer` | Custom **`DirectOutputAudioSink`** *(LineageOS Twelve concepts)* negotiating real **`MIXER_BEHAVIOR_BIT_PERFECT`** on USB DACs/wired headphones (Android 14–16), **32-bit Float PCM**, pinned output device, and pure stereo (`SPATIALIZATION_BEHAVIOR_NEVER`) |
+| **64-bit Float DSP & EQ** | 5-band Android System EQ + volume-attenuation balance | **`HiResDspAudioProcessor`** (`64-bit` Double): **10-band ISO Parametric EQ**, **Auto-Preamp + `tanh` soft limiter**, **16-bit TPDF dither**, **9 AutoEQ presets**, **BS2B Crossfeed** (3 profiles), true zero-copy bypass, and 24/32-bit `BalanceAudioProcessor` |
+| **Signal Path & Bluetooth** | Static file-level `HI-FI`/`HI-RES` chip only | Live **Signal Path** sheet (`Source → DSP → Hardware`) + real-time **`BluetoothAudioInspector`** (`LDAC`, `LHDC`, `aptX HD/Adaptive`, `LC3`, `Opus`, `AAC`, `SBC`) with amber lossy-link warnings |
+| **Nothing Phone Glyph** | Not available | **`NothingGlyphController`** (`glyph-matrix-sdk-2.0.aar`) for C1 LED track progress, ambient pulse, and automatic suppression in Android Auto |
+
+### ☁️ Self-Hosted Streaming, Android Auto & Library
+| Area | Upstream (`Lune v1.5.7`) | `Music` (`dev.azagra.music`) |
+|---|---|---|
+| **Self-Hosted Servers & Cache** | Local device storage only | Native **Subsonic / Navidrome** (fast paginated `search3` + incremental `scanStatus` sync), **Jellyfin**, and **Ampache** clients with **raw lossless (`format=raw`)**, shared `OkHttp 5.5.1` pool, Media3 **`SimpleCache` (512 MB–5 GB)**, and next-track prefetch |
+| **Scrobbling & Cloud Favorites** | Not available | Multi-target **`ScrobbleManager`**: **Subsonic/Navidrome** (`scrobble.view` + two-way `star`/`unstar`), **ListenBrainz**, **Last.fm**, and Android broadcast scrobblers |
+| **Android Auto & Car Mode** | Basic `MediaLibraryService` tree | Exported **`ArtworkContentProvider`** (`384×384` JPEG cache across local/remote/CUE), **car-only Hi-Res badges**, ES/EN voice search normalization, and configurable **Auto-Resume (0–5 s)** |
+| **CUE Sheets, Multi-Disc & Timer** | Single-file rips treated as one track; abrupt sleep timer | **`CueSheetParser`** (`ClippingConfiguration`), `ALBUM_ARTIST` / `DISCNUMBER` multi-disc indexing, plus **"End of current track"** and **10 s fade-out** sleep timer |
+
+### 🔒 Security, Stability, Architecture & CI/CD
+| Area | Upstream (`Lune v1.5.7`) | `Music` (`dev.azagra.music`) |
+|---|---|---|
+| **Credential Vault & Network Security** | Plain-text preferences; no network guard | Optional **AES-256-GCM + PBKDF2-HMAC-SHA256 `CredentialVault`** with transparent **Android Keystore** runtime unlock (zero 401 on cold start / Android Auto), **BiometricPrompt** gate for sensitive actions (servers, scrobbling, security, backups), and **`CleartextGuardInterceptor`** (blocks public HTTP, allows HTTPS + LAN/Tailscale) |
+| **Stability & Error Handling** | Unsupervised service coroutines, manual WakeLocks, `!!` & silent catches | `MusicService` hardened with **`SupervisorJob` + `CoroutineExceptionHandler`**, centralized **`SafeExecution`** (`runSafeCatching` never swallows `CancellationException`), **0 `!!` operators**, **0 empty silent catches**, and `finally` native resource cleanup |
+| **Performance & Modern Stack** | Compose beta / older OkHttp / `collectAsState()` / disabled Baseline Profiles | **Jetpack Compose `BOM 2026.11.01`**, stable **Material 3 `1.5.0`**, **OkHttp `5.5.1`**, **`minSdk = 33` (Android 13+)**, **`compileSdk = 37.1`**, 100% `collectAsStateWithLifecycle()`, and **ART Baseline Profiles** |
+| **Modular Settings, Tests & CI/CD** | Monolithic `SettingsManager`, 5 unit tests (3 suites), multi-ABI APK | 5 domain settings stores (`dev.azagra.music.settings`), deterministic `arm64-v8a` R8 build (~14 MB), **47 JVM unit tests (12 suites)**, **Android Lint CI**, commit-based **GitHub Releases**, and automated **Telegram** delivery |
 
 ---
 
@@ -164,22 +174,23 @@ Music integrates Nothing's official `glyph-matrix-sdk-2.0.aar` via [`NothingGlyp
 
 ## ⚙️ Technical Architecture & Specifications
 
-For the complete package tree, Mermaid signal-pipeline diagram, Room database schema, manifest components, and class-by-class breakdown of all 101 Kotlin source files, see [**TECHNICAL_REFERENCE.md**](TECHNICAL_REFERENCE.md).
+For the complete package tree, Mermaid signal-pipeline diagram, Room database schema, manifest components, and class-by-class breakdown of all 112 Kotlin source files, see [**TECHNICAL_REFERENCE.md**](TECHNICAL_REFERENCE.md).
 
 | Specification | Detail |
 |---|---|
 | **Application ID** | `dev.azagra.music` |
 | **Release Versioning** | Semantic Versioning (`MAJOR.MINOR.PATCH`) — tracked dynamically via [GitHub Releases](https://github.com/azagramac/music-app-android/releases/latest) & [`app/build.gradle.kts`](app/build.gradle.kts) |
 | **License** | GNU General Public License v3.0 (`GPL-3.0`) |
-| **Language & UI** | 100% Kotlin (`2.4.21`, 101 main source files), Jetpack Compose (`BOM 2026.11.01`), Material 3 Expressive (`1.5.0`), Edge-to-Edge |
+| **Language & UI** | 100% Kotlin (`2.4.21`, 112 main source files), Jetpack Compose (`BOM 2026.11.01`), Material 3 Expressive (`1.5.0`), Edge-to-Edge |
 | **Android SDK Levels** | `minSdk = 33` (Android 13+) · `compileSdk = 37.1` · `targetSdk = 37` (Android 16 verified) |
-| **Target ABI & Size** | `arm64-v8a` only (~14 MB R8-minified & resource-shrunk APK with bundled FFmpeg, `includeInApk = false`) |
+| **Target ABI & Size** | `arm64-v8a` only (~14 MB R8-minified & resource-shrunk APK with bundled FFmpeg, `includeInApk = false`, ART Baseline Profiles enabled) |
 | **Build Toolchain** | Android Gradle Plugin `9.5.0`, Gradle Wrapper `9.8.2`, JDK 21, KSP `2.3.13` |
 | **Audio Pipeline** | Media3 ExoPlayer `1.11.1` + NextLib FFmpeg `1.11.1-0.16.0` + `HiResDspAudioProcessor` (64-bit) + `DirectOutputAudioSink` |
+| **Security & Vault** | Optional AES-256-GCM + PBKDF2-HMAC-SHA256 `CredentialVault` with transparent Android Keystore runtime unlock, BiometricPrompt verification for sensitive actions, and `CleartextGuardInterceptor` |
 | **Car & Media Session** | Media3 `MediaLibraryService` + exported `ArtworkContentProvider` (`dev.azagra.music.artwork`) |
-| **Storage & Caching** | Room 3 (`3.0.3`, schema `v8`), SharedPreferences, Media3 `SimpleCache`, Coil 64 MB disk cache, JSON library/lyrics/playlist backups |
+| **Storage & Settings** | Room 3 (`3.0.3`, schema `v8`), 5 domain settings stores (`dev.azagra.music.settings`), Media3 `SimpleCache`, Coil 64 MB disk cache, JSON backups |
 | **Localization** | 10 languages with per-app locale switching (`en`, `es`, `pt-BR`, `fr`, `zh`, `de`, `ru`, `fa`, `ar`, `pl`) |
-| **Automated Tests** | 32 pure JVM unit tests across 9 test suites (`./gradlew testDebugUnitTest`) |
+| **Automated Tests & Lint** | 47 pure JVM unit tests across 12 test suites (`./gradlew testDebugUnitTest`) + Android Lint CI (`:app:lintRelease`) |
 
 ---
 
@@ -263,7 +274,7 @@ The APK is generated at `app/build/outputs/apk/release/Music-release.apk` (falls
 
 ## 🚀 CI/CD — Automated Release & Telegram Delivery
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) builds the signed `arm64-v8a` release APK (`dist/Music-<version>-arm64-v8a-release.apk`), verifies its signature via `apksigner`, generates a `.sha256` checksum, publishes both to **GitHub Releases**, and delivers the signed `.apk` to **Telegram**.
+[`.github/workflows/release.yml`](.github/workflows/release.yml) runs **Android Lint (`:app:lintRelease`)** with HTML/XML report artifacts, builds the signed `arm64-v8a` release APK, verifies its signature via `apksigner`, generates a `.sha256` checksum, builds commit-based release notes, publishes to **GitHub Releases** (`Pre-release` on `develop`, `Latest` on `master`), and delivers the signed `.apk` to **Telegram**.
 
 ### Required GitHub Secrets
 
