@@ -23,7 +23,7 @@
 
   <p align="center">
     <b>Music</b> (<i>Música</i> in Spanish) is an open-source audiophile music player for Android built with Jetpack Compose, Material 3 Expressive, and Media3 ExoPlayer.<br>
-    Maintained by <a href="https://github.com/azagramac"><b>@azagramac</b></a> upon the foundation of <b>Lune (v1.5.7)</b> and enhanced with audiophile architecture from <b>Twelve (LineageOS 24.0)</b>, internal 64-bit Float DSP, bundled FFmpeg Hi-Res decoding, Bluetooth A2DP codec telemetry, full Android Auto artwork &amp; badges, self-hosted lossless streaming, and Nothing Phone Glyph Interface support.
+    Maintained by <a href="https://github.com/azagramac"><b>@azagramac</b></a> upon the foundation of <b>Lune</b> and enhanced with audiophile architecture from <b>Twelve (LineageOS 24.0)</b>, internal 64-bit Float DSP, bundled FFmpeg Hi-Res decoding, Bluetooth A2DP codec telemetry, full Android Auto artwork &amp; badges, self-hosted lossless streaming, and Nothing Phone Glyph Interface support.
   </p>
 </div>
 
@@ -37,7 +37,7 @@
 
 - [Download, Distribution & F-Droid Note](#-download-distribution--f-droid-note)
 - [Privacy & Core Principles](#-privacy--core-principles)
-- [Improvements Over Lune v1.5.7](#-improvements-over-lune-v157)
+- [Improvements Over Lune](#-improvements-over-lune-v157)
 - [Detailed Feature Breakdown](#-detailed-feature-breakdown)
 - [Nothing Phone Glyph Interface](#-nothing-phone-glyph-interface)
 - [Screenshots](#-screenshots)
@@ -93,7 +93,7 @@
 
 ---
 
-## 🚀 Improvements Over Lune v1.5.7
+## 🚀 Improvements Over Lune
 
 **Music** retains the entire **Lune `v1.5.7`** UI/UX feature set (Material 3 Expressive Equalizer cards, Volume Boost with safety warnings, App Icon switcher, Home/Inicio redesign, Cover Lyrics in Full Player, short-track duration filter, offline update changelog sheet, Settings search, Folder browser, RenderEffect blur, and resizable widgets) while replacing the underlying playback core and integrating **Twelve (LineageOS 24.0)** + custom audiophile and hardware subsystems:
 
