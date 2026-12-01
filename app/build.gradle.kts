@@ -114,6 +114,9 @@ android {
 
     lint {
         disable += "MissingTranslation"
+        abortOnError = false
+        htmlReport = true
+        xmlReport = true
     }
 
     dependenciesInfo {

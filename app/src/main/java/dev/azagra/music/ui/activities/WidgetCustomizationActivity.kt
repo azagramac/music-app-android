@@ -148,10 +148,9 @@ fun WidgetCustomizationScreen(
     var widgetVinylCover by remember { mutableStateOf(settingsManager.widgetVinylCover) }
 
     // Toggle for live preview between Light and Dark mode
+    val systemDarkForPreview = isSystemInDarkTheme()
     var previewIsNight by remember {
-        mutableStateOf(
-            (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        )
+        mutableStateOf(systemDarkForPreview)
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
