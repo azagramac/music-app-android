@@ -19,8 +19,10 @@ import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import dev.azagra.music.security.NetworkSecurityHelper
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -175,6 +177,7 @@ object RemoteAudioCacheManager {
         val scheme = song.uri.scheme?.lowercase() ?: return
         if (scheme != "http" && scheme != "https") return
         val keyUrl = song.uri.toString()
+        if (!NetworkSecurityHelper.isCleartextAllowedForUrl(keyUrl)) return
         if (activePrefetches[keyUrl]?.isActive == true) return
 
         activePrefetches[keyUrl] = cacheScope.launch {
@@ -214,6 +217,10 @@ object RemoteAudioCacheManager {
         override fun open(dataSpec: DataSpec): Long {
             val scheme = dataSpec.uri.scheme?.lowercase()
             val selected = if (scheme == "http" || scheme == "https") {
+                val url = dataSpec.uri.toString()
+                if (!NetworkSecurityHelper.isCleartextAllowedForUrl(url)) {
+                    throw IOException("Blocked insecure cleartext HTTP stream to public host: ${dataSpec.uri.host}")
+                }
                 if (isCacheEnabled()) remoteFactory.createDataSource() else directHttpFactory.createDataSource()
             } else {
                 localFactory.createDataSource()

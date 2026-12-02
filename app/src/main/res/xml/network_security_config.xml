@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+<!--
+  Local self-hosted NAS servers (Jellyfin/Navidrome/Subsonic/Ampache) often run on private
+  RFC 1918 / Tailscale IP addresses (e.g. 192.168.x.x, 10.x.x.x, 100.64.x.x), which Android's
+  XML <domain-config> cannot express as CIDR ranges. Public cleartext HTTP is strictly blocked
+  at runtime by CleartextGuardInterceptor (OkHttp/Coil/ArtworkContentProvider) and
+  NetworkSecurityHelper (ExoPlayer/Media3 RemoteAudioCacheManager).
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>

@@ -1322,6 +1322,7 @@ class PlaybackManager private constructor(private val context: Context) {
         isEqEnabled = !isEqEnabled
         settings.isEqEnabled = isEqEnabled
         musicService?.setEqEnabled(isEqEnabled)
+        refreshEqState()
         if (!isEqEnabled) {
             settings.lastEqPresetName = activeEqPresetName
             settings.lastEqBandLevels = eqBandLevels.joinToString(",")

@@ -15,12 +15,12 @@ import android.os.Process
 import android.util.Size
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
+import dev.azagra.music.providers.SharedHttpClient
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -228,31 +228,26 @@ class ArtworkContentProvider : ContentProvider() {
     }
 
     private fun fetchHttpBytes(urlStr: String): ByteArray? {
-        var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(urlStr).openConnection() as? HttpURLConnection)?.apply {
-                connectTimeout = HTTP_TIMEOUT_MS
-                readTimeout = HTTP_TIMEOUT_MS
-                instanceFollowRedirects = true
-            } ?: return null
-            if (conn.responseCode !in 200..299) return null
-            val out = ByteArrayOutputStream()
-            conn.inputStream.use { input ->
-                val buf = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    total += read
-                    if (total > MAX_REMOTE_IMAGE_BYTES) return null
-                    out.write(buf, 0, read)
+            val req = Request.Builder().url(urlStr).get().build()
+            SharedHttpClient.client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val out = ByteArrayOutputStream()
+                resp.body.byteStream().use { input ->
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        total += read
+                        if (total > MAX_REMOTE_IMAGE_BYTES) return null
+                        out.write(buf, 0, read)
+                    }
                 }
+                out.toByteArray()
             }
-            out.toByteArray()
         } catch (_: Throwable) {
             null
-        } finally {
-            runCatching { conn?.disconnect() }
         }
     }
 
@@ -352,7 +347,6 @@ class ArtworkContentProvider : ContentProvider() {
         private const val CACHE_DIR_NAME = "aa_art_cache"
         private const val TARGET_SIZE_PX = 384
         private const val JPEG_QUALITY = 85
-        private const val HTTP_TIMEOUT_MS = 5_000
         private const val MAX_REMOTE_IMAGE_BYTES = 4 * 1024 * 1024
         private const val MISSING_TTL_MS = 5 * 60 * 1000L
         private const val MAX_CACHE_FILES = 400

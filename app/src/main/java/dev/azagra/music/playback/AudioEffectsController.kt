@@ -144,7 +144,7 @@ internal class AudioEffectsController(
         enabled: Boolean,
         allowGlobalSession: Boolean = false,
     ): Equalizer? {
-        if ((!allowGlobalSession && sessionId == 0) || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+        if (!allowGlobalSession && (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET)) return null
         val settingsManager = getSettings()
         return runSafeOrNull("AudioEffectsController", "initEqualizer(session=$sessionId)") {
             val eq = Equalizer(0, sessionId).apply {

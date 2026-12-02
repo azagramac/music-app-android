@@ -4,11 +4,13 @@ import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
+import dev.azagra.music.providers.SharedHttpClient
 import dev.azagra.music.tools.AudioThumbnailFetcher
 
 class MusicApplication : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader {
         return ImageLoader.Builder(this)
+            .okHttpClient { SharedHttpClient.client }
             .components {
                 add(AudioThumbnailFetcher.Factory(this@MusicApplication))
             }
