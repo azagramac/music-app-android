@@ -1,6 +1,6 @@
 # Architecture Music
 
-This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.0.3`, `versionCode = 19`, **112 main Kotlin source files**).
+This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.1.0`, `versionCode = 20`, **117 main Kotlin source files**).
 
 ---
 
@@ -244,7 +244,8 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 
 - **No silent failures (`SafeExecution`)**: All 35 `!!` operators and 44 empty `catch` blocks have been eliminated in favor of null-safe idioms and `runSafeCatching` / `runSafeUnit`, which always rethrow `CancellationException` and JVM `Error`s.
 - **Deterministic single-ABI builds**: Targeting `arm64-v8a` with R8, resource shrinking, and ART Baseline Profiles keeps the bundled-FFmpeg APK around ~14 MB with fast cold starts.
-- **Upcoming P2 architectural roadmap (`v2.1.0`)**:
-  - **Phase 4**: Reorganize `tools/` into `playback/`, `library/`, and `widget/` + introduce a lightweight DI container.
-  - **Phase 5**: Decompose monolithic files (`MusicService`, `PlaybackManager`, `MainActivity`, `PlayerComponents`, `BottomSheets`).
-  - **Phase 6**: Consolidate secondary settings Activities into Navigation Compose and evaluate Coil 3 migration.
+- **Completed architectural milestones (`v2.1.0`)**:
+  - **Phase 4**: Reorganized 16 pure classes out of `tools/` into `playback/`, `library/`, and `core/` while preserving manifest entry points.
+  - **Phase 5**: Extracted `AndroidAutoBrowseDelegate`, `AudioRoutingController`, and `PlaybackNotificationController` from `MusicService`, introduced `AppContainer` DI, and added `@Immutable` `PlaybackUiState` (`StateFlow`).
+- **Upcoming architectural roadmap (`v2.2.0`)**:
+  - **Phase 6**: Consolidate secondary settings/customization Activities into Navigation Compose (keeping `MainActivity`, `QuickPlayerActivity`, and `EqualizerActivity` independent) and finish remaining Lint resource/a11y cleanups.

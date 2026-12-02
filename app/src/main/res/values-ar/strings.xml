@@ -512,7 +512,7 @@
     <string name="card_top_genre">النوع المفضل</string>
     <string name="card_artist_songs">%d أغنية</string>
     <string name="card_plays_count">%d تشغيل</string>
-    <string name="card_play_count_single">تشغيل واحد</string>
+    <string name="card_play_count_single">%d تشغيل</string>
     <string name="card_no_plays">لا توجد تشغيلات بعد</string>
     <string name="artist_filter_singles">أغاني فردية</string>
     <string name="font_customization">الخط</string>

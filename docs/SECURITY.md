@@ -58,7 +58,7 @@ flowchart LR
 
 ## 3. Network Transport Security (`NetworkSecurityHelper.kt`)
 
-- **`CleartextGuardInterceptor`** is attached to the shared `OkHttpClient` (`SharedHttpClient`) used by all remote clients and scrobblers.
+- **`CleartextGuardInterceptor`** is attached to the shared `OkHttpClient` (`SharedHttpClient`) and enforced uniformly across remote clients, scrobblers, **Media3 ExoPlayer** (`MusicService`), **Coil** (`MusicApplication`), and **`ArtworkContentProvider`**.
 - **Policy**:
   - **HTTPS**: Always allowed.
   - **Local / Private Cleartext HTTP**: Allowed for RFC 1918 LAN (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), Tailscale CGNAT (`100.64.0.0/10`), loopback (`localhost` / `127.0.0.1`), and `.local` / `.lan` / `.home` / `.internal` hostnames (typical self-hosted NAS deployments), with an in-UI warning banner.
@@ -87,7 +87,8 @@ Legacy pre-Android 13 storage permissions (`READ_EXTERNAL_STORAGE`) were removed
 
 ## 5. Attack Surface & Exported Components Hardening
 
-- **`MusicService.onConnect()`**: Validates incoming `MediaSession.ControllerInfo` callers, restricting library browse/control access to trusted system UI, Android Auto / Bluetooth media controllers, and the app itself.
+- **`MusicService.onConnect()` & `onBind()`**: Validates incoming `MediaSession.ControllerInfo` callers, restricting library browse/control access to trusted system UI, Android Auto / Bluetooth media controllers, and the app itself; restricts local `MusicBinder` IPC strictly to same-UID callers.
+- **Secure Compose Inputs**: Password fields in provider and security dialogs use Material 3 `OutlinedSecureTextField`.
 - **`ArtworkContentProvider` (`dev.azagra.music.artwork`)**: Exported read-only (`grantUriPermissions` not writable) strictly for Android Auto artwork loading; validates URI path structure (`/song/<numericId>`) and caller access before serving bounded `384×384` JPEG cache files.
 - **Release Signing Fail-Fast**: `app/build.gradle.kts` fails the release build if signing configuration is missing in CI, and `.github/workflows/release.yml` verifies every release APK with `apksigner verify --print-certs` and publishes SHA-256 checksums.
 - **Automated Verification**: `CredentialSecurityTest.kt` verifies AES-256-GCM + PBKDF2 round-trips, wrong-password/AAD tag rejection, and `NetworkSecurityHelper` cleartext rules on every build.

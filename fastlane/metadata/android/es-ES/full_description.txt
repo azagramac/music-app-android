@@ -3,7 +3,8 @@ Música (Music) es un reproductor de música audiófilo de código abierto para 
 Motor de Audio y DSP Float de 64 bits
 - Salida Float de 32 bits y enrutamiento directo Bit-Perfect para DACs USB en Android 14+
 - Ecualizador paramétrico ISO de 10 bandas en 64 bits con Auto-Preamp, limitador suave anti-clipping y dithering TPDF a 16 bits
-- Curvas AutoEQ integradas, Crossfeed BS2B para auriculares, balance estéreo de 24/32 bits y Volume Boost por hardware con avisos de seguridad
+- Ecualizador gráfico de 5 bandas y Extra Bass independiente con respaldo automático en DSP de 64 bits si falla el AudioFX del sistema
+- Curvas AutoEQ integradas (Harman, Nothing Ear, Warm Audiophile, Coche/Auto), Crossfeed BS2B, balance estéreo de 24/32 bits y Volume Boost por hardware con avisos de seguridad
 - Diagnóstico en vivo de la Ruta de Señal (Fuente -> DSP/Transcodificación -> Dispositivo de salida)
 - Reproducción Gapless real, crossfade/automix configurable, audio offload y omisión de silencios
 
@@ -27,7 +28,9 @@ Biblioteca, Letras e Interfaz Material 3 Expressive
 - Temporizador inteligente con parada al finalizar la pista actual y fundido suave de 10 segundos
 - Material You dinámico, modo AMOLED negro puro, desenfoque en vivo, selector de icono de la app y widgets personalizables
 
-Privacidad Total
+Privacidad y Seguridad Primero
 - Cero SDKs de analítica, cero telemetría, cero informes de fallos y cero publicidad
-- Biblioteca local e IA 100% offline; la red solo se utiliza si configuras explícitamente tu servidor multimedia o scrobbler
+- Bóveda de credenciales cifrada AES-256-GCM opcional con auto-desbloqueo mediante Android Keystore y verificación biométrica/contraseña en acciones sensibles
+- Bloqueo automático de conexiones HTTP públicas sin cifrar manteniendo compatibilidad con servidores NAS en red local LAN/VPN
+- Biblioteca local e IA 100% offline; soporte opcional de Nothing Phone Glyph Interface (silenciado automáticamente en Android Auto)
 - Licencia libre GPL-3.0

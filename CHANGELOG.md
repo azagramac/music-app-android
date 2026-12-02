@@ -6,6 +6,34 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.1.0] — `versionCode 20`
+
+### Added
+- **64-Bit DSP Fallback for 5-Band Graphic Equalizer & Extra Bass**: Automatically falls back to the internal 64-bit Float `HiResDspAudioProcessor` with 10 built-in 5-band presets whenever `AudioFlinger` rejects native `Equalizer`/`BassBoost` (`status -38` on LineageOS / custom ROMs), skipping repeated AudioFX retries once active.
+- **Lightweight DI & Reactive Playback State**: Introduced `AppContainer` (`dev.azagra.music.core.AppContainer`, wired in `MusicApplication`) and `@Immutable` `PlaybackUiState` (`StateFlow<PlaybackUiState>` on `PlaybackManager`).
+- **Modular `MusicService` Delegates (`dev.azagra.music.playback`)**: Extracted `AndroidAutoBrowseDelegate`, `AudioRoutingController`, and `PlaybackNotificationController` from `MusicService`.
+- **Upgrade Documentation**: Added [`docs/UPGRADE-2.1.0.md`](docs/UPGRADE-2.1.0.md) covering the `v2.0.3 → v2.1.0` upgrade.
+
+### Changed
+- **Package Reorganization (Phase 4)**: Moved 16 pure classes from `tools/` into `playback/`, `library/`, and `core/` while preserving manifest entry points and full backwards compatibility.
+- **Android Lint & Compose Performance Overhaul**:
+  - Reduced Android Lint **Errors from 251 to 0** (`LocalResources.current`, `RemoteViews` `UseAppTint`, `StringFormatInvalid` & `StringFormatCount` across locales).
+  - Reduced Compose **Hints from 58 to 0** (`mutableIntStateOf`/`mutableFloatStateOf`, `Modifier` parameter order, `LocalWindowInfo.current.containerSize`, `graphicsLayer`, `derivedStateOf`, `Set<Long>`).
+  - Resolved **328 Kotlin & platform warnings**: 209 `UseKtx` migrations, 90 `ObsoleteSdkInt` cleanups for `minSdk = 33` (preserving API 34/35+ checks), `mipmap-anydpi-v26` → `mipmap-anydpi`, `values-v31/colors.xml` merged into `values/colors.xml`, plus `ApplySharedPref`, `SwitchIntDef`, `AutoboxingStateValueProperty`, and `EmptySuperCall`.
+- **Equalizer Tuning & UX**: Added an inline toggle switch to the Graphic Equalizer card, allowed independent Extra Bass toggling, fixed the Equalizer off label, and rebalanced the *Nothing Ear* 10-band parametric EQ preset curve.
+
+### Security
+- **Uniform Cleartext HTTP Guard**: Enforced `CleartextGuardInterceptor` consistently across ExoPlayer (`MusicService`), Coil (`MusicApplication`), and `ArtworkContentProvider`.
+- **Local `MusicBinder` IPC Hardening**: Restricted local `MusicBinder` binding in `MusicService.onBind` strictly to same-UID callers while preserving Media3 `MediaLibraryService` external binding.
+- **Secure Password Fields**: Migrated Compose password inputs to Material 3 `OutlinedSecureTextField`.
+
+### Fixed
+- **Graphic Equalizer & Direct Output Interoperability**: Pre-allocated `ExoPlayer` `audioSessionId` and automatically switched the audio sink from 32-bit Float / Direct Output to standard PCM when legacy Android `AudioEffect`s are active (keeping 32-bit Float & Bit-Perfect USB DAC intact when legacy FX are off or using 10-band 64-bit DSP).
+- **Bluetooth A2DP & AudioFX Log Hygiene**: Guarded `BluetoothA2dp.getCodecStatus()` against null when no Bluetooth device is connected in `BluetoothAudioInspector` and cleaned up noisy unavailable `Virtualizer`/`ReverbEffect` logs.
+- **Localization Format Strings**: Fixed `%1$d` placeholders in `contributions_count` (8 locales), `formatted="false"` on `ai_local_learning_desc`, and `%d` format consistency in Arabic `card_play_count_single`.
+
+---
+
 ## [2.0.3] — `versionCode 19`
 
 ### Added

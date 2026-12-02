@@ -1,0 +1,3 @@
+- Ecualizador gráfico y Extra Bass fiables: respaldo automático en DSP Float de 64 bits (10 presets) ante errores de AudioFlinger, cambio de sink PCM, Extra Bass independiente y Nothing Ear AutoEQ recalibrado.
+- Arquitectura y calidad: paquetes playback/library/core, AppContainer DI, PlaybackUiState y 0 errores Lint / 0 hints Compose.
+- Seguridad: CleartextGuard en ExoPlayer y Coil, IPC MusicBinder solo mismo UID y OutlinedSecureTextField.
