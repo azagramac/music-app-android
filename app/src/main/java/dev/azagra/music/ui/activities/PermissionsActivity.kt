@@ -170,22 +170,19 @@ fun PermissionsScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.perm_bluetooth_title),
                 description = stringResource(R.string.perm_bluetooth_desc),
                 icon = Icons.Default.Bluetooth,
-                permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) 
-                    android.Manifest.permission.BLUETOOTH_CONNECT else null
+                permission = android.Manifest.permission.BLUETOOTH_CONNECT
             ),
             PermissionItem(
                 title = stringResource(R.string.perm_notifications_title),
                 description = stringResource(R.string.perm_notifications_desc),
                 icon = Icons.Default.Notifications,
-                permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) 
-                    android.Manifest.permission.POST_NOTIFICATIONS else null
+                permission = android.Manifest.permission.POST_NOTIFICATIONS
             ),
             PermissionItem(
                 title = stringResource(R.string.perm_storage_title),
                 description = stringResource(R.string.perm_storage_desc),
                 icon = Icons.Default.Folder,
-                permission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
-                    android.Manifest.permission.READ_MEDIA_AUDIO else android.Manifest.permission.READ_EXTERNAL_STORAGE
+                permission = android.Manifest.permission.READ_MEDIA_AUDIO
             ),
             PermissionItem(
                 title = stringResource(R.string.onboarding_perm_manage_files_title),

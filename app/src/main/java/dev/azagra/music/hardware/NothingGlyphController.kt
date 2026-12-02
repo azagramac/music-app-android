@@ -28,7 +28,6 @@ class NothingGlyphController(context: Context) {
     private var lastUpdateAtMs = 0L
 
     fun isSupportedDevice(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
         return runCatching {
             Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
                 Common.is22111() || Common.is20111() || Common.is23111() ||

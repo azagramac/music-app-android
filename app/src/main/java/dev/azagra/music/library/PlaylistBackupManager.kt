@@ -1,4 +1,5 @@
 package dev.azagra.music.library
+import androidx.core.net.toUri
 
 import dev.azagra.music.tools.SettingsManager
 import android.content.Context
@@ -103,7 +104,7 @@ class PlaylistBackupManager(private val context: Context) {
         if (!settings.isAutoSyncBackupEnabled) return@withContext false
         val uriString = settings.autoSyncBackupUri ?: return@withContext false
         try {
-            val uri = android.net.Uri.parse(uriString)
+            val uri = uriString.toUri()
             context.contentResolver.openOutputStream(uri, "wt")?.use { outputStream ->
                 exportPlaylists(outputStream)
             } ?: false

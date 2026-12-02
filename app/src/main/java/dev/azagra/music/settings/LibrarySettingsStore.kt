@@ -1,4 +1,5 @@
 package dev.azagra.music.settings
+import androidx.core.content.edit
 
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,15 +16,15 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
 
     var isFirstRun: Boolean
         get() = prefs.getBoolean("is_first_run", true)
-        set(value) = prefs.edit().putBoolean("is_first_run", value).apply()
+        set(value) = prefs.edit { putBoolean("is_first_run", value) }
 
     var lastKnownVersionCode: Int
         get() = prefs.getInt("last_known_version_code", 0)
-        set(value) = prefs.edit().putInt("last_known_version_code", value).apply()
+        set(value) = prefs.edit { putInt("last_known_version_code", value) }
 
     var lastKnownVersionName: String
         get() = prefs.getString("last_known_version_name", "") ?: ""
-        set(value) = prefs.edit().putString("last_known_version_name", value).apply()
+        set(value) = prefs.edit { putString("last_known_version_name", value) }
 
     // ─── Hidden Folders, Hidden Songs & Duration Filter ───
 
@@ -32,7 +33,7 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
         get() = _hiddenFolders.value
         set(value) {
             _hiddenFolders.value = value
-            prefs.edit().putStringSet("hidden_folders", value).apply()
+            prefs.edit { putStringSet("hidden_folders", value) }
         }
 
     private val _hiddenSongIds = mutableStateOf(prefs.getStringSet("hidden_song_ids", emptySet()) ?: emptySet())
@@ -40,7 +41,7 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
         get() = _hiddenSongIds.value
         set(value) {
             _hiddenSongIds.value = value
-            prefs.edit().putStringSet("hidden_song_ids", value).apply()
+            prefs.edit { putStringSet("hidden_song_ids", value) }
         }
 
     private val _hiddenSongPaths = mutableStateOf(prefs.getStringSet("hidden_song_paths", emptySet()) ?: emptySet())
@@ -48,7 +49,7 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
         get() = _hiddenSongPaths.value
         set(value) {
             _hiddenSongPaths.value = value
-            prefs.edit().putStringSet("hidden_song_paths", value).apply()
+            prefs.edit { putStringSet("hidden_song_paths", value) }
         }
 
     fun hideSong(song: Song) {
@@ -97,7 +98,7 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
         get() = _isFilterDurationEnabled.value
         set(value) {
             _isFilterDurationEnabled.value = value
-            prefs.edit().putBoolean("is_filter_duration_enabled", value).apply()
+            prefs.edit { putBoolean("is_filter_duration_enabled", value) }
         }
 
     private val _filterMinDurationSeconds = mutableIntStateOf(prefs.getInt("filter_min_duration_seconds", 30))
@@ -105,7 +106,7 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
         get() = _filterMinDurationSeconds.intValue
         set(value) {
             _filterMinDurationSeconds.intValue = value
-            prefs.edit().putInt("filter_min_duration_seconds", value).apply()
+            prefs.edit { putInt("filter_min_duration_seconds", value) }
         }
 
     fun isSongFiltered(song: Song): Boolean {
@@ -132,45 +133,45 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
 
     var isSplitLocalDevicesEnabled: Boolean
         get() = prefs.getBoolean("is_split_local_devices_enabled", false)
-        set(value) = prefs.edit().putBoolean("is_split_local_devices_enabled", value).apply()
+        set(value) = prefs.edit { putBoolean("is_split_local_devices_enabled", value) }
 
     var activeProviderKey: String
         get() = prefs.getString("active_provider_key", "local:all") ?: "local:all"
-        set(value) = prefs.edit().putString("active_provider_key", value).apply()
+        set(value) = prefs.edit { putString("active_provider_key", value) }
 
     var musicFolderUri: String?
         get() = prefs.getString("music_folder_uri", null)
-        set(value) = prefs.edit().putString("music_folder_uri", value).apply()
+        set(value) = prefs.edit { putString("music_folder_uri", value) }
 
     var isInitialFolderScanPending: Boolean
         get() = prefs.getBoolean("is_initial_folder_scan_pending", false)
-        set(value) = prefs.edit().putBoolean("is_initial_folder_scan_pending", value).apply()
+        set(value) = prefs.edit { putBoolean("is_initial_folder_scan_pending", value) }
 
     var showAllFoldersOnStart: Boolean
         get() = prefs.getBoolean("show_all_folders_on_start", false)
-        set(value) = prefs.edit().putBoolean("show_all_folders_on_start", value).apply()
+        set(value) = prefs.edit { putBoolean("show_all_folders_on_start", value) }
 
     var folderHierarchyMode: Boolean
         get() = prefs.getBoolean("folder_hierarchy_mode", false)
-        set(value) = prefs.edit().putBoolean("folder_hierarchy_mode", value).apply()
+        set(value) = prefs.edit { putBoolean("folder_hierarchy_mode", value) }
 
     // ─── Sorting ───
 
     var sortOption: String
         get() = prefs.getString("sort_option", "ALPHABETICAL") ?: "ALPHABETICAL"
-        set(value) = prefs.edit().putString("sort_option", value).apply()
+        set(value) = prefs.edit { putString("sort_option", value) }
 
     var defaultAlbumSortOption: String
         get() = prefs.getString("default_album_sort_option", "TRACK_NUMBER") ?: "TRACK_NUMBER"
-        set(value) = prefs.edit().putString("default_album_sort_option", value).apply()
+        set(value) = prefs.edit { putString("default_album_sort_option", value) }
 
     var defaultArtistSortOption: String
         get() = prefs.getString("default_artist_sort_option", "ALPHABETICAL") ?: "ALPHABETICAL"
-        set(value) = prefs.edit().putString("default_artist_sort_option", value).apply()
+        set(value) = prefs.edit { putString("default_artist_sort_option", value) }
 
     var defaultPlaylistSortOption: String
         get() = prefs.getString("default_playlist_sort_option", "CUSTOM") ?: "CUSTOM"
-        set(value) = prefs.edit().putString("default_playlist_sort_option", value).apply()
+        set(value) = prefs.edit { putString("default_playlist_sort_option", value) }
 
     fun getSortOption(key: String): String {
         val defaultOpt = when {
@@ -183,12 +184,12 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
     }
 
     fun setSortOption(key: String, option: String) {
-        prefs.edit().putString("sort_option_$key", option).apply()
+        prefs.edit { putString("sort_option_$key", option) }
     }
 
     var isSortAscending: Boolean
         get() = prefs.getBoolean("is_sort_ascending", true)
-        set(value) = prefs.edit().putBoolean("is_sort_ascending", value).apply()
+        set(value) = prefs.edit { putBoolean("is_sort_ascending", value) }
 
     fun getIsSortAscending(key: String): Boolean {
         val defaultAscending = when {
@@ -199,56 +200,56 @@ class LibrarySettingsStore(private val prefs: SharedPreferences) {
     }
 
     fun setIsSortAscending(key: String, ascending: Boolean) {
-        prefs.edit().putBoolean("is_sort_ascending_$key", ascending).apply()
+        prefs.edit { putBoolean("is_sort_ascending_$key", ascending) }
     }
 
     var isCaseSensitiveSort: Boolean
         get() = prefs.getBoolean("is_case_sensitive_sort", false)
-        set(value) = prefs.edit().putBoolean("is_case_sensitive_sort", value).apply()
+        set(value) = prefs.edit { putBoolean("is_case_sensitive_sort", value) }
 
     fun getIsCaseSensitiveSort(key: String): Boolean {
         return prefs.getBoolean("is_case_sensitive_sort_$key", isCaseSensitiveSort)
     }
 
     fun setIsCaseSensitiveSort(key: String, caseSensitive: Boolean) {
-        prefs.edit().putBoolean("is_case_sensitive_sort_$key", caseSensitive).apply()
+        prefs.edit { putBoolean("is_case_sensitive_sort_$key", caseSensitive) }
     }
 
     // ─── Playback History, Stats, Backup & AI ───
 
     var lastPlayedSongId: Long
         get() = prefs.getLong("last_played_song_id", -1L)
-        set(value) = prefs.edit().putLong("last_played_song_id", value).apply()
+        set(value) = prefs.edit { putLong("last_played_song_id", value) }
 
     var lastCategory: String
         get() = prefs.getString("last_category", "") ?: ""
-        set(value) = prefs.edit().putString("last_category", value).apply()
+        set(value) = prefs.edit { putString("last_category", value) }
 
     var activeCategory: String
         get() = prefs.getString("active_category", "") ?: ""
-        set(value) = prefs.edit().putString("active_category", value).apply()
+        set(value) = prefs.edit { putString("active_category", value) }
 
     var dailyListeningTime: Long
         get() = prefs.getLong("daily_listening_time", 0L)
-        set(value) = prefs.edit().putLong("daily_listening_time", value).apply()
+        set(value) = prefs.edit { putLong("daily_listening_time", value) }
 
     var lastStatsResetTimestamp: Long
         get() = prefs.getLong("last_stats_reset_timestamp", 0L)
-        set(value) = prefs.edit().putLong("last_stats_reset_timestamp", value).apply()
+        set(value) = prefs.edit { putLong("last_stats_reset_timestamp", value) }
 
     var showBackupWarning: Boolean
         get() = prefs.getBoolean("show_backup_warning", true)
-        set(value) = prefs.edit().putBoolean("show_backup_warning", value).apply()
+        set(value) = prefs.edit { putBoolean("show_backup_warning", value) }
 
     var isAutoSyncBackupEnabled: Boolean
         get() = prefs.getBoolean("auto_sync_backup_enabled", false)
-        set(value) = prefs.edit().putBoolean("auto_sync_backup_enabled", value).apply()
+        set(value) = prefs.edit { putBoolean("auto_sync_backup_enabled", value) }
 
     var autoSyncBackupUri: String?
         get() = prefs.getString("auto_sync_backup_uri", null)
-        set(value) = prefs.edit().putString("auto_sync_backup_uri", value).apply()
+        set(value) = prefs.edit { putString("auto_sync_backup_uri", value) }
 
     var showAiSection: Boolean
         get() = prefs.getBoolean("show_ai_section", true)
-        set(value) = prefs.edit().putBoolean("show_ai_section", value).apply()
+        set(value) = prefs.edit { putBoolean("show_ai_section", value) }
 }

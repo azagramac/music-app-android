@@ -1192,74 +1192,72 @@ fun EqualizerScreen(onBack: () -> Unit) {
                     }
                 }
 
-                // Section 5: Dynamics Processing Card (Android P+)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    Spacer(modifier = Modifier.height(20.dp))
+                // Section 5: Dynamics Processing Card
+                Spacer(modifier = Modifier.height(20.dp))
 
-                    EqSection(
-                        title = stringResource(R.string.section_dynamics_processing),
-                        textColor = sectionHeaderColor
+                EqSection(
+                    title = stringResource(R.string.section_dynamics_processing),
+                    textColor = sectionHeaderColor
+                ) {
+                    EqCard(
+                        hasBlur = hasBlurBackground,
+                        isDark = isDarkTheme,
+                        hasSong = currentSong != null
                     ) {
-                        EqCard(
-                            hasBlur = hasBlurBackground,
-                            isDark = isDarkTheme,
-                            hasSong = currentSong != null
+                        val dynamicsNames = listOf("None", "Light", "Medium", "Strong", "Night")
+                        val dynamicsValues = listOf(0, 1, 2, 3, 4)
+                        var currentDynamics by remember { mutableIntStateOf(playbackManager.dynamicsPreset) }
+
+                        LaunchedEffect(playbackManager.dynamicsPreset) {
+                            currentDynamics = playbackManager.dynamicsPreset
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val dynamicsNames = listOf("None", "Light", "Medium", "Strong", "Night")
-                            val dynamicsValues = listOf(0, 1, 2, 3, 4)
-                            var currentDynamics by remember { mutableIntStateOf(playbackManager.dynamicsPreset) }
-
-                            LaunchedEffect(playbackManager.dynamicsPreset) {
-                                currentDynamics = playbackManager.dynamicsPreset
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Text(
+                                stringResource(R.string.dynamics_label),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textColor
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (currentDynamics > 0) iconTintPrimary.copy(alpha = 0.18f) else if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    stringResource(R.string.dynamics_label),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textColor
+                                    text = dynamicsNames.getOrElse(dynamicsValues.indexOf(currentDynamics)) { "None" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (currentDynamics > 0) iconTintPrimary else textSecondaryColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (currentDynamics > 0) iconTintPrimary.copy(alpha = 0.18f) else if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = dynamicsNames.getOrElse(dynamicsValues.indexOf(currentDynamics)) { "None" },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (currentDynamics > 0) iconTintPrimary else textSecondaryColor,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
                             }
+                        }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(dynamicsNames.size) { index ->
-                                    val isActive = currentDynamics == dynamicsValues[index]
-                                    FilterChip(
-                                        selected = isActive,
-                                        onClick = {
-                                            currentDynamics = dynamicsValues[index]
-                                            playbackManager.updateDynamicsPreset(dynamicsValues[index])
-                                        },
-                                        label = { Text(dynamicsNames[index]) },
-                                        border = null,
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = if (hasBlurBackground && currentSong != null) (if (useCustomControlsColor) activePrimary else Color.White.copy(alpha = 0.35f)) else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primaryContainer),
-                                            selectedLabelColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                                            containerColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                            labelColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        modifier = Modifier.bounceClick()
-                                    )
-                                }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(dynamicsNames.size) { index ->
+                                val isActive = currentDynamics == dynamicsValues[index]
+                                FilterChip(
+                                    selected = isActive,
+                                    onClick = {
+                                        currentDynamics = dynamicsValues[index]
+                                        playbackManager.updateDynamicsPreset(dynamicsValues[index])
+                                    },
+                                    label = { Text(dynamicsNames[index]) },
+                                    border = null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = if (hasBlurBackground && currentSong != null) (if (useCustomControlsColor) activePrimary else Color.White.copy(alpha = 0.35f)) else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primaryContainer),
+                                        selectedLabelColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                        containerColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        labelColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier.bounceClick()
+                                )
                             }
                         }
                     }

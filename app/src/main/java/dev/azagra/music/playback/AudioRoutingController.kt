@@ -154,6 +154,7 @@ internal class AudioRoutingController(
                     return R.drawable.ic_bluetooth
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET ->
                     return R.drawable.ic_headphones
+                else -> Unit
             }
         }
         return R.drawable.ic_speaker
@@ -169,6 +170,7 @@ internal class AudioRoutingController(
                     return appContext.getString(R.string.output_bluetooth)
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET ->
                     return appContext.getString(R.string.output_headphones)
+                else -> Unit
             }
         }
         return appContext.getString(R.string.output_speaker)

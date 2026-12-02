@@ -1,4 +1,6 @@
 package dev.azagra.music.tools
+import androidx.core.graphics.toColorInt
+import androidx.core.net.toUri
 
 import android.app.PendingIntent
 import dev.azagra.music.core.runSafeUnit
@@ -96,8 +98,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val isLightBg = isSolid && isColorLight(solidColor)
 
             if (isLightBg) {
-                val darkText = android.graphics.Color.parseColor("#151515")
-                val darkSubtext = android.graphics.Color.parseColor("#555555")
+                val darkText = "#151515".toColorInt()
+                val darkSubtext = "#555555".toColorInt()
                 views.setTextColor(R.id.widget_title, darkText)
                 views.setTextColor(R.id.widget_artist, darkSubtext)
                 views.setTextColor(R.id.widget_output_text, darkText)
@@ -107,7 +109,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 views.setInt(R.id.widget_next, "setColorFilter", darkText)
             } else {
                 val white = android.graphics.Color.WHITE
-                val subtext = android.graphics.Color.parseColor("#D0D0D0")
+                val subtext = "#D0D0D0".toColorInt()
                 views.setTextColor(R.id.widget_title, white)
                 views.setTextColor(R.id.widget_artist, subtext)
                 views.setTextColor(R.id.widget_output_text, white)
@@ -365,31 +367,22 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val intent = Intent(context, MusicService::class.java).apply {
                 this.action = action
             }
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                PendingIntent.getForegroundService(
-                    context,
-                    action.hashCode(),
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            } else {
-                PendingIntent.getService(
-                    context,
-                    action.hashCode(),
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            }
+            return PendingIntent.getForegroundService(
+                context,
+                action.hashCode(),
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
         }
 
         suspend fun fetchAlbumArt(context: Context, song: Song): Bitmap? {
             val loader = coil.Coil.imageLoader(context)
             val artUri = if (song.coverUrl != null) {
-                Uri.parse(song.coverUrl)
+                song.coverUrl.toUri()
             } else if (song.albumArtUri != null) {
                 song.albumArtUri
             } else if (song.albumId > 0) {
-                ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), song.albumId)
+                ContentUris.withAppendedId(("content://media/external/audio/albumart").toUri(), song.albumId)
             } else {
                 song.uri
             }
@@ -401,7 +394,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
 
             val result = loader.execute(request)
             var bitmap = (result as? coil.request.SuccessResult)?.drawable?.let {
-                val bmp = Bitmap.createBitmap(
+                val bmp = createBitmap(
                     it.intrinsicWidth.coerceAtLeast(1),
                     it.intrinsicHeight.coerceAtLeast(1),
                     Bitmap.Config.ARGB_8888
@@ -467,7 +460,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
         }
 
         fun getSolidColorBitmap(color: Int, width: Int = 360, height: Int = 200, cornerRadius: Int = 28): Bitmap {
-            val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val paint = Paint().apply {
                 isAntiAlias = true
@@ -485,11 +478,11 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 val x = (bitmap.width - size) / 2
                 val y = (bitmap.height - size) / 2
                 val square = Bitmap.createBitmap(bitmap, x, y, size, size)
-                if (size != maxDim) Bitmap.createScaledBitmap(square, maxDim, maxDim, true) else square
+                if (size != maxDim) square.scale(maxDim, maxDim) else square
             } else bitmap
 
             val size = scaledBitmap.width
-            val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val paint = Paint().apply { isAntiAlias = true }
             val radius = size / 2f
@@ -506,14 +499,14 @@ class MusicWidgetProvider : AppWidgetProvider() {
         }
 
         fun getVinylRecordBitmap(bitmap: Bitmap, size: Int = 450): Bitmap {
-            val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val center = size / 2f
 
             // 1. Vinyl disc black base
             val discPaint = Paint().apply {
                 isAntiAlias = true
-                color = android.graphics.Color.parseColor("#101010")
+                color = "#101010".toColorInt()
             }
             canvas.drawCircle(center, center, center, discPaint)
 
@@ -536,7 +529,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val artSize = (size * 0.55f).toInt()
             val circularArt = getCircularBitmap(bitmap, artSize)
             val scaledArt = if (circularArt.width != artSize) {
-                Bitmap.createScaledBitmap(circularArt, artSize, artSize, true)
+                circularArt.scale(artSize, artSize)
             } else circularArt
 
             val artOffset = (size - artSize) / 2f
@@ -551,14 +544,14 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 isAntiAlias = true
                 style = Paint.Style.STROKE
                 strokeWidth = 2f
-                color = android.graphics.Color.parseColor("#252525")
+                color = "#252525".toColorInt()
             }
             canvas.drawCircle(center, center, artSize / 2f, ringPaint)
 
             // 5. Center spindle hole
             val holePaint = Paint().apply {
                 isAntiAlias = true
-                color = android.graphics.Color.parseColor("#101010")
+                color = "#101010".toColorInt()
             }
             val holeBorderPaint = Paint().apply {
                 isAntiAlias = true
@@ -580,7 +573,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 val square = Bitmap.createBitmap(bitmap, x, y, size, size)
                 val targetSize = Math.min(size, maxDim)
                 if (square.width != targetSize) {
-                    val scaled = Bitmap.createScaledBitmap(square, targetSize, targetSize, true)
+                    val scaled = square.scale(targetSize, targetSize)
                     if (square != bitmap) square.recycle()
                     scaled
                 } else {
@@ -598,10 +591,10 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 val aspect = bitmap.width.toFloat() / bitmap.height.toFloat()
                 val targetW = if (aspect >= 1f) maxDim else (maxDim * aspect).toInt()
                 val targetH = if (aspect <= 1f) maxDim else (maxDim / aspect).toInt()
-                Bitmap.createScaledBitmap(bitmap, Math.max(1, targetW), Math.max(1, targetH), true)
+                bitmap.scale(Math.max(1, targetW), Math.max(1, targetH))
             } else bitmap
 
-            val output = Bitmap.createBitmap(scaledBitmap.width, scaledBitmap.height, Bitmap.Config.ARGB_8888)
+            val output = createBitmap(scaledBitmap.width, scaledBitmap.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val paint = Paint().apply { isAntiAlias = true }
             val rect = Rect(0, 0, scaledBitmap.width, scaledBitmap.height)
@@ -622,7 +615,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
         fun fastBlur(sentBitmap: Bitmap, scale: Float, radius: Int): Bitmap? {
             var width = Math.round(sentBitmap.width * scale)
             var height = Math.round(sentBitmap.height * scale)
-            val bitmap = Bitmap.createScaledBitmap(sentBitmap, width, height, false).copy(sentBitmap.config ?: Bitmap.Config.ARGB_8888, true)
+            val bitmap = sentBitmap.scale(width, height, false).copy(sentBitmap.config ?: Bitmap.Config.ARGB_8888, true)
             
             if (radius < 1) {
                 return null
@@ -751,10 +744,10 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val targetH = 300
             
             return try {
-                val output = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
+                val output = createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
                 val canvas = Canvas(output)
                 
-                val basePaint = Paint().apply { color = android.graphics.Color.parseColor("#141316") }
+                val basePaint = Paint().apply { color = "#141316".toColorInt() }
                 canvas.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), basePaint)
                 
                 val scale = 150f / Math.max(bitmap.width, bitmap.height)

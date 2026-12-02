@@ -62,7 +62,6 @@ class BluetoothAudioInspector(context: Context) {
     }
 
     private fun hasBluetoothConnectPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         return ContextCompat.checkSelfPermission(
             appContext,
             Manifest.permission.BLUETOOTH_CONNECT,
@@ -156,8 +155,8 @@ class BluetoothAudioInspector(context: Context) {
         BluetoothCodecConfig.SOURCE_CODEC_TYPE_APTX_HD -> "aptX HD"
         BluetoothCodecConfig.SOURCE_CODEC_TYPE_LDAC -> "LDAC"
         else -> when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == 5 -> "LC3"
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && type == 6 -> "Opus"
+            type == 5 -> "LC3"
+            type == 6 -> "Opus"
             type == 7 || type == 8 || type == 9 -> "LHDC"
             type == 10 || type == 11 -> "aptX Adaptive"
             else -> "Hi-Res BT (#$type)"

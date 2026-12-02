@@ -1,4 +1,5 @@
 package dev.azagra.music.providers
+import androidx.core.content.edit
 
 import android.content.Context
 import com.google.gson.Gson
@@ -73,7 +74,7 @@ class ProvidersManager private constructor(context: Context) {
                 )
             }
         }
-        prefs.edit().putString(KEY_PROVIDERS_JSON, gson.toJson(toStore)).apply()
+        prefs.edit { putString(KEY_PROVIDERS_JSON, gson.toJson(toStore)) }
     }
 
     private fun persistProviders(list: List<RemoteProviderConfig>) {

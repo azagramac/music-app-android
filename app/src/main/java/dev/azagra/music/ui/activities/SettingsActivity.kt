@@ -1,4 +1,5 @@
 package dev.azagra.music.ui.activities
+import androidx.core.net.toUri
 
 import android.os.Bundle
 import dev.azagra.music.core.runSafeUnit
@@ -2455,7 +2456,7 @@ fun SettingsScreen(
 
                         val currentFolderName = musicFolderUri?.let { uriStr ->
                             try {
-                                val uri = Uri.parse(uriStr)
+                                val uri = uriStr.toUri()
                                 uri.lastPathSegment?.substringAfterLast(":") ?: uri.lastPathSegment
                             } catch (_: Exception) { null }
                         }

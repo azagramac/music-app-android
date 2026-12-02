@@ -1,4 +1,5 @@
 package dev.azagra.music.security
+import androidx.core.content.edit
 
 import android.content.Context
 import android.os.Build
@@ -77,13 +78,13 @@ class CredentialVault private constructor(context: Context) {
         val kek = CredentialCrypto.deriveKeyFromPassword(password, salt)
         val wrappedDek = CredentialCrypto.encryptBytes(dek, kek, AAD_DEK_PASSWORD)
 
-        prefs.edit()
-            .putBoolean(KEY_ENCRYPTION_ENABLED, true)
-            .putString(KEY_SALT, CredentialCrypto.encodeBase64(salt))
-            .putString(KEY_WRAPPED_DEK_PASSWORD, wrappedDek)
-            .putBoolean(KEY_BIOMETRIC_ENABLED, false)
-            .remove(KEY_WRAPPED_DEK_BIOMETRIC)
-            .commit()
+        prefs.edit {
+            putBoolean(KEY_ENCRYPTION_ENABLED, true)
+            putString(KEY_SALT, CredentialCrypto.encodeBase64(salt))
+            putString(KEY_WRAPPED_DEK_PASSWORD, wrappedDek)
+            putBoolean(KEY_BIOMETRIC_ENABLED, false)
+            remove(KEY_WRAPPED_DEK_BIOMETRIC)
+        }
 
         activeDekBytes?.fill(0)
         activeDekBytes = dek
@@ -144,15 +145,8 @@ class CredentialVault private constructor(context: Context) {
                 .setKeySize(CredentialCrypto.AES_KEY_SIZE_BITS)
                 .setUserAuthenticationRequired(true)
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                builder.setInvalidatedByBiometricEnrollment(true)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
-            } else {
-                @Suppress("DEPRECATION")
-                builder.setUserAuthenticationValidityDurationSeconds(-1)
-            }
+            builder.setInvalidatedByBiometricEnrollment(true)
+            builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
 
             keyGenerator.init(builder.build())
             val secretKey = keyGenerator.generateKey()
@@ -167,10 +161,10 @@ class CredentialVault private constructor(context: Context) {
         val dek = activeDekBytes ?: return false
         return runCatching {
             val wrapped = CredentialCrypto.encryptBytesWithCipher(dek, cipher, AAD_DEK_BIOMETRIC)
-            prefs.edit()
-                .putString(KEY_WRAPPED_DEK_BIOMETRIC, wrapped)
-                .putBoolean(KEY_BIOMETRIC_ENABLED, true)
-                .commit()
+            prefs.edit {
+                putString(KEY_WRAPPED_DEK_BIOMETRIC, wrapped)
+                putBoolean(KEY_BIOMETRIC_ENABLED, true)
+            }
             _isBiometricEnabledFlow.value = true
             true
         }.getOrDefault(false)
@@ -213,10 +207,10 @@ class CredentialVault private constructor(context: Context) {
     @Synchronized
     fun disableBiometric() {
         deleteBiometricKeystoreKey()
-        prefs.edit()
-            .putBoolean(KEY_BIOMETRIC_ENABLED, false)
-            .remove(KEY_WRAPPED_DEK_BIOMETRIC)
-            .commit()
+        prefs.edit {
+            putBoolean(KEY_BIOMETRIC_ENABLED, false)
+            remove(KEY_WRAPPED_DEK_BIOMETRIC)
+        }
         _isBiometricEnabledFlow.value = false
     }
 
@@ -230,7 +224,7 @@ class CredentialVault private constructor(context: Context) {
         deleteAutoKeystoreKey()
         activeDekBytes?.fill(0)
         activeDekBytes = null
-        prefs.edit().clear().commit()
+        prefs.edit { clear() }
         _isEncryptionEnabledFlow.value = false
         _isBiometricEnabledFlow.value = false
         _isLockedFlow.value = false
@@ -305,7 +299,7 @@ class CredentialVault private constructor(context: Context) {
                 init(Cipher.ENCRYPT_MODE, secretKey)
             }
             val wrapped = CredentialCrypto.encryptBytesWithCipher(dek, cipher, AAD_DEK_KEYSTORE)
-            prefs.edit().putString(KEY_WRAPPED_DEK_KEYSTORE, wrapped).commit()
+            prefs.edit { putString(KEY_WRAPPED_DEK_KEYSTORE, wrapped) }
         }
     }
 

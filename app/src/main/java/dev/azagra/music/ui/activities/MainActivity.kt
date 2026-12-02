@@ -439,13 +439,7 @@ class MainActivity : AppCompatActivity() {
 
             // Permissions logic lifted
             val essentialPermissions = remember {
-                val list = mutableListOf<String>()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    list.add(Manifest.permission.READ_MEDIA_AUDIO)
-                } else {
-                    list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
-                list
+                listOf(Manifest.permission.READ_MEDIA_AUDIO)
             }
 
             var hasPermission by remember {
@@ -2251,14 +2245,14 @@ fun MainScreen(
                                         } else -1
                                     }
 
-                                    LaunchedEffect(scrollToCurrentTrigger.value) {
-                                        if (targetIndex != -1 && scrollToCurrentTrigger.value > 0) {
+                                    LaunchedEffect(scrollToCurrentTrigger.intValue) {
+                                        if (targetIndex != -1 && scrollToCurrentTrigger.intValue > 0) {
                                             if (isGridMode) {
                                                 pageMainGridState.fastSmoothScrollToItem(targetIndex)
                                             } else {
                                                 pageMainListState.fastSmoothScrollToItem(targetIndex)
                                             }
-                                            scrollToCurrentTrigger.value = 0
+                                            scrollToCurrentTrigger.intValue = 0
                                         }
                                     }
 
@@ -2729,7 +2723,7 @@ fun MainScreen(
                                         onPrevious = playPrevious,
                                         onNext = playNext,
                                         onSearchClick = { showSearchScreen = true },
-                                        onScrollToCurrent = if (isCurrentPlaybackListViewed) { { scrollToCurrentTrigger.value++ } } else null,
+                                        onScrollToCurrent = if (isCurrentPlaybackListViewed) { { scrollToCurrentTrigger.intValue++ } } else null,
                                         onMinimize = { settingsManager.isMiniPlayerMinimized = true },
                                         onCoverPositioned = { bounds -> if (expansionProgress <= 0.05f) miniCoverBounds = bounds }
                                     )

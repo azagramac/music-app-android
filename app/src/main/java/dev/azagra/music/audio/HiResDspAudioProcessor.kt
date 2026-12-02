@@ -310,6 +310,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
                         val v = ((limited + dither) * INT16_SCALE).coerceIn(-32768.0, 32767.0).toInt().toShort()
                         outputBuffer.putShort(v)
                     }
+                    else -> Unit
                 }
             }
         }

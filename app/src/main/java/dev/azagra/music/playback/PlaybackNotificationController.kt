@@ -1,5 +1,6 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package dev.azagra.music.playback
+import androidx.core.graphics.scale
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -80,7 +81,7 @@ internal class PlaybackNotificationController(
                 val ratio = bitmap.width.toFloat() / bitmap.height.toFloat()
                 val targetW = if (ratio >= 1f) maxDim else (maxDim * ratio).toInt().coerceAtLeast(1)
                 val targetH = if (ratio >= 1f) (maxDim / ratio).toInt().coerceAtLeast(1) else maxDim
-                Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+                bitmap.scale(targetW, targetH)
             } else {
                 bitmap
             }
@@ -99,7 +100,7 @@ internal class PlaybackNotificationController(
 
             if (bytes.size > 256 * 1024) {
                 val fallbackDim = 720
-                val fallbackBmp = Bitmap.createScaledBitmap(scaled, fallbackDim, fallbackDim, true)
+                val fallbackBmp = scaled.scale(fallbackDim, fallbackDim)
                 val stream = ByteArrayOutputStream()
                 fallbackBmp.compress(Bitmap.CompressFormat.JPEG, 80, stream)
                 bytes = stream.toByteArray()
@@ -171,7 +172,7 @@ internal class PlaybackNotificationController(
                 val targetW = if (ratio >= 1f) maxNotificationDim else (maxNotificationDim * ratio).toInt().coerceAtLeast(1)
                 val targetH = if (ratio >= 1f) (maxNotificationDim / ratio).toInt().coerceAtLeast(1) else maxNotificationDim
                 runSafeOrNull("PlaybackNotificationController", "scaleNotificationArt") {
-                    Bitmap.createScaledBitmap(art, targetW, targetH, true)
+                    art.scale(targetW, targetH)
                 } ?: art
             } else {
                 art

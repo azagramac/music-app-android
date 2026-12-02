@@ -23,7 +23,7 @@
 
   <p align="center">
     <a href="https://ko-fi.com/Q5Q4MFTH6">
-      <img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-72a4f2?style=for-the-badge&logo=kofi&logoColor=white" alt="Buy me a coffee on Ko-fi">
+      <img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-72a4f2?style=for-the-badge&logo=kofi&logoColor=white" alt="☕️ Buy me a coffee on Ko-fi">
     </a>
   </p>
 

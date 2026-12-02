@@ -1,4 +1,7 @@
 package dev.azagra.music.ui.player
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
@@ -35,7 +38,7 @@ data class CoverPalette(
 
 fun extractPaletteFromBitmap(bitmap: Bitmap, isDarkTheme: Boolean): CoverPalette {
     val scaled = if (bitmap.width > 32 || bitmap.height > 32) {
-        Bitmap.createScaledBitmap(bitmap, 32, 32, false)
+        bitmap.scale(32, 32, false)
     } else {
         bitmap
     }
@@ -54,7 +57,7 @@ fun extractPaletteFromBitmap(bitmap: Bitmap, isDarkTheme: Boolean): CoverPalette
 
         for (y in startY until endY) {
             for (x in startX until endX) {
-                val pixel = scaled.getPixel(x, y)
+                val pixel = scaled[x, y]
                 val alpha = (pixel ushr 24) and 0xFF
                 if (alpha < 128) continue
 
@@ -175,7 +178,7 @@ fun rememberCoverPalette(song: Song?, isDarkTheme: Boolean): CoverPalette {
                     val bitmap = when (result) {
                         is BitmapDrawable -> result.bitmap
                         else -> {
-                            val bmp = Bitmap.createBitmap(
+                            val bmp = createBitmap(
                                 result.intrinsicWidth.coerceAtLeast(1),
                                 result.intrinsicHeight.coerceAtLeast(1),
                                 Bitmap.Config.ARGB_8888

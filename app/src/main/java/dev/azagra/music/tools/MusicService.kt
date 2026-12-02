@@ -1,5 +1,7 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package dev.azagra.music.tools
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 
 import dev.azagra.music.library.CharsetUtils
 import dev.azagra.music.library.LyricsStorageManager
@@ -427,6 +429,7 @@ class MusicService : MediaLibraryService() {
                             PlaybackManager.getInstance(applicationContext).playNextFromService(true)
                         }
                     }
+                    Player.STATE_IDLE, Player.STATE_BUFFERING -> Unit
                 }
             }
 
@@ -979,12 +982,10 @@ class MusicService : MediaLibraryService() {
         audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
         
         val channelId = "music_playback_channel"
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            val channel = android.app.NotificationChannel(
-                channelId, "Music Playback", android.app.NotificationManager.IMPORTANCE_LOW
-            )
-            getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(channel)
-        }
+        val channel = android.app.NotificationChannel(
+            channelId, "Music Playback", android.app.NotificationManager.IMPORTANCE_LOW
+        )
+        getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(channel)
 
 
         becomingNoisyReceiver = object : BroadcastReceiver() {
@@ -1043,42 +1044,40 @@ class MusicService : MediaLibraryService() {
                 }
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val callback = object : AudioDeviceCallback() {
-                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                    val isHeadsetAdded = addedDevices?.any {
-                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                            it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
-                    } == true
-                    if (isHeadsetAdded && !audioRoutingController.isSystemUiModeCar()) {
-                        connectedCarControllers.clear()
-                    }
-                    applySmartRoutingAndCarMode()
-                    if (settingsManager.isAutoResumeBluetoothEnabled) {
-                        val isBtAdded = addedDevices?.any {
-                            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
-                        } == true
-                        if (isBtAdded) {
-                            scheduleAutoResumeIfEligible("Bluetooth audio connected")
-                        }
-                    }
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                val isHeadsetAdded = addedDevices?.any {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                } == true
+                if (isHeadsetAdded && !audioRoutingController.isSystemUiModeCar()) {
+                    connectedCarControllers.clear()
                 }
-
-                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-                    val prefId = settingsManager.preferredAudioDeviceId
-                    if (prefId >= 0 && removedDevices?.any { it.id == prefId } == true) {
-                        PlaybackManager.getInstance(this@MusicService).updatePreferredAudioDeviceId(-1)
+                applySmartRoutingAndCarMode()
+                if (settingsManager.isAutoResumeBluetoothEnabled) {
+                    val isBtAdded = addedDevices?.any {
+                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    } == true
+                    if (isBtAdded) {
+                        scheduleAutoResumeIfEligible("Bluetooth audio connected")
                     }
-                    applySmartRoutingAndCarMode()
                 }
             }
-            audioDeviceCallback = callback
-            audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                val prefId = settingsManager.preferredAudioDeviceId
+                if (prefId >= 0 && removedDevices?.any { it.id == prefId } == true) {
+                    PlaybackManager.getInstance(this@MusicService).updatePreferredAudioDeviceId(-1)
+                }
+                applySmartRoutingAndCarMode()
+            }
         }
+        audioDeviceCallback = callback
+        audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         applySmartRoutingAndCarMode()
 
         serviceScope.launch {
@@ -1096,22 +1095,13 @@ class MusicService : MediaLibraryService() {
     private fun requestAudioFocus(force: Boolean = false): Boolean {
         if (hasAudioFocus && !force) return true
 
-        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val request = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(playbackAudioAttributes)
-                .setOnAudioFocusChangeListener(audioFocusListener)
-                .setAcceptsDelayedFocusGain(true)
-                .setWillPauseWhenDucked(false)
-                .build().also { audioFocusRequest = it }
-            audioManager.requestAudioFocus(request)
-        } else {
-            @Suppress("DEPRECATION")
-            audioManager.requestAudioFocus(
-                audioFocusListener,
-                AudioManager.STREAM_MUSIC,
-                AudioManager.AUDIOFOCUS_GAIN
-            )
-        }
+        val request = audioFocusRequest ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(playbackAudioAttributes)
+            .setOnAudioFocusChangeListener(audioFocusListener)
+            .setAcceptsDelayedFocusGain(true)
+            .setWillPauseWhenDucked(false)
+            .build().also { audioFocusRequest = it }
+        val result = audioManager.requestAudioFocus(request)
 
         return when (result) {
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> {
@@ -1135,12 +1125,7 @@ class MusicService : MediaLibraryService() {
     private fun abandonAudioFocus() {
         hasAudioFocus = false
         resumeOnFocusGain = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-        } else {
-            @Suppress("DEPRECATION")
-            audioManager.abandonAudioFocus(audioFocusListener)
-        }
+        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
     }
 
     private fun setupAudioFx(sessionId: Int, isSecondary: Boolean = false) {
@@ -1217,7 +1202,7 @@ class MusicService : MediaLibraryService() {
             } catch (t: Throwable) { t.printStackTrace() }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && settingsManager.dynamicsPreset != 0) {
+        if (settingsManager.dynamicsPreset != 0) {
             try {
                 if (isSecondary) {
                     dynamicsEffect?.setup(sessionId, true, settingsManager.dynamicsPreset)
@@ -1973,11 +1958,11 @@ class MusicService : MediaLibraryService() {
     private suspend fun fetchAlbumArt(song: Song): android.graphics.Bitmap? {
         val loader = this.imageLoader
         val artUri = if (song.coverUrl != null) {
-            Uri.parse(song.coverUrl)
+            song.coverUrl.toUri()
         } else if (song.albumArtUri != null) {
             song.albumArtUri
         } else if (song.albumId > 0) {
-            ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), song.albumId)
+            ContentUris.withAppendedId(("content://media/external/audio/albumart").toUri(), song.albumId)
         } else {
             song.uri
         }
@@ -1989,7 +1974,7 @@ class MusicService : MediaLibraryService() {
 
         val result = loader.execute(request)
         var bitmap = (result as? SuccessResult)?.drawable?.let {
-            val bmp = android.graphics.Bitmap.createBitmap(
+            val bmp = createBitmap(
                 it.intrinsicWidth.coerceAtLeast(1),
                 it.intrinsicHeight.coerceAtLeast(1),
                 android.graphics.Bitmap.Config.ARGB_8888
@@ -2368,9 +2353,7 @@ class MusicService : MediaLibraryService() {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(applicationContext, song.uri)
-                var embeddedLyrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    retriever.extractMetadata(13 /* MediaMetadataRetriever.METADATA_KEY_LYRIC */)
-                } else null
+                var embeddedLyrics = retriever.extractMetadata(13 /* MediaMetadataRetriever.METADATA_KEY_LYRIC */)
 
                 // FLAC/Vorbis Fallback: If still null, try reading the file header for "LYRICS=" or "UNSYNCEDLYRICS="
                 Log.i("MusicService", "Extracted lyrics length from retriever: ${embeddedLyrics?.length ?: 0}")
@@ -2505,9 +2488,7 @@ class MusicService : MediaLibraryService() {
         becomingNoisyReceiver?.let { runCatching { unregisterReceiver(it) } }
         carModeReceiver?.let { runCatching { unregisterReceiver(it) } }
         carModeReceiver = null
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            audioDeviceCallback?.let { runCatching { audioManager.unregisterAudioDeviceCallback(it) } }
-        }
+        audioDeviceCallback?.let { runCatching { audioManager.unregisterAudioDeviceCallback(it) } }
         audioDeviceCallback = null
         autoResumeJob?.cancel()
         autoResumeJob = null
@@ -2743,14 +2724,12 @@ class MusicService : MediaLibraryService() {
             effectTransitionJob?.cancel()
             if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                if (dynamicsEffect == null && sessionId != 0) {
-                    dynamicsEffect = DynamicsEffect().apply {
-                        setup(sessionId, false, preset)
-                    }
-                } else {
-                    dynamicsEffect?.setPreset(preset)
+            if (dynamicsEffect == null && sessionId != 0) {
+                dynamicsEffect = DynamicsEffect().apply {
+                    setup(sessionId, false, preset)
                 }
+            } else {
+                dynamicsEffect?.setPreset(preset)
             }
         }
     }

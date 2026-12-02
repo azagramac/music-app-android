@@ -88,19 +88,7 @@ fun getStorageVolumes(context: android.content.Context): List<StorageInfo> {
     val storageManager = context.getSystemService(android.content.Context.STORAGE_SERVICE) as? StorageManager
     if (storageManager != null) {
         for (volume in storageManager.storageVolumes) {
-            val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                volume.directory
-            } else {
-                @Suppress("DEPRECATION")
-                if (volume.isPrimary) {
-                    android.os.Environment.getExternalStorageDirectory()
-                } else {
-                    try {
-                        val method = volume.javaClass.getMethod("getPath")
-                        File(method.invoke(volume) as String)
-                    } catch (_: Exception) { null }
-                }
-            }
+            val dir = volume.directory
             dir?.let {
                 val name = volume.getDescription(context) ?: if (volume.isPrimary) "Internal Storage" else "SD Card"
                 volumes.add(StorageInfo(name, it.absolutePath, volume.isPrimary))

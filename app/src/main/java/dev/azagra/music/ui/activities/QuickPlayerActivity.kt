@@ -1,4 +1,5 @@
 package dev.azagra.music.ui.activities
+import androidx.core.net.toUri
 
 import android.content.Intent
 import dev.azagra.music.core.runSafeUnit
@@ -420,7 +421,7 @@ private fun QuickPlayerDialogScreen(
                                 val isVinylActive = coverShape == 2 && coverVinylEffect
                                 val isSpinActive = coverShape == 2 && coverSpin && isPlaying
 
-                                val artModel = song?.coverUrl?.let { Uri.parse(it) }
+                                val artModel = song?.coverUrl?.let { it.toUri() }
                                     ?: song?.albumArtUri
                                     ?: song?.uri
 

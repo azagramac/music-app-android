@@ -1,4 +1,5 @@
 package dev.azagra.music.library
+import androidx.core.net.toUri
 
 import android.content.Context
 import android.net.Uri
@@ -39,7 +40,7 @@ object PlaylistCoverManager {
                 }
             } else {
                 try {
-                    val uri = Uri.parse(uriStr)
+                    val uri = uriStr.toUri()
                     val fileName = "pl_${playlistId}_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.jpg"
                     val targetFile = File(coversDir, fileName)
 

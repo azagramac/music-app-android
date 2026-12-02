@@ -139,9 +139,7 @@ fun AppBlurBackdrop(
             @Suppress("DEPRECATION")
             targetWindow?.let { window ->
                 window.navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isNavigationBarContrastEnforced = false
-                }
+                window.isNavigationBarContrastEnforced = false
                 val insetsController = WindowCompat.getInsetsController(window, window.decorView)
                 val useLightIcons = if (isSheet) isDarkTheme else (isDarkTheme || hasBlurBackground)
                 insetsController.isAppearanceLightNavigationBars = !useLightIcons

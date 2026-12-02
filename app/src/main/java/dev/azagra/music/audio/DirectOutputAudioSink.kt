@@ -202,7 +202,7 @@ class DirectOutputAudioSink(
             )
         }
 
-        val directPlaybackSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isBluetoothOrRemoteRoute) {
+        val directPlaybackSupported = if (!isBluetoothOrRemoteRoute) {
             runCatching {
                 AudioManager.getDirectPlaybackSupport(audioFormat, audioAttributes) !=
                     AudioManager.DIRECT_PLAYBACK_NOT_SUPPORTED
@@ -312,13 +312,11 @@ class DirectOutputAudioSink(
             AudioDeviceInfo.TYPE_REMOTE_SUBMIX,
             AudioDeviceInfo.TYPE_IP,
             AudioDeviceInfo.TYPE_USB_ACCESSORY,
-            AudioDeviceInfo.TYPE_BUS -> true
-            else -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && (
-                device.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                    device.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        device.type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
-                )
+            AudioDeviceInfo.TYPE_BUS,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_BLE_BROADCAST -> true
+            else -> false
         }
     }
 

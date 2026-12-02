@@ -182,7 +182,7 @@ fun MusicTheme(
                 }
             }
         }
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        dynamicColor -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
@@ -232,9 +232,7 @@ fun MusicTheme(
             @Suppress("DEPRECATION")
             window?.let { win ->
                 win.navigationBarColor = android.graphics.Color.TRANSPARENT
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    win.isNavigationBarContrastEnforced = false
-                }
+                win.isNavigationBarContrastEnforced = false
                 val insets = WindowCompat.getInsetsController(win, win.decorView)
                 insets.isAppearanceLightStatusBars = !darkTheme
                 insets.isAppearanceLightNavigationBars = !darkTheme

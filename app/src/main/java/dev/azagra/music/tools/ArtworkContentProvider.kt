@@ -1,4 +1,6 @@
 package dev.azagra.music.tools
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 
 import dev.azagra.music.library.MusicProvider
 import android.content.ContentProvider
@@ -154,8 +156,8 @@ class ArtworkContentProvider : ContentProvider() {
             loadBitmapFromCoverUrl(ctx, coverUrl)?.let { return it }
         }
 
-        // 2. System MediaStore thumbnail (API 29+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && song.uri.scheme == "content") {
+        // 2. System MediaStore thumbnail
+        if (song.uri.scheme == "content") {
             val thumb = runCatching {
                 ctx.contentResolver.loadThumbnail(song.uri, Size(TARGET_SIZE_PX, TARGET_SIZE_PX), null)
             }.getOrNull()
@@ -209,10 +211,10 @@ class ArtworkContentProvider : ContentProvider() {
         val bytes: ByteArray? = when {
             lower.startsWith("http://") || lower.startsWith("https://") -> fetchHttpBytes(coverUrl)
             lower.startsWith("content://") -> runCatching {
-                ctx.contentResolver.openInputStream(Uri.parse(coverUrl))?.use { it.readBytes() }
+                ctx.contentResolver.openInputStream(coverUrl.toUri())?.use { it.readBytes() }
             }.getOrNull()
             else -> {
-                val path = if (lower.startsWith("file://")) Uri.parse(coverUrl).path else coverUrl
+                val path = if (lower.startsWith("file://")) coverUrl.toUri().path else coverUrl
                 val file = path?.let(::File)
                 if (file != null && file.exists() && file.isFile && file.canRead()) {
                     runCatching { file.readBytes() }.getOrNull()
@@ -297,7 +299,7 @@ class ArtworkContentProvider : ContentProvider() {
         val ratio = w.toFloat() / h.toFloat()
         val targetW = if (ratio >= 1f) maxDim else (maxDim * ratio).toInt().coerceAtLeast(1)
         val targetH = if (ratio >= 1f) (maxDim / ratio).toInt().coerceAtLeast(1) else maxDim
-        return runCatching { Bitmap.createScaledBitmap(bitmap, targetW, targetH, true) }
+        return runCatching { bitmap.scale(targetW, targetH) }
             .getOrDefault(bitmap)
     }
 
@@ -389,7 +391,7 @@ class ArtworkContentProvider : ContentProvider() {
         }
 
         fun uriForSong(songId: Long): Uri =
-            Uri.parse(buildSongArtworkUriString(songId))
+            buildSongArtworkUriString(songId).toUri()
 
         fun registerSong(song: Song) {
             songIndex[song.id] = song

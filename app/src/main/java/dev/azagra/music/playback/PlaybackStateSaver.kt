@@ -1,4 +1,5 @@
 package dev.azagra.music.playback
+import androidx.core.content.edit
 
 import dev.azagra.music.tools.QueuedSection
 import dev.azagra.music.tools.Song
@@ -31,7 +32,7 @@ class PlaybackStateSaver(private val prefs: SharedPreferences) {
         .create()
 
     fun save(state: SavedPlaybackState) {
-        prefs.edit().putString(KEY_SAVED_STATE, gson.toJson(state)).commit()
+        prefs.edit { putString(KEY_SAVED_STATE, gson.toJson(state)) }
     }
 
     fun restore(): SavedPlaybackState? {
@@ -44,7 +45,7 @@ class PlaybackStateSaver(private val prefs: SharedPreferences) {
     }
 
     fun clear() {
-        prefs.edit().remove(KEY_SAVED_STATE).apply()
+        prefs.edit { remove(KEY_SAVED_STATE) }
     }
 
     companion object {

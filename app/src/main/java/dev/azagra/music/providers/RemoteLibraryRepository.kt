@@ -1,4 +1,5 @@
 package dev.azagra.music.providers
+import androidx.core.content.edit
 
 import android.content.Context
 import android.net.Uri
@@ -43,7 +44,7 @@ object RemoteLibraryRepository {
                 } else {
                     client.fetchAllSongs().also { res ->
                         if (res.isSuccess && remoteSig != null) {
-                            syncPrefs.edit().putString(sigKey, remoteSig).apply()
+                            syncPrefs.edit { putString(sigKey, remoteSig) }
                         }
                     }
                 }

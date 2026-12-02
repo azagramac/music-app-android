@@ -76,21 +76,15 @@ object AudioCodecInspector {
             val channelCount = runCatching { fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT) }
                 .getOrNull()?.takeIf { it > 0 }
 
-            val pcmEncoding = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                runCatching { fmt.getInteger(MediaFormat.KEY_PCM_ENCODING) }.getOrNull()
-            } else null
+            val pcmEncoding = runCatching { fmt.getInteger(MediaFormat.KEY_PCM_ENCODING) }.getOrNull()
 
             val bitDepthFromPcm = when (pcmEncoding) {
                 AudioFormat.ENCODING_PCM_8BIT -> 8
                 AudioFormat.ENCODING_PCM_16BIT -> 16
+                AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
+                AudioFormat.ENCODING_PCM_32BIT,
                 AudioFormat.ENCODING_PCM_FLOAT -> 32
-                else -> when {
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        pcmEncoding == AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                        pcmEncoding == AudioFormat.ENCODING_PCM_32BIT -> 32
-                    else -> null
-                }
+                else -> null
             }
             val bitDepth = bitDepthFromPcm
                 ?: runCatching { fmt.getInteger("bits-per-sample") }.getOrNull()?.takeIf { it > 0 }
