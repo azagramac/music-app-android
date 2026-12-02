@@ -455,10 +455,42 @@ class MusicService : MediaLibraryService() {
         })
     }
 
+    private fun requiresAndroidAudioEffects(): Boolean =
+        settingsManager.isEqEnabled ||
+            settingsManager.isBassBoostEnabled ||
+            settingsManager.isSpatialAudioEnabled ||
+            settingsManager.isLoudnessEnabled ||
+            settingsManager.reverbPreset != 0 ||
+            settingsManager.dynamicsPreset != 0
+
+    private fun effectiveFloatOutputEnabled(): Boolean =
+        settingsManager.is32BitFloatEnabled && !requiresAndroidAudioEffects()
+
+    private fun effectiveDirectOutputEnabled(): Boolean =
+        settingsManager.isExclusiveModeEnabled && !requiresAndroidAudioEffects()
+
+    private fun effectiveOffloadEnabled(): Boolean =
+        settingsManager.isOffloadEnabled && !requiresAndroidAudioEffects()
+
+    private fun syncAudioEngineForEffectsIfNeeded(): Boolean {
+        if (exoPlayer == null) return false
+        val needsReconfigure =
+            lastEngineFloatEnabled != effectiveFloatOutputEnabled() ||
+                lastEngineDirectEnabled != effectiveDirectOutputEnabled()
+        if (needsReconfigure) {
+            Log.i(
+                "MusicService",
+                "Reconfiguring audio engine for Android AudioEffects (float=${effectiveFloatOutputEnabled()}, direct=${effectiveDirectOutputEnabled()})"
+            )
+            reconfigureAudioEngine()
+        }
+        return needsReconfigure
+    }
+
     private fun createExoPlayer(isSecondary: Boolean): ExoPlayer {
-        val floatEnabled = settingsManager.is32BitFloatEnabled
-        val directEnabled = settingsManager.isExclusiveModeEnabled
-        val offloadEnabled = settingsManager.isOffloadEnabled
+        val floatEnabled = effectiveFloatOutputEnabled()
+        val directEnabled = effectiveDirectOutputEnabled()
+        val offloadEnabled = effectiveOffloadEnabled()
         val skipSilence = settingsManager.isSkipSilenceEnabled
         syncHiResProcessorsFromSettings()
         val balanceProc = if (isSecondary) secondaryBalanceProcessor else primaryBalanceProcessor
@@ -1167,6 +1199,10 @@ class MusicService : MediaLibraryService() {
                 t.printStackTrace()
             }
         }
+
+        if (!isSecondary) {
+            PlaybackManager.getInstance(applicationContext).refreshEqState()
+        }
     }
 
     private fun initEqualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Equalizer? {
@@ -1227,6 +1263,7 @@ class MusicService : MediaLibraryService() {
 
     fun ensureEqualizerForUi(): Equalizer? {
         equalizer?.let { return it }
+        if (!settingsManager.isEqEnabled && lastEngineFloatEnabled) return null
         val sessionId = getAudioSessionId()
         if (sessionId == 0) return null
         return initEqualizer(sessionId, false, settingsManager.isEqEnabled)
@@ -1583,8 +1620,8 @@ class MusicService : MediaLibraryService() {
 
         val existing = exoPlayer
         val engineFlagsMatch =
-            lastEngineFloatEnabled == settingsManager.is32BitFloatEnabled &&
-            lastEngineDirectEnabled == settingsManager.isExclusiveModeEnabled
+            lastEngineFloatEnabled == effectiveFloatOutputEnabled() &&
+            lastEngineDirectEnabled == effectiveDirectOutputEnabled()
 
         val player = if (existing != null && engineFlagsMatch) {
             existing.apply {
@@ -2529,9 +2566,11 @@ class MusicService : MediaLibraryService() {
             executeEffectTransition(true) {
                 equalizer?.enabled = false
                 secondaryEqualizer?.enabled = false
+                syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (equalizer == null && sessionId != 0) {
                 initEqualizer(sessionId, false, true)
@@ -2562,9 +2601,11 @@ class MusicService : MediaLibraryService() {
                 onBeforeDisable?.invoke()
                 bassBoost?.enabled = false
                 secondaryBassBoost?.enabled = false
+                syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (bassBoost == null && sessionId != 0) {
                 initBassBoost(sessionId, false, true)
@@ -2597,9 +2638,11 @@ class MusicService : MediaLibraryService() {
         if (preset == 0) {
             executeEffectTransition(true) {
                 reverbEffect?.setPreset(0)
+                syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (reverbEffect == null && sessionId != 0) {
                 reverbEffect = ReverbEffect().apply {
@@ -2615,9 +2658,11 @@ class MusicService : MediaLibraryService() {
         if (preset == 0) {
             executeEffectTransition(true) {
                 dynamicsEffect?.setPreset(0)
+                syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 if (dynamicsEffect == null && sessionId != 0) {
@@ -2647,9 +2692,11 @@ class MusicService : MediaLibraryService() {
             executeEffectTransition(true) {
                 onBeforeDisable?.invoke()
                 loudnessEffect?.setEnabled(false)
+                syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (loudnessEffect == null && sessionId != 0) {
                 loudnessEffect = LoudnessEffect().apply {
@@ -2687,9 +2734,11 @@ class MusicService : MediaLibraryService() {
                     }
                     virtualizer?.enabled = false
                     secondaryVirtualizer?.enabled = false
+                    syncAudioEngineForEffectsIfNeeded()
                 }
                 currentSpatialStrength = 0.toShort()
             } else {
+                if (syncAudioEngineForEffectsIfNeeded()) return@launch
                 val sessionId = getAudioSessionId()
                 if (virtualizer == null && sessionId != 0) {
                     initVirtualizer(sessionId, false, true)

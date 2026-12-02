@@ -465,6 +465,10 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val DEFAULT_EQ_BANDS_COUNT: Short = 5
+        private val DEFAULT_EQ_BAND_RANGE = shortArrayOf(-1500, 1500)
+        private val DEFAULT_EQ_CENTER_FREQS = intArrayOf(60000, 230000, 910000, 3600000, 14000000)
+
         @Volatile
         private var INSTANCE: PlaybackManager? = null
 
@@ -1308,15 +1312,34 @@ class PlaybackManager private constructor(private val context: Context) {
         updateLoopingState()
     }
 
-    fun getEqNumberOfBands(): Short = musicService?.ensureEqualizerForUi()?.numberOfBands ?: 0
-    fun getEqBandLevelRange(): ShortArray? = musicService?.ensureEqualizerForUi()?.bandLevelRange
-    fun getEqCenterFreq(band: Short): Int = musicService?.ensureEqualizerForUi()?.getCenterFreq(band) ?: 0
-    fun getEqBandLevel(band: Short): Short = musicService?.ensureEqualizerForUi()?.getBandLevel(band) ?: 0
+    fun getEqNumberOfBands(): Short =
+        musicService?.ensureEqualizerForUi()?.numberOfBands
+            ?: if (currentSong != null || isPlaying) DEFAULT_EQ_BANDS_COUNT else 0
+
+    fun getEqBandLevelRange(): ShortArray? =
+        musicService?.ensureEqualizerForUi()?.bandLevelRange
+            ?: if (currentSong != null || isPlaying) DEFAULT_EQ_BAND_RANGE else null
+
+    fun getEqCenterFreq(band: Short): Int =
+        musicService?.ensureEqualizerForUi()?.getCenterFreq(band)
+            ?: DEFAULT_EQ_CENTER_FREQS.getOrElse(band.toInt()) { 0 }
+
+    fun getEqBandLevel(band: Short): Short =
+        musicService?.ensureEqualizerForUi()?.getBandLevel(band)
+            ?: eqBandLevels.getOrElse(band.toInt()) { 0.toShort() }
 
     fun refreshEqState() {
         val eq = musicService?.ensureEqualizerForUi()
-        eqBandsCount = eq?.numberOfBands ?: 0
-        eqBandsRange = eq?.bandLevelRange
+        if (eq != null) {
+            eqBandsCount = eq.numberOfBands
+            eqBandsRange = eq.bandLevelRange
+        } else if (currentSong != null || isPlaying) {
+            eqBandsCount = DEFAULT_EQ_BANDS_COUNT
+            eqBandsRange = DEFAULT_EQ_BAND_RANGE
+        } else {
+            eqBandsCount = 0
+            eqBandsRange = null
+        }
     }
 
     fun toggleEq() {
