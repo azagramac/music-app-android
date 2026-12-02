@@ -30,7 +30,7 @@ object ParametricEqPresets {
         ParametricEqPreset(
             id = "nothing_ear",
             name = "Nothing Ear",
-            gainsDb = listOf(1.5f, 1.0f, -0.5f, -1.5f, 0.5f, 1.5f, 2.0f, 1.0f, 2.0f, 1.5f),
+            gainsDb = listOf(-2.5f, -3.5f, -2.0f, -1.0f, 1.0f, 2.0f, 1.5f, -1.5f, -2.5f, -1.0f),
         ),
         ParametricEqPreset(
             id = "hires_clarity",
