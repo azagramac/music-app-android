@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -103,6 +104,7 @@ fun VaultUnlockDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vault = remember { CredentialVault.getInstance(context) }
     val activity = remember(context) { BiometricPromptHelper.findFragmentActivity(context) }
     val canBiometric = remember(vault.isBiometricEnabled, activity) {
@@ -123,20 +125,20 @@ fun VaultUnlockDialog(
                 BiometricPromptHelper.authenticateWithCipher(
                     activity = activity,
                     cipher = cipher,
-                    title = context.getString(R.string.vault_biometric_prompt_title),
-                    subtitle = context.getString(R.string.vault_biometric_unlock_subtitle),
-                    negativeButtonText = context.getString(R.string.vault_use_password),
+                    title = resources.getString(R.string.vault_biometric_prompt_title),
+                    subtitle = resources.getString(R.string.vault_biometric_unlock_subtitle),
+                    negativeButtonText = resources.getString(R.string.vault_use_password),
                     onAuthenticated = { authedCipher ->
                         if (vault.unlockWithBiometricCipher(authedCipher)) {
                             onUnlocked()
                         } else {
-                            errorMessage = context.getString(R.string.vault_biometric_failed)
+                            errorMessage = resources.getString(R.string.vault_biometric_failed)
                         }
                     },
                     onError = { msg -> errorMessage = msg },
                 )
             } else {
-                errorMessage = context.getString(R.string.vault_biometric_invalidated)
+                errorMessage = resources.getString(R.string.vault_biometric_invalidated)
             }
         }
     }
@@ -220,7 +222,7 @@ fun VaultUnlockDialog(
                         passwordState.clearText()
                         onUnlocked()
                     } else {
-                        errorMessage = context.getString(R.string.vault_wrong_password)
+                        errorMessage = resources.getString(R.string.vault_wrong_password)
                     }
                 },
                 shape = RoundedCornerShape(percent = 50),
