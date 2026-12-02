@@ -1,5 +1,6 @@
 package dev.azagra.music.ui.activities
 
+import dev.azagra.music.BuildConfig
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -646,7 +647,7 @@ fun AboutScreen() {
 
                 // 5. Open Source Libraries & SDKs
                 SettingsSection(title = stringResource(R.string.open_source_libraries)) {
-                    val libraries = listOf(
+                    val libraries = listOfNotNull(
                         OpenSourceLibrary(
                             name = "AndroidX Media3 (ExoPlayer)",
                             description = stringResource(R.string.media3_desc),
@@ -675,13 +676,15 @@ fun AboutScreen() {
                             icon = Icons.Default.CloudQueue,
                             url = "https://square.github.io/okhttp/"
                         ),
-                        OpenSourceLibrary(
-                            name = "Nothing Glyph SDK",
-                            description = stringResource(R.string.nothing_glyph_sdk_desc),
-                            license = "Nothing SDK",
-                            icon = Icons.Default.Lightbulb,
-                            url = "https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit"
-                        ),
+                        if (BuildConfig.HAS_NOTHING_GLYPH) {
+                            OpenSourceLibrary(
+                                name = "Nothing Glyph SDK",
+                                description = stringResource(R.string.nothing_glyph_sdk_desc),
+                                license = "Nothing SDK",
+                                icon = Icons.Default.Lightbulb,
+                                url = "https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit"
+                            )
+                        } else null,
                         OpenSourceLibrary(
                             name = "Jaudiotagger",
                             description = stringResource(R.string.jaudiotagger_desc).substringBefore("\n"),

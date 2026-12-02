@@ -159,7 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew :app:lintRelease --no-daemon --console=plain
+          ./gradlew :app:lintFullRelease --no-daemon --console=plain
 
       - name: 📊 Lint report summary
         if: always()
@@ -167,7 +167,7 @@ jobs:
         run: |
           import os, collections, xml.etree.ElementTree as ET
 
-          path = "app/build/reports/lint-results-release.xml"
+          path = "app/build/reports/lint-results-fullRelease.xml"
           out = open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8")
           w = lambda s="": out.write(s + "\n")
 
@@ -218,8 +218,8 @@ jobs:
         with:
           name: android-lint-reports
           path: |
-            app/build/reports/lint-results-release.html
-            app/build/reports/lint-results-release.xml
+            app/build/reports/lint-results-fullRelease.html
+            app/build/reports/lint-results-fullRelease.xml
           if-no-files-found: warn
           retention-days: 30
 
@@ -229,8 +229,9 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --console=plain --stacktrace \
-            -PappVersionName="${VERSION}"
+          ./gradlew assembleFullRelease --no-daemon --console=plain --stacktrace \
+            -PappVersionName="${VERSION}" \
+            -PrequireReleaseSigning=true
 
       - name: 🔏 Verify APK signature & inspect
         id: asset
@@ -238,7 +239,7 @@ jobs:
           APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
         run: |
           set -euo pipefail
-          SRC_APK="app/build/outputs/apk/release/Music-release.apk"
+          SRC_APK="app/build/outputs/apk/full/release/Music-full-release.apk"
           if [ ! -f "${SRC_APK}" ]; then
             echo "::error title=APK::Expected release APK not found at ${SRC_APK}"
             exit 1

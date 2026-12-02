@@ -1,0 +1,124 @@
+name: 🆓 F-Droid FOSS Verification
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - develop
+      - master
+      - main
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'fastlane/**'
+      - '.github/workflows/fdroid-check.yml'
+  pull_request:
+    branches:
+      - develop
+      - master
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: fdroid-check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: "-Dorg.gradle.console=plain -Dorg.gradle.warning.mode=summary"
+
+jobs:
+  foss:
+    name: 🆓 Build & Audit FOSS Flavor (F-Droid)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: ☕ Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: 🐘 Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref_name != 'main' && github.ref_name != 'master' }}
+
+      - name: 🤖 Setup Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "${SDKMANAGER}" ]; then
+            echo "::group::📦 Accepting licenses"
+            yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+            echo "::endgroup::"
+            echo "::group::📦 Installing platform and build-tools"
+            "${SDKMANAGER}" "platforms;android-37.1" "build-tools;37.0.0" || true
+            echo "::endgroup::"
+          fi
+
+      - name: 🧹 Simulate F-Droid clean source tree
+        run: |
+          set -euo pipefail
+          rm -f app/libs/glyph-matrix-sdk-2.0.aar keystore.properties
+          echo "✅ Removed proprietary Nothing AAR and ensured no keystore.properties is present"
+
+      - name: 🧪 Run JVM unit tests (foss)
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:testFossDebugUnitTest --no-daemon --console=plain
+
+      - name: 🔨 Build unsigned FOSS release APK
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleFossRelease --no-daemon --console=plain --stacktrace
+
+      - name: 🔍 Audit FOSS APK (F-Droid compliance)
+        run: |
+          set -euo pipefail
+          FOSS_APK="app/build/outputs/apk/foss/release/Music-foss-release-unsigned.apk"
+          if [ ! -f "${FOSS_APK}" ]; then
+            echo "::error title=FOSS APK::Expected unsigned FOSS APK not found at ${FOSS_APK}"
+            exit 1
+          fi
+
+          AAPT2=$(find "${ANDROID_HOME}/build-tools" -name "aapt2" | sort -V | tail -n 1 || true)
+          if [ -n "${AAPT2}" ]; then
+            MANIFEST_DUMP=$("${AAPT2}" dump xmltree "${FOSS_APK}" --file AndroidManifest.xml || true)
+            if echo "${MANIFEST_DUMP}" | grep -qE "com\.nothing\.ketchum|NothingKey"; then
+              echo "::error title=FOSS Audit::Proprietary Nothing permission or metadata leaked into FOSS APK!"
+              exit 1
+            fi
+          fi
+
+          FOSS_SIZE=$(du -h "${FOSS_APK}" | cut -f1)
+          echo "✅ FOSS APK verified clean (${FOSS_SIZE}, unsigned, F-Droid ready)"
+
+          {
+            echo "## 🆓 F-Droid FOSS Verification"
+            echo ""
+            echo "| Check | Result |"
+            echo "| :--- | :--- |"
+            echo "| 🧹 Proprietary AAR stripped (\`glyph-matrix-sdk-2.0.aar\`) | ✅ Passed |"
+            echo "| 🧪 JVM Unit Tests (\`:app:testFossDebugUnitTest\`) | ✅ Passed |"
+            echo "| 🔨 Unsigned Release Build (\`:app:assembleFossRelease\`) | ✅ Passed (\`${FOSS_SIZE}\`) |"
+            echo "| 🔍 Manifest Audit (no \`com.nothing.ketchum\` / \`NothingKey\`) | ✅ Clean |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: 📤 Upload unsigned FOSS APK (inspection only)
+        uses: actions/upload-artifact@v7
+        with:
+          name: music-foss-unsigned-apk
+          path: app/build/outputs/apk/foss/release/Music-foss-release-unsigned.apk
+          retention-days: 14

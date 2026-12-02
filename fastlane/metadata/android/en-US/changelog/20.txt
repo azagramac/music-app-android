@@ -1,3 +1,0 @@
-- Graphic EQ & Extra Bass reliability: automatic 64-bit Float DSP fallback (10 presets) when AudioFlinger rejects native AudioFX, smart PCM sink switching, independent Extra Bass toggle, and rebalanced Nothing Ear AutoEQ.
-- Architecture & quality: modular playback/library/core packages, AppContainer DI, PlaybackUiState, and 0 Lint errors / 0 Compose hints.
-- Security: uniform CleartextGuard across ExoPlayer & Coil, same-UID MusicBinder IPC, and OutlinedSecureTextField.

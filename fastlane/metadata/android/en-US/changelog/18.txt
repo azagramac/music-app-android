@@ -1,6 +1,0 @@
-- Hardened MusicService with SupervisorJob and CoroutineExceptionHandler to prevent uncaught coroutine failures from cancelling playback jobs.
-- Replaced manual PowerManager wake locks with ExoPlayer C.WAKE_MODE_NETWORK for cleaner battery usage and steadier screen-off remote streaming.
-- Optimized Subsonic/Navidrome library sync using paginated search3.view, bounded concurrent fallback, getScanStatus.view incremental checks, and a shared OkHttpClient pool.
-- Added fallback logging and unit test coverage for DirectOutputAudioSink Media3 reflection fields.
-- Migrated all Compose StateFlow collectors to collectAsStateWithLifecycle() and re-enabled ART Baseline Profiles for faster cold starts.
-- Polished About screen layout and author card description.

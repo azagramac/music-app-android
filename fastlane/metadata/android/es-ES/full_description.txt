@@ -32,5 +32,6 @@ Privacidad y Seguridad Primero
 - Cero SDKs de analítica, cero telemetría, cero informes de fallos y cero publicidad
 - Bóveda de credenciales cifrada AES-256-GCM opcional con auto-desbloqueo mediante Android Keystore y verificación biométrica/contraseña en acciones sensibles
 - Bloqueo automático de conexiones HTTP públicas sin cifrar manteniendo compatibilidad con servidores NAS en red local LAN/VPN
-- Biblioteca local e IA 100% offline; soporte opcional de Nothing Phone Glyph Interface (silenciado automáticamente en Android Auto)
+- Biblioteca local e IA 100% offline; soporte opcional de Nothing Phone Glyph Interface en la variante full (silenciado automáticamente en Android Auto)
+- Basado en la interfaz Material 3 de Lune (v1.5.7) y conceptos de enrutamiento audiófilo de Twelve (LineageOS 24.0)
 - Licencia libre GPL-3.0

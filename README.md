@@ -130,8 +130,10 @@ On Android, listening to your own music usually forces an awkward compromise:
 - **Automatic Updates via [Obtainium](https://github.com/ImranR98/Obtainium)**: Add `https://github.com/azagramac/music-app-android` in Obtainium to receive automatic updates directly from signed GitHub Releases.
 
 > [!NOTE]
-> **Why Music is not published on F-Droid:**  
-> The entire application codebase is open source under `GPL-3.0` with **zero trackers, zero analytics, and zero ads**. The only reason Music is not distributed on F-Droid is that it bundles Nothing's official hardware library (`glyph-matrix-sdk-2.0.aar`) for native rear LED **Glyph Interface** playback progress and ambient pulse on Nothing phones. Rather than stripping out this hardware feature, the signed APK and its `.sha256` checksum are published directly on GitHub Releases.
+> **Distribution Flavors (`full` vs `foss` for F-Droid):**  
+> Music is 100% open source under `GPL-3.0` with **zero trackers, zero analytics, and zero ads**.
+> - **`full` flavor** *(GitHub Releases / Obtainium)*: includes Nothing's optional hardware library (`glyph-matrix-sdk-2.0.aar`) for rear LED **Glyph Interface** playback progress and ambient pulse on Nothing phones.
+> - **`foss` flavor** *(F-Droid ready)*: strips the proprietary Nothing AAR cleanly using a no-op stub and builds 100% from open-source dependencies (`./gradlew assembleFossRelease`). See [`docs/FDROID.md`](docs/FDROID.md) for the F-Droid build recipe and checklist.
 
 ---
 
@@ -154,7 +156,8 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, BiometricPrompt sensitive-action gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Glyph |
 | **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 47 JVM unit tests (12 suites), `SafeExecution` error policy, and GitHub Actions release pipeline |
-| **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
+| **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
+| **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
 | **[Upgrade Guide (v2.1.0)](docs/UPGRADE-2.1.0.md)** | Complete `v2.0.3 → v2.1.0` upgrade summary, compatibility matrix, audio/security/architecture changes, and release checklist |
 | **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.1.0`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |

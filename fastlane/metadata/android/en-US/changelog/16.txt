@@ -1,5 +1,0 @@
-- Audiophile 32-bit Float output & Direct Bit-Perfect USB DAC engine with 64-bit Float DSP (10-band ISO EQ, AutoEQ presets, Auto-Preamp soft limiter, BS2B Crossfeed, TPDF Dither).
-- Bundled arm64-v8a FFmpeg decoders via NextLib for FLAC, ALAC, WAV, AIFF, DSD (DSF/DFF), APE, WavPack, Opus, Vorbis, WMA, MIDI, and CUE Sheets.
-- Pure stereo audio attributes & stabilized Android Auto wireless/wired routing with cover artwork across all browse tabs and Hi-Res / Hi-Fi metadata badges.
-- Hi-Res Bluetooth codec inspector (LDAC, LHDC, aptX HD), Subsonic/Navidrome/Jellyfin/Ampache raw lossless streaming & scrobbling, and Nothing Phone Glyph Interface with automatic Android Auto suppression.
-- Refactored About screen with Joselazagra (@azagramac), credits to MrDemonc (Lune) & Twelve (LineageOS 24.0), and updated Material 3 Expressive app emblem.
