@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.AlertDialog
@@ -18,7 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -107,8 +109,12 @@ fun VaultUnlockDialog(
         activity != null && vault.isBiometricEnabled && vault.canUseBiometric(context)
     }
 
-    var password by remember { mutableStateOf("") }
+    val passwordState = rememberTextFieldState()
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(passwordState.text) {
+        errorMessage = null
+    }
 
     val launchBiometric = {
         if (activity != null) {
@@ -169,15 +175,10 @@ fun VaultUnlockDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = textColor.copy(alpha = 0.8f),
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        errorMessage = null
-                    },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text(stringResource(R.string.vault_master_password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.Hidden,
                     isError = errorMessage != null,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -207,16 +208,16 @@ fun VaultUnlockDialog(
         },
         confirmButton = {
             Button(
-                enabled = password.isNotEmpty(),
+                enabled = passwordState.text.isNotEmpty(),
                 onClick = {
-                    val chars = password.toCharArray()
+                    val chars = passwordState.text.toString().toCharArray()
                     val ok = try {
                         vault.unlockWithPassword(chars)
                     } finally {
                         chars.fill('\u0000')
                     }
                     if (ok) {
-                        password = ""
+                        passwordState.clearText()
                         onUnlocked()
                     } else {
                         errorMessage = context.getString(R.string.vault_wrong_password)

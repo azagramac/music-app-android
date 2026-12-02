@@ -1430,11 +1430,11 @@ class MusicService : MediaLibraryService() {
         isPlayerPrepared = false
 
         val existing = exoPlayer
-        val engineFlagsMatch = existing != null &&
+        val engineFlagsMatch =
             lastEngineFloatEnabled == settingsManager.is32BitFloatEnabled &&
             lastEngineDirectEnabled == settingsManager.isExclusiveModeEnabled
 
-        val player = if (engineFlagsMatch && existing != null) {
+        val player = if (existing != null && engineFlagsMatch) {
             existing.apply {
                 skipSilenceEnabled = settingsManager.isSkipSilenceEnabled
             }

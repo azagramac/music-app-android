@@ -33,7 +33,10 @@ import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.ScrobbleManager
 import dev.azagra.music.security.CredentialVault
@@ -338,11 +341,11 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
         val requiresVaultAuth = isVaultLocked || (credentialVault.isEncryptionEnabled && !isSensitiveVerified)
         var showScrobbleUnlock by remember { mutableStateOf(false) }
 
-        var lbToken by remember(requiresVaultAuth) { mutableStateOf(if (requiresVaultAuth) "" else playbackManager.listenBrainzToken) }
+        val lbTokenState = remember(requiresVaultAuth) { TextFieldState(if (requiresVaultAuth) "" else playbackManager.listenBrainzToken) }
         var lfmApiKey by remember(requiresVaultAuth) { mutableStateOf(if (requiresVaultAuth) "" else settingsManager.lastFmApiKey) }
-        var lfmSecret by remember(requiresVaultAuth) { mutableStateOf(if (requiresVaultAuth) "" else settingsManager.lastFmApiSecret) }
+        val lfmSecretState = remember(requiresVaultAuth) { TextFieldState(if (requiresVaultAuth) "" else settingsManager.lastFmApiSecret) }
         var lfmUser by remember(requiresVaultAuth) { mutableStateOf(settingsManager.lastFmUsername) }
-        var lfmPass by remember { mutableStateOf("") }
+        val lfmPassState = rememberTextFieldState()
         var isLoggingIn by remember { mutableStateOf(false) }
 
         if (showScrobbleUnlock) {
@@ -446,13 +449,11 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = lbToken,
-                        onValueChange = { lbToken = it },
+                    OutlinedSecureTextField(
+                        state = lbTokenState,
                         enabled = !requiresVaultAuth,
                         label = { Text(stringResource(R.string.listenbrainz_token_label)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         modifier = Modifier.fillMaxWidth()
                     )
                     HorizontalDivider()
@@ -480,12 +481,10 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
-                            value = lfmSecret,
-                            onValueChange = { lfmSecret = it },
+                        OutlinedSecureTextField(
+                            state = lfmSecretState,
                             label = { Text(stringResource(R.string.lastfm_api_secret_label)) },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            textObfuscationMode = TextObfuscationMode.Hidden,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
@@ -495,23 +494,23 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        OutlinedTextField(
-                            value = lfmPass,
-                            onValueChange = { lfmPass = it },
+                        OutlinedSecureTextField(
+                            state = lfmPassState,
                             label = { Text(stringResource(R.string.lastfm_password_label)) },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            textObfuscationMode = TextObfuscationMode.Hidden,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Button(
-                            enabled = !requiresVaultAuth && !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecret.isNotBlank() && lfmUser.isNotBlank() && lfmPass.isNotBlank(),
+                            enabled = !requiresVaultAuth && !isLoggingIn && lfmApiKey.isNotBlank() && lfmSecretState.text.isNotBlank() && lfmUser.isNotBlank() && lfmPassState.text.isNotBlank(),
                             onClick = {
                                 isLoggingIn = true
+                                val secretStr = lfmSecretState.text.toString()
+                                val passStr = lfmPassState.text.toString()
                                 coroutineScope.launch {
-                                    val res = ScrobbleManager.authenticateLastFm(lfmApiKey, lfmSecret, lfmUser, lfmPass)
+                                    val res = ScrobbleManager.authenticateLastFm(lfmApiKey, secretStr, lfmUser, passStr)
                                     isLoggingIn = false
                                     res.onSuccess { sessionKey ->
-                                        playbackManager.saveLastFmSession(lfmApiKey, lfmSecret, lfmUser, sessionKey)
+                                        playbackManager.saveLastFmSession(lfmApiKey, secretStr, lfmUser, sessionKey)
                                         Toast.makeText(context, context.getString(R.string.lastfm_connected_as, lfmUser), Toast.LENGTH_SHORT).show()
                                     }.onFailure { err ->
                                         Toast.makeText(context, err.message ?: "Error", Toast.LENGTH_SHORT).show()
@@ -529,7 +528,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 Button(
                     onClick = {
                         if (!requiresVaultAuth) {
-                            playbackManager.updateListenBrainzToken(lbToken)
+                            playbackManager.updateListenBrainzToken(lbTokenState.text.toString())
                         }
                         showScrobbleDialog = false
                     }

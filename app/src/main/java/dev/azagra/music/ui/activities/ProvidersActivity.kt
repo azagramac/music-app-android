@@ -36,7 +36,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
@@ -415,7 +417,7 @@ private fun RemoteServerEditorDialog(
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var url by remember { mutableStateOf(initial?.url ?: "") }
     var username by remember { mutableStateOf(initial?.username ?: "") }
-    var password by remember { mutableStateOf(initial?.password ?: "") }
+    val passwordState = rememberTextFieldState(initial?.password ?: "")
     var useLegacyAuth by remember { mutableStateOf(initial?.useLegacyAuth ?: false) }
     var showLegacyAuthWarning by remember { mutableStateOf(false) }
     var testStatus by remember { mutableStateOf<String?>(null) }
@@ -570,12 +572,10 @@ private fun RemoteServerEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text(stringResource(R.string.server_password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.Hidden,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -621,7 +621,7 @@ private fun RemoteServerEditorDialog(
                                     name = name.ifBlank { selectedType.name },
                                     url = ProvidersManager.normalizeUrl(url),
                                     username = username.trim(),
-                                    password = password,
+                                    password = passwordState.text.toString(),
                                     useLegacyAuth = useLegacyAuth,
                                 )
                                 val res = RemoteLibraryRepository.testConnection(context, candidate)
@@ -666,7 +666,7 @@ private fun RemoteServerEditorDialog(
                         name = name.trim().ifBlank { selectedType.name },
                         url = ProvidersManager.normalizeUrl(url),
                         username = username.trim(),
-                        password = password,
+                        password = passwordState.text.toString(),
                         useLegacyAuth = useLegacyAuth,
                     )
                     onSave(saved)

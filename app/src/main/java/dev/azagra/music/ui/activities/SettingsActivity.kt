@@ -70,7 +70,10 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.security.BiometricPromptHelper
 import dev.azagra.music.security.CredentialVault
@@ -707,10 +710,14 @@ fun SettingsScreen(
     if (showEnableEncryptionDialog) {
         val activity = remember(context) { BiometricPromptHelper.findFragmentActivity(context) }
         val canBiometric = remember(activity) { activity != null && credentialVault.canUseBiometric(context) }
-        var password by remember { mutableStateOf("") }
-        var confirmPassword by remember { mutableStateOf("") }
+        val passwordState = rememberTextFieldState()
+        val confirmPasswordState = rememberTextFieldState()
         var wantBiometrics by remember { mutableStateOf(canBiometric) }
         var errorText by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(passwordState.text, confirmPasswordState.text) {
+            errorText = null
+        }
 
         AlertDialog(
             onDismissRequest = { showEnableEncryptionDialog = false },
@@ -733,27 +740,17 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = {
-                            password = it
-                            errorText = null
-                        },
+                    OutlinedSecureTextField(
+                        state = passwordState,
                         label = { Text(stringResource(R.string.vault_master_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = confirmPassword,
-                        onValueChange = {
-                            confirmPassword = it
-                            errorText = null
-                        },
+                    OutlinedSecureTextField(
+                        state = confirmPasswordState,
                         label = { Text(stringResource(R.string.vault_confirm_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -787,15 +784,17 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val pwdText = passwordState.text.toString()
+                        val confirmText = confirmPasswordState.text.toString()
                         when {
-                            password.length < 4 -> {
+                            pwdText.length < 4 -> {
                                 errorText = context.getString(R.string.vault_password_too_short)
                             }
-                            password != confirmPassword -> {
+                            pwdText != confirmText -> {
                                 errorText = context.getString(R.string.vault_password_mismatch)
                             }
                             else -> {
-                                val chars = password.toCharArray()
+                                val chars = pwdText.toCharArray()
                                 try {
                                     credentialVault.enableEncryption(chars)
                                     ProvidersManager.getInstance(context).migrateCredentialsToEncrypted()
@@ -803,6 +802,8 @@ fun SettingsScreen(
                                 } finally {
                                     chars.fill('\u0000')
                                 }
+                                passwordState.clearText()
+                                confirmPasswordState.clearText()
                                 showEnableEncryptionDialog = false
                                 Toast.makeText(context, context.getString(R.string.vault_enabled_toast), Toast.LENGTH_SHORT).show()
                                 if (wantBiometrics && activity != null) {
@@ -962,8 +963,12 @@ fun SettingsScreen(
     }
 
     if (showDisableEncryptionDialog) {
-        var confirmPass by remember { mutableStateOf("") }
+        val confirmPassState = rememberTextFieldState()
         var errorText by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(confirmPassState.text) {
+            errorText = null
+        }
 
         AlertDialog(
             onDismissRequest = { showDisableEncryptionDialog = false },
@@ -986,15 +991,10 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
-                        value = confirmPass,
-                        onValueChange = {
-                            confirmPass = it
-                            errorText = null
-                        },
+                    OutlinedSecureTextField(
+                        state = confirmPassState,
                         label = { Text(stringResource(R.string.vault_master_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1009,15 +1009,16 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(
-                    enabled = confirmPass.isNotEmpty(),
+                    enabled = confirmPassState.text.isNotEmpty(),
                     onClick = {
-                        val chars = confirmPass.toCharArray()
+                        val chars = confirmPassState.text.toString().toCharArray()
                         val unlocked = try {
                             credentialVault.unlockWithPassword(chars)
                         } finally {
                             chars.fill('\u0000')
                         }
                         if (unlocked) {
+                            confirmPassState.clearText()
                             ProvidersManager.getInstance(context).migrateCredentialsToPlain()
                             settingsManager.migrateScrobbleSecretsToPlain()
                             credentialVault.disableEncryption()
