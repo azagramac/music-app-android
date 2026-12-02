@@ -44,9 +44,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import dev.azagra.music.R
 import dev.azagra.music.data.Playlist
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import dev.azagra.music.tools.PlaybackManager
-import dev.azagra.music.tools.PlaylistCoverManager
+import dev.azagra.music.library.PlaylistCoverManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.AppBlurBackdrop

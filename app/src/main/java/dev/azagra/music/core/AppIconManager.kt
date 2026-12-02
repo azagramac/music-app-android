@@ -1,7 +1,7 @@
-package dev.azagra.music.tools
+package dev.azagra.music.core
 
+import dev.azagra.music.tools.SettingsManager
 import android.content.ComponentName
-import dev.azagra.music.core.runSafeUnit
 import android.content.Context
 import android.content.pm.PackageManager
 

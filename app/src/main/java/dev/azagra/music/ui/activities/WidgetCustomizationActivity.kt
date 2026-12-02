@@ -66,9 +66,6 @@ import dev.azagra.music.tools.MusicWidgetProvider
 import dev.azagra.music.tools.MusicService
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.ui.components.BouncySwitch
-import dev.azagra.music.ui.activities.SectionPosition
-import dev.azagra.music.ui.activities.SettingsPreferenceItem
-import dev.azagra.music.ui.activities.SettingsSection
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.theme.MusicTheme

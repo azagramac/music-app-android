@@ -22,13 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -70,6 +71,7 @@ class HiddenSongsActivity : ComponentActivity() {
 @Composable
 fun HiddenSongsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val musicProvider = remember { MusicProvider(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
@@ -140,7 +142,7 @@ fun HiddenSongsScreen(onBack: () -> Unit) {
                             TextButton(
                                 onClick = {
                                     settingsManager.restoreAllHiddenSongs()
-                                    Toast.makeText(context, context.getString(R.string.all_songs_restored), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.all_songs_restored), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.bounceClick()
                             ) {
@@ -249,7 +251,7 @@ fun HiddenSongsScreen(onBack: () -> Unit) {
                                             settingsManager.unhideSong(song)
                                             Toast.makeText(
                                                 context,
-                                                context.getString(R.string.song_restored_success, song.title),
+                                                resources.getString(R.string.song_restored_success, song.title),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         },

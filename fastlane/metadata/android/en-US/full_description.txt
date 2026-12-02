@@ -3,7 +3,8 @@ Music is an open-source audiophile music player for Android built with Jetpack C
 Audio Engine & 64-bit Float DSP
 - 32-bit Float output & Direct Bit-Perfect USB DAC routing on Android 14+
 - Internal 64-bit float 10-band ISO Parametric Equalizer with Auto-Preamp soft limiter & TPDF 16-bit dithering
-- Built-in AutoEQ headphone curves, BS2B Crossfeed, 24/32-bit Stereo Balance, and Hardware Volume Boost with safety warnings
+- 5-band Graphic Equalizer & independent Extra Bass with automatic 64-bit DSP fallback when device AudioFX is unavailable
+- Built-in AutoEQ headphone curves (Harman, Nothing Ear, Warm Audiophile, Car/Auto), BS2B Crossfeed, 24/32-bit Stereo Balance, and Hardware Volume Boost with safety warnings
 - Live Signal Path diagnostics (Source -> DSP/Transcoding -> Output Device)
 - True gapless playback, configurable crossfade/automix, audio offload, and silence skipping
 
@@ -27,7 +28,9 @@ Library, Lyrics & Material 3 Expressive UI
 - Smart Sleep Timer with end-of-track mode and 10-second smooth fade-out
 - Dynamic Material You, AMOLED Pitch Black, blur backdrop, App Icon switcher, and customizable Home Screen widgets
 
-Privacy First
+Privacy & Security First
 - Zero analytics SDKs, zero telemetry, zero crash reporters, and zero ads
-- 100% offline local library and habit engine; network is only used if you configure your own media server or scrobbler
+- Optional AES-256-GCM encrypted Credential Vault with transparent Android Keystore unlock and biometric/password gate for sensitive actions
+- Automatic blocking of unencrypted public HTTP connections while keeping local LAN/VPN NAS servers supported
+- 100% offline local library and habit engine; optional Nothing Phone Glyph Interface support (auto-suppressed on Android Auto)
 - Licensed under GPL-3.0

@@ -61,8 +61,8 @@ fun CoverLyricsView(
     isGradientEnabled: Boolean,
     isAmoled: Boolean,
     onOpenFullLyrics: () -> Unit,
-    onClose: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val vibrator = remember(context) {

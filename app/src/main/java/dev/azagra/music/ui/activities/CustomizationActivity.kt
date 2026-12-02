@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,7 @@ import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.Widgets
 
 import dev.azagra.music.tools.PlaybackManager
-import dev.azagra.music.tools.AppIconManager
+import dev.azagra.music.core.AppIconManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
@@ -153,6 +154,7 @@ fun CustomizationScreen(
     onCinematicChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong
     val isDarkTheme = when (settingsManager.themeMode) {
@@ -170,7 +172,7 @@ fun CustomizationScreen(
     var isSectionCustomizationEnabled by remember { mutableStateOf(settingsManager.isSectionCustomizationEnabled) }
     var hiddenSectionTabs by remember { mutableStateOf(settingsManager.hiddenSectionTabs) }
     var isCrossfadeCustomDuration by remember { mutableStateOf(settingsManager.isCrossfadeCustomDuration) }
-    var crossfadeDurationSeconds by remember { mutableStateOf(settingsManager.crossfadeDurationSeconds) }
+    var crossfadeDurationSeconds by remember { mutableIntStateOf(settingsManager.crossfadeDurationSeconds) }
     var seamlessLooping by remember { mutableStateOf(settingsManager.seamlessLooping) }
     var isScrollToTopEnabled by remember { mutableStateOf(settingsManager.isScrollToTopEnabled) }
     var useQuickPlayer by remember { mutableStateOf(settingsManager.useQuickPlayer) }
@@ -248,7 +250,7 @@ fun CustomizationScreen(
                 appIconKey = newIcon
                 AppIconManager.applyAppIcon(context, newIcon)
                 showAppIconDialog = false
-                Toast.makeText(context, context.getString(R.string.app_icon_applied), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.app_icon_applied), Toast.LENGTH_SHORT).show()
             }
         )
     }

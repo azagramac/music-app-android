@@ -35,12 +35,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -87,19 +88,7 @@ fun getStorageVolumes(context: android.content.Context): List<StorageInfo> {
     val storageManager = context.getSystemService(android.content.Context.STORAGE_SERVICE) as? StorageManager
     if (storageManager != null) {
         for (volume in storageManager.storageVolumes) {
-            val dir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                volume.directory
-            } else {
-                @Suppress("DEPRECATION")
-                if (volume.isPrimary) {
-                    android.os.Environment.getExternalStorageDirectory()
-                } else {
-                    try {
-                        val method = volume.javaClass.getMethod("getPath")
-                        File(method.invoke(volume) as String)
-                    } catch (_: Exception) { null }
-                }
-            }
+            val dir = volume.directory
             dir?.let {
                 val name = volume.getDescription(context) ?: if (volume.isPrimary) "Internal Storage" else "SD Card"
                 volumes.add(StorageInfo(name, it.absolutePath, volume.isPrimary))
@@ -146,6 +135,7 @@ fun FolderBrowserScreen(
     playbackManager: PlaybackManager
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val musicProvider = remember { MusicProvider(context) }
@@ -200,7 +190,7 @@ fun FolderBrowserScreen(
                 val folderName = uri.lastPathSegment?.substringAfterLast(":") ?: uri.lastPathSegment ?: ""
                 Toast.makeText(
                     context,
-                    context.getString(R.string.folder_selected_toast, folderName),
+                    resources.getString(R.string.folder_selected_toast, folderName),
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: Exception) {
@@ -292,7 +282,7 @@ fun FolderBrowserScreen(
                         vibrator?.triggerLightVibration()
                         Toast.makeText(
                             context,
-                            context.getString(R.string.folder_selected_toast, currentName),
+                            resources.getString(R.string.folder_selected_toast, currentName),
                             Toast.LENGTH_SHORT
                         ).show()
                     },

@@ -72,7 +72,7 @@
     <!-- AI Mixes & Intelligence Section -->
     <string name="ai_core_title">Music AI Core</string>
     <string name="ai_musical_intelligence">Musical Intelligence</string>
-    <string name="ai_local_learning_desc">100% offline &amp; private learning</string>
+    <string name="ai_local_learning_desc" formatted="false">100% offline &amp; private learning</string>
     <string name="ai_affinity_flow">Library flow &amp; affinity</string>
     <string name="ai_songs_learned">%1$d songs learned</string>
     <string name="ai_start_smart_shuffle">Start Smart Shuffle with AI</string>

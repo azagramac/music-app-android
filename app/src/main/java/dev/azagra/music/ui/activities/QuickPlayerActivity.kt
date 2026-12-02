@@ -1,4 +1,5 @@
 package dev.azagra.music.ui.activities
+import androidx.core.net.toUri
 
 import android.content.Intent
 import dev.azagra.music.core.runSafeUnit
@@ -48,7 +49,7 @@ import dev.azagra.music.R
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.tools.SongResolver
+import dev.azagra.music.library.SongResolver
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.SongCoverImage
 import dev.azagra.music.ui.components.VinylRecordAsyncCover
@@ -228,9 +229,9 @@ private fun QuickPlayerDialogScreen(
 ) {
     val context = LocalContext.current
     val isPlaying = playbackManager.isPlaying
-    var currentProgress by remember { mutableStateOf(playbackManager.getProgress()) }
+    var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragProgress by remember { mutableStateOf(0f) }
+    var dragProgress by remember { mutableFloatStateOf(0f) }
 
     // Live progress synchronization
     LaunchedEffect(isPlaying) {
@@ -420,7 +421,7 @@ private fun QuickPlayerDialogScreen(
                                 val isVinylActive = coverShape == 2 && coverVinylEffect
                                 val isSpinActive = coverShape == 2 && coverSpin && isPlaying
 
-                                val artModel = song?.coverUrl?.let { Uri.parse(it) }
+                                val artModel = song?.coverUrl?.let { it.toUri() }
                                     ?: song?.albumArtUri
                                     ?: song?.uri
 

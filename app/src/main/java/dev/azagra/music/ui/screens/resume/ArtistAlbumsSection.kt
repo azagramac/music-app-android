@@ -34,11 +34,11 @@ data class ArtistAlbumsSectionData(
 @Composable
 fun ArtistAlbumsSection(
     section: ArtistAlbumsSectionData,
-    currentSong: Song? = null,
-    hasBlurBackground: Boolean = false,
     onArtistClick: (String) -> Unit,
     onAlbumClick: (Album) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentSong: Song? = null,
+    hasBlurBackground: Boolean = false
 ) {
     if (section.albums.isEmpty()) return
 

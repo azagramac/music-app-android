@@ -1,4 +1,4 @@
-package dev.azagra.music.tools.playlist
+package dev.azagra.music.playback
 
 import dev.azagra.music.tools.Song
 

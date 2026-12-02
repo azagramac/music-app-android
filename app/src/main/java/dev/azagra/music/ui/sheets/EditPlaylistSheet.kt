@@ -24,7 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +35,7 @@ import coil.compose.AsyncImage
 import dev.azagra.music.R
 import dev.azagra.music.data.Playlist
 import dev.azagra.music.tools.PlaybackManager
-import dev.azagra.music.tools.PlaylistCoverManager
+import dev.azagra.music.library.PlaylistCoverManager
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.playlist.PlaylistPreviewCovers
@@ -102,7 +103,7 @@ fun EditPlaylistSheet(
         unfocusedLabelColor = blurColors.textSecondaryColor
     )
 
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     val isSmallHeight = screenHeight < 680.dp
 
     ModalBottomSheet(

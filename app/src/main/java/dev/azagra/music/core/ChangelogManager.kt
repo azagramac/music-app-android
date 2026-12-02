@@ -1,4 +1,4 @@
-package dev.azagra.music.tools
+package dev.azagra.music.core
 
 import android.content.Context
 import java.io.BufferedReader

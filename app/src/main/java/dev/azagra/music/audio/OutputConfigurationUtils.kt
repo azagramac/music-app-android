@@ -248,16 +248,13 @@ object OutputConfigurationUtils {
 
             AudioDeviceInfo.TYPE_HEARING_AID -> Device.Type.HEARING_AID
 
-            else -> when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    (type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                        type == AudioDeviceInfo.TYPE_BLE_SPEAKER) -> Device.Type.BLUETOOTH
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    type == AudioDeviceInfo.TYPE_BLE_BROADCAST -> Device.Type.BLUETOOTH
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    type == AudioDeviceInfo.TYPE_HDMI_EARC -> Device.Type.HDMI
-                else -> null
-            }
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_BLE_BROADCAST -> Device.Type.BLUETOOTH
+
+            AudioDeviceInfo.TYPE_HDMI_EARC -> Device.Type.HDMI
+
+            else -> null
         }
         return Device(
             name = productName?.toString()?.takeIf { it.isNotBlank() },
@@ -330,29 +327,27 @@ object OutputConfigurationUtils {
             AudioFormat.ENCODING_DTS -> Encoding.DTS
             AudioFormat.ENCODING_DTS_HD -> Encoding.DTS_HD
             AudioFormat.ENCODING_IEC61937 -> Encoding.IEC61937
-            AudioFormat.ENCODING_DOLBY_TRUEHD -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) Encoding.DOLBY_TRUEHD else null
-            }
+            AudioFormat.ENCODING_DOLBY_TRUEHD -> Encoding.DOLBY_TRUEHD
+            AudioFormat.ENCODING_AAC_LC -> Encoding.AAC_LC
+            AudioFormat.ENCODING_AAC_HE_V1 -> Encoding.AAC_HE_V1
+            AudioFormat.ENCODING_AAC_HE_V2 -> Encoding.AAC_HE_V2
+            AudioFormat.ENCODING_AAC_ELD -> Encoding.AAC_ELD
+            AudioFormat.ENCODING_AAC_XHE -> Encoding.AAC_XHE
+            AudioFormat.ENCODING_AC4 -> Encoding.AC4
+            AudioFormat.ENCODING_E_AC3_JOC -> Encoding.E_AC3_JOC
+            AudioFormat.ENCODING_DOLBY_MAT -> Encoding.DOLBY_MAT
+            AudioFormat.ENCODING_MP3 -> Encoding.MP3
+            AudioFormat.ENCODING_OPUS -> Encoding.OPUS
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> Encoding.PCM_24_BIT_PACKED
+            AudioFormat.ENCODING_PCM_32BIT -> Encoding.PCM_32_BIT
+            AudioFormat.ENCODING_MPEGH_BL_L3 -> Encoding.MPEGH_BL_L3
+            AudioFormat.ENCODING_MPEGH_BL_L4 -> Encoding.MPEGH_BL_L4
+            AudioFormat.ENCODING_MPEGH_LC_L3 -> Encoding.MPEGH_LC_L3
+            AudioFormat.ENCODING_MPEGH_LC_L4 -> Encoding.MPEGH_LC_L4
+            AudioFormat.ENCODING_DRA -> Encoding.DRA
+            AudioFormat.ENCODING_DTS_HD_MA -> Encoding.DTS_HD_MA
+            AudioFormat.ENCODING_DTS_UHD_P1 -> Encoding.DTS_UHD_P1
             else -> when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_AAC_LC -> Encoding.AAC_LC
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_AAC_HE_V1 -> Encoding.AAC_HE_V1
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_AAC_HE_V2 -> Encoding.AAC_HE_V2
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_AAC_ELD -> Encoding.AAC_ELD
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_AAC_XHE -> Encoding.AAC_XHE
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_AC4 -> Encoding.AC4
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioFormatEncoding == AudioFormat.ENCODING_E_AC3_JOC -> Encoding.E_AC3_JOC
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && audioFormatEncoding == AudioFormat.ENCODING_DOLBY_MAT -> Encoding.DOLBY_MAT
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && audioFormatEncoding == AudioFormat.ENCODING_MP3 -> Encoding.MP3
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && audioFormatEncoding == AudioFormat.ENCODING_OPUS -> Encoding.OPUS
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_PCM_24BIT_PACKED -> Encoding.PCM_24_BIT_PACKED
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_PCM_32BIT -> Encoding.PCM_32_BIT
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_MPEGH_BL_L3 -> Encoding.MPEGH_BL_L3
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_MPEGH_BL_L4 -> Encoding.MPEGH_BL_L4
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_MPEGH_LC_L3 -> Encoding.MPEGH_LC_L3
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_MPEGH_LC_L4 -> Encoding.MPEGH_LC_L4
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_DRA -> Encoding.DRA
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_DTS_HD_MA -> Encoding.DTS_HD_MA
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && audioFormatEncoding == AudioFormat.ENCODING_DTS_UHD_P1 -> Encoding.DTS_UHD_P1
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && audioFormatEncoding == AudioFormat.ENCODING_DTS_UHD_P2 -> Encoding.DTS_UHD_P2
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && audioFormatEncoding == AudioFormat.ENCODING_DSD -> Encoding.DSD
                 else -> {

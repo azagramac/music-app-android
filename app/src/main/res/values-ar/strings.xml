@@ -288,7 +288,7 @@
     <string name="credits_desc">الاختبار، اقتراحات التصميم، والشعار</string>
     <string name="creator_desc">منشئ ومشرف مشغل الموسيقى Music</string>
     <string name="contributors">المساهمون</string>
-    <string name="contributions_count">%1 مساهمة</string>
+    <string name="contributions_count">%1$d مساهمة</string>
     <string name="gesture">الإيماءات</string>
     <string name="gesture_desc">تخصيص إيماءات التطبيق</string>
     <string name="enable_gestures">تفعيل الإيماءات</string>
@@ -512,7 +512,7 @@
     <string name="card_top_genre">النوع المفضل</string>
     <string name="card_artist_songs">%d أغنية</string>
     <string name="card_plays_count">%d تشغيل</string>
-    <string name="card_play_count_single">تشغيل واحد</string>
+    <string name="card_play_count_single">%d تشغيل</string>
     <string name="card_no_plays">لا توجد تشغيلات بعد</string>
     <string name="artist_filter_singles">أغاني فردية</string>
     <string name="font_customization">الخط</string>

@@ -43,8 +43,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,7 +68,7 @@ import dev.azagra.music.audio.OutputConfiguration
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import dev.azagra.music.ui.activities.EqualizerActivity
 import dev.azagra.music.ui.utils.rememberReorderableState
 import dev.azagra.music.ui.utils.reorderable
@@ -92,6 +93,7 @@ fun SongOptionsBottomSheet(
     onHideClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val isPlayingOrLoaded = playbackManager.currentSong != null
     val targetSong = playbackManager.currentSong ?: song
@@ -235,7 +237,7 @@ fun SongOptionsBottomSheet(
                             modifier = Modifier.clickable {
                                 onDismiss()
                                 playbackManager.playNext(song)
-                                Toast.makeText(context, context.getString(R.string.play_next) + ": ${song.title}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.play_next) + ": ${song.title}", Toast.LENGTH_SHORT).show()
                             }
                         ) {
                             Text(stringResource(R.string.play_next), color = blurColors.textColor)
@@ -351,7 +353,7 @@ fun SongOptionsBottomSheet(
                                     playbackManager.playNextFromService(startPlayback = playbackManager.isPlaying)
                                 }
                                 playbackManager.removeFromQueue(song.id)
-                                Toast.makeText(context, context.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
                             }
                         }
                     ) {
@@ -870,6 +872,7 @@ fun QueueBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val musicViewModel: MusicViewModel = viewModel()
     val currentSong = playbackManager.currentSong
     val blurColors = rememberBlurSheetColors(currentSong)
@@ -955,7 +958,7 @@ fun QueueBottomSheet(
                             playbackManager.updateSongMetadata(updatedSong)
                         }
                         showEditSheet = false
-                        Toast.makeText(context, context.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
                     }
                 )
             },
@@ -976,7 +979,7 @@ fun QueueBottomSheet(
                             coverUrl = updatedCoverUri?.toString() ?: selectedOptionsSong.coverUrl
                         )
                         playbackManager.updateSongMetadata(updatedSong)
-                        Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
                         showEditSheet = false
                     }
                 )
@@ -1291,6 +1294,7 @@ fun PlayerOptionsBottomSheet(
     val currentSong = playbackManager.currentSong
     val blurColors = rememberBlurSheetColors(currentSong)
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -1349,8 +1353,8 @@ fun PlayerOptionsBottomSheet(
                 )
             }
 
-            var sliderValue by remember { mutableStateOf(playbackManager.currentVolumePercent) }
-            var lastNonZeroVolume by remember { mutableStateOf(if (playbackManager.currentVolumePercent > 0f) playbackManager.currentVolumePercent else 0.5f) }
+            var sliderValue by remember { mutableFloatStateOf(playbackManager.currentVolumePercent) }
+            var lastNonZeroVolume by remember { mutableFloatStateOf(if (playbackManager.currentVolumePercent > 0f) playbackManager.currentVolumePercent else 0.5f) }
 
             LaunchedEffect(playbackManager.currentVolumePercent) {
                 sliderValue = playbackManager.currentVolumePercent
@@ -1359,7 +1363,7 @@ fun PlayerOptionsBottomSheet(
                 }
             }
 
-            var speedValue by remember { mutableStateOf(playbackManager.playbackSpeed) }
+            var speedValue by remember { mutableFloatStateOf(playbackManager.playbackSpeed) }
             LaunchedEffect(playbackManager.playbackSpeed) {
                 speedValue = playbackManager.playbackSpeed
             }
@@ -1711,7 +1715,7 @@ fun PlayerOptionsBottomSheet(
                                             putExtra(android.content.Intent.EXTRA_STREAM, song.uri)
                                             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.option_share)))
+                                        context.startActivity(android.content.Intent.createChooser(shareIntent, resources.getString(R.string.option_share)))
                                     } catch (e: Exception) {
                                         e.printStackTrace()
                                     }
@@ -1885,7 +1889,7 @@ fun EditSongBottomSheet(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             isSheet = true
         ) {
-            val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+            val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
             val isSmallHeight = screenHeight < 680.dp
             val coverSize = if (isSmallHeight) 110.dp else 160.dp
 
@@ -2075,7 +2079,7 @@ fun CustomSleepTimerDialog(
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val blurColors = rememberBlurSheetColors(currentSong)
     var selectedMinutes by remember {
-        mutableStateOf(if (currentMinutes > 0) currentMinutes else 30)
+        mutableIntStateOf(if (currentMinutes > 0) currentMinutes else 30)
     }
     var endOfTrackSelected by remember { mutableStateOf(playbackManager.sleepTimerEndOfTrack) }
 
@@ -2603,7 +2607,7 @@ fun CustomRepeatDialog(
     onDismiss: () -> Unit
 ) {
     val blurColors = rememberBlurSheetColors(currentSong)
-    var selectedMode by remember { mutableStateOf(playbackManager.repeatMode) }
+    var selectedMode by remember { mutableIntStateOf(playbackManager.repeatMode) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -2784,6 +2788,7 @@ fun AudioDetailsBottomSheet(
 ) {
     val blurColors = rememberBlurSheetColors(song)
     val context = LocalContext.current
+    val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val activeConfig = outputConfiguration ?: playbackManager.outputConfiguration
 
@@ -3025,7 +3030,7 @@ fun AudioDetailsBottomSheet(
                                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                                     val clip = android.content.ClipData.newPlainText("Path", pathOrUri)
                                     cm?.setPrimaryClip(clip)
-                                    Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.copied), Toast.LENGTH_SHORT).show()
                                 }
                             )
                         }

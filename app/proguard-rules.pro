@@ -21,18 +21,22 @@
 # GSON & DATA CLASSES (Cache & Backup)
 # ==============================================================================
 -keep class dev.azagra.music.tools.Song { *; }
--keep class dev.azagra.music.tools.PlaylistExportData { *; }
--keep class dev.azagra.music.tools.PlaylistData { *; }
--keep class dev.azagra.music.tools.SongMetadata { *; }
+-keep class dev.azagra.music.library.PlaylistExportData { *; }
+-keep class dev.azagra.music.library.PlaylistData { *; }
+-keep class dev.azagra.music.library.SongMetadata { *; }
+-keep class dev.azagra.music.library.LyricBackupItem { *; }
+-keep class dev.azagra.music.playback.SavedPlaybackState { *; }
 
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
 
 # ==============================================================================
-# TOOLS (PlaybackManager, MusicService, SettingsManager, audio pipeline)
+# TOOLS, PLAYBACK & LIBRARY (PlaybackManager, MusicService, SettingsManager, audio pipeline)
 # ==============================================================================
 -keep class dev.azagra.music.tools.** { *; }
+-keep class dev.azagra.music.playback.** { *; }
+-keep class dev.azagra.music.library.** { *; }
 
 # ==============================================================================
 # AUDIO EFFECTS & MEDIA3 DIRECT OUTPUT (reflection in DynamicsEffect & DirectOutputAudioSink)

@@ -1,5 +1,8 @@
 package dev.azagra.music.tools
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 
+import dev.azagra.music.library.MusicProvider
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
@@ -15,12 +18,12 @@ import android.os.Process
 import android.util.Size
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
+import dev.azagra.music.providers.SharedHttpClient
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -153,8 +156,8 @@ class ArtworkContentProvider : ContentProvider() {
             loadBitmapFromCoverUrl(ctx, coverUrl)?.let { return it }
         }
 
-        // 2. System MediaStore thumbnail (API 29+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && song.uri.scheme == "content") {
+        // 2. System MediaStore thumbnail
+        if (song.uri.scheme == "content") {
             val thumb = runCatching {
                 ctx.contentResolver.loadThumbnail(song.uri, Size(TARGET_SIZE_PX, TARGET_SIZE_PX), null)
             }.getOrNull()
@@ -208,10 +211,10 @@ class ArtworkContentProvider : ContentProvider() {
         val bytes: ByteArray? = when {
             lower.startsWith("http://") || lower.startsWith("https://") -> fetchHttpBytes(coverUrl)
             lower.startsWith("content://") -> runCatching {
-                ctx.contentResolver.openInputStream(Uri.parse(coverUrl))?.use { it.readBytes() }
+                ctx.contentResolver.openInputStream(coverUrl.toUri())?.use { it.readBytes() }
             }.getOrNull()
             else -> {
-                val path = if (lower.startsWith("file://")) Uri.parse(coverUrl).path else coverUrl
+                val path = if (lower.startsWith("file://")) coverUrl.toUri().path else coverUrl
                 val file = path?.let(::File)
                 if (file != null && file.exists() && file.isFile && file.canRead()) {
                     runCatching { file.readBytes() }.getOrNull()
@@ -228,31 +231,26 @@ class ArtworkContentProvider : ContentProvider() {
     }
 
     private fun fetchHttpBytes(urlStr: String): ByteArray? {
-        var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(urlStr).openConnection() as? HttpURLConnection)?.apply {
-                connectTimeout = HTTP_TIMEOUT_MS
-                readTimeout = HTTP_TIMEOUT_MS
-                instanceFollowRedirects = true
-            } ?: return null
-            if (conn.responseCode !in 200..299) return null
-            val out = ByteArrayOutputStream()
-            conn.inputStream.use { input ->
-                val buf = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    total += read
-                    if (total > MAX_REMOTE_IMAGE_BYTES) return null
-                    out.write(buf, 0, read)
+            val req = Request.Builder().url(urlStr).get().build()
+            SharedHttpClient.client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val out = ByteArrayOutputStream()
+                resp.body.byteStream().use { input ->
+                    val buf = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        total += read
+                        if (total > MAX_REMOTE_IMAGE_BYTES) return null
+                        out.write(buf, 0, read)
+                    }
                 }
+                out.toByteArray()
             }
-            out.toByteArray()
         } catch (_: Throwable) {
             null
-        } finally {
-            runCatching { conn?.disconnect() }
         }
     }
 
@@ -301,7 +299,7 @@ class ArtworkContentProvider : ContentProvider() {
         val ratio = w.toFloat() / h.toFloat()
         val targetW = if (ratio >= 1f) maxDim else (maxDim * ratio).toInt().coerceAtLeast(1)
         val targetH = if (ratio >= 1f) (maxDim / ratio).toInt().coerceAtLeast(1) else maxDim
-        return runCatching { Bitmap.createScaledBitmap(bitmap, targetW, targetH, true) }
+        return runCatching { bitmap.scale(targetW, targetH) }
             .getOrDefault(bitmap)
     }
 
@@ -352,7 +350,6 @@ class ArtworkContentProvider : ContentProvider() {
         private const val CACHE_DIR_NAME = "aa_art_cache"
         private const val TARGET_SIZE_PX = 384
         private const val JPEG_QUALITY = 85
-        private const val HTTP_TIMEOUT_MS = 5_000
         private const val MAX_REMOTE_IMAGE_BYTES = 4 * 1024 * 1024
         private const val MISSING_TTL_MS = 5 * 60 * 1000L
         private const val MAX_CACHE_FILES = 400
@@ -394,7 +391,7 @@ class ArtworkContentProvider : ContentProvider() {
         }
 
         fun uriForSong(songId: Long): Uri =
-            Uri.parse(buildSongArtworkUriString(songId))
+            buildSongArtworkUriString(songId).toUri()
 
         fun registerSong(song: Song) {
             songIndex[song.id] = song

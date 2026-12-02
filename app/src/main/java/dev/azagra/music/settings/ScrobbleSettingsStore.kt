@@ -1,4 +1,5 @@
 package dev.azagra.music.settings
+import androidx.core.content.edit
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -15,11 +16,11 @@ class ScrobbleSettingsStore(
 
     var isSubsonicSyncEnabled: Boolean
         get() = prefs.getBoolean("subsonic_sync_enabled", true)
-        set(value) = prefs.edit().putBoolean("subsonic_sync_enabled", value).apply()
+        set(value) = prefs.edit { putBoolean("subsonic_sync_enabled", value) }
 
     var isScrobbleBroadcastEnabled: Boolean
         get() = prefs.getBoolean("scrobble_broadcast_enabled", false)
-        set(value) = prefs.edit().putBoolean("scrobble_broadcast_enabled", value).apply()
+        set(value) = prefs.edit { putBoolean("scrobble_broadcast_enabled", value) }
 
     private fun readSecretPref(prefKey: String, fieldName: String): String {
         val raw = prefs.getString(prefKey, "") ?: ""
@@ -32,7 +33,7 @@ class ScrobbleSettingsStore(
             return
         }
         val stored = if (trimmed.isEmpty()) "" else credentialVault.encryptSecret(fieldName, trimmed)
-        prefs.edit().putString(prefKey, stored).apply()
+        prefs.edit { putString(prefKey, stored) }
     }
 
     fun migrateScrobbleSecretsToEncrypted() {
@@ -40,22 +41,22 @@ class ScrobbleSettingsStore(
         val lb = readSecretPref("listenbrainz_token", "listenbrainz_token")
         val lfmSecret = readSecretPref("lastfm_api_secret", "lastfm_api_secret")
         val lfmSession = readSecretPref("lastfm_session_key", "lastfm_session_key")
-        prefs.edit()
-            .putString("listenbrainz_token", if (lb.isEmpty()) "" else credentialVault.encryptSecret("listenbrainz_token", lb))
-            .putString("lastfm_api_secret", if (lfmSecret.isEmpty()) "" else credentialVault.encryptSecret("lastfm_api_secret", lfmSecret))
-            .putString("lastfm_session_key", if (lfmSession.isEmpty()) "" else credentialVault.encryptSecret("lastfm_session_key", lfmSession))
-            .apply()
+        prefs.edit {
+            putString("listenbrainz_token", if (lb.isEmpty()) "" else credentialVault.encryptSecret("listenbrainz_token", lb))
+            putString("lastfm_api_secret", if (lfmSecret.isEmpty()) "" else credentialVault.encryptSecret("lastfm_api_secret", lfmSecret))
+            putString("lastfm_session_key", if (lfmSession.isEmpty()) "" else credentialVault.encryptSecret("lastfm_session_key", lfmSession))
+        }
     }
 
     fun migrateScrobbleSecretsToPlain() {
         val lb = readSecretPref("listenbrainz_token", "listenbrainz_token")
         val lfmSecret = readSecretPref("lastfm_api_secret", "lastfm_api_secret")
         val lfmSession = readSecretPref("lastfm_session_key", "lastfm_session_key")
-        prefs.edit()
-            .putString("listenbrainz_token", lb)
-            .putString("lastfm_api_secret", lfmSecret)
-            .putString("lastfm_session_key", lfmSession)
-            .apply()
+        prefs.edit {
+            putString("listenbrainz_token", lb)
+            putString("lastfm_api_secret", lfmSecret)
+            putString("lastfm_session_key", lfmSession)
+        }
     }
 
     var listenBrainzToken: String
@@ -64,7 +65,7 @@ class ScrobbleSettingsStore(
 
     var lastFmApiKey: String
         get() = prefs.getString("lastfm_api_key", "") ?: ""
-        set(value) = prefs.edit().putString("lastfm_api_key", value.trim()).apply()
+        set(value) = prefs.edit { putString("lastfm_api_key", value.trim()) }
 
     var lastFmApiSecret: String
         get() = readSecretPref("lastfm_api_secret", "lastfm_api_secret")
@@ -76,5 +77,5 @@ class ScrobbleSettingsStore(
 
     var lastFmUsername: String
         get() = prefs.getString("lastfm_username", "") ?: ""
-        set(value) = prefs.edit().putString("lastfm_username", value.trim()).apply()
+        set(value) = prefs.edit { putString("lastfm_username", value.trim()) }
 }

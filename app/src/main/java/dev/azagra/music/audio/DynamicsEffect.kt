@@ -9,7 +9,6 @@ class DynamicsEffect {
     private var currentPreset: Int = 0
 
     fun setup(sessionId: Int, isSecondary: Boolean, preset: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         release(isSecondary)
         currentPreset = preset
         try {
@@ -26,7 +25,6 @@ class DynamicsEffect {
     }
 
     private fun createDynamics(sessionId: Int): AudioEffect? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
         return try {
             val clazz = Class.forName("android.media.audiofx.DynamicsProcessing")
             val ctor = clazz.getConstructor(Int::class.java)
@@ -37,7 +35,6 @@ class DynamicsEffect {
     }
 
     fun setPreset(preset: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         currentPreset = preset
         dynamics?.let { setPresetOnEffect(it, preset) }
         secondaryDynamics?.let { setPresetOnEffect(it, preset) }

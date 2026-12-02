@@ -28,7 +28,7 @@ import androidx.compose.ui.draw.clip
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.utils.fastSmoothScrollToItem
 import dev.azagra.music.R
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.ui.components.SongCoverImage

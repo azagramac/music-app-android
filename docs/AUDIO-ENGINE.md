@@ -83,5 +83,6 @@ Adapted from **LineageOS Twelve** audiophile routing concepts:
 ## 6. Session AudioFX & Playback Features
 
 - **Volume Boost (`LoudnessEffect.kt`)**: Hardware `LoudnessEnhancer` with smooth gain ramps and safety warnings (`VolumeBoostDialog`).
-- **Additional Effects**: `BassBoost`, `Virtualizer` (Spatial Audio), `ReverbEffect` (`PresetReverb`), `DynamicsEffect` (`DynamicsProcessing` multi-band compressor/limiter), and Speed / Pitch / 432 Hz tuning.
+- **5-Band Graphic Equalizer & Extra Bass Fallback**: Pre-allocates `ExoPlayer`'s `audioSessionId` and automatically switches the audio sink from 32-bit Float / Direct Output to standard PCM only while legacy Android `AudioEffect`s are active (preserving 32-bit Float & Bit-Perfect USB DAC output when legacy FX are off or using the 10-band 64-bit DSP). On ROMs where `AudioFlinger` rejects native `Equalizer`/`BassBoost` (`status -38`), seamlessly falls back to the internal 64-bit Float `HiResDspAudioProcessor` with 10 built-in 5-band presets.
+- **Additional Effects**: Independent `BassBoost`, `Virtualizer` (Spatial Audio), `ReverbEffect` (`EnvironmentalReverb` with `PresetReverb` fallback), `DynamicsEffect` (`DynamicsProcessing` multi-band compressor/limiter), and Speed / Pitch / 432 Hz tuning.
 - **Smart Sleep Timer**: Supports minute countdowns, **"End of current track"**, and a **10-second progressive volume fade-out**.

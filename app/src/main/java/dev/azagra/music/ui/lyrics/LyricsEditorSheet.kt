@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import android.view.WindowManager
@@ -48,8 +50,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.azagra.music.R
-import dev.azagra.music.tools.CharsetUtils
-import dev.azagra.music.tools.LyricsStorageManager
+import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.LyricsStorageManager
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.utils.bounceClick
@@ -73,6 +75,7 @@ fun LyricsEditorSheet(
     onLyricsSaved: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val lyricsStorage = remember { LyricsStorageManager.getInstance(context) }
@@ -199,11 +202,11 @@ fun LyricsEditorSheet(
                     if (decoded.isNotBlank()) {
                         textContent = decoded
                         parseTextToSyncLines(decoded)
-                        Toast.makeText(context, context.getString(R.string.import_success), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.import_success), Toast.LENGTH_SHORT).show()
                     }
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, context.getString(R.string.export_error), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.export_error), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -217,10 +220,10 @@ fun LyricsEditorSheet(
                 context.contentResolver.openOutputStream(it)?.use { stream ->
                     val contentToExport = if (selectedTab == 1) buildLrcFromSyncLines() else textContent
                     stream.write(contentToExport.toByteArray(Charsets.UTF_8))
-                    Toast.makeText(context, context.getString(R.string.export_success), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getString(R.string.export_success), Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, context.getString(R.string.export_error), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.export_error), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -344,7 +347,7 @@ fun LyricsEditorSheet(
                             onClick = {
                                 lyricsStorage.deleteCustomLyrics(song)
                                 playbackManager.updateLyrics(null)
-                                Toast.makeText(context, context.getString(R.string.lyrics_deleted), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.lyrics_deleted), Toast.LENGTH_SHORT).show()
                                 onDismiss()
                             },
                             modifier = Modifier.bounceClick()
@@ -374,7 +377,7 @@ fun LyricsEditorSheet(
                                 lyricsStorage.saveLyrics(song, finalContent)
                                 playbackManager.updateLyrics(finalContent)
                                 onLyricsSaved(finalContent)
-                                Toast.makeText(context, context.getString(R.string.lyrics_saved), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.lyrics_saved), Toast.LENGTH_SHORT).show()
                                 onDismiss()
                             }
                         },
@@ -464,7 +467,7 @@ fun LyricsEditorSheet(
 
                 // Content for Tab 0: Text / LRC
                 if (selectedTab == 0) {
-                    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+                    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
                     val isSmallHeight = screenHeight < 680.dp
 
                     Column(

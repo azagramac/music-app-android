@@ -34,9 +34,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
@@ -48,7 +51,7 @@ import dev.azagra.music.providers.RemoteProviderConfig
 import dev.azagra.music.security.CredentialVault
 import dev.azagra.music.security.NetworkSecurityHelper
 import dev.azagra.music.security.VaultUnlockDialog
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.ui.components.AppBlurBackdrop
@@ -87,6 +90,7 @@ class ProvidersActivity : AppCompatActivity() {
 @Composable
 fun ProvidersScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val providersManager = remember { ProvidersManager.getInstance(context) }
@@ -135,7 +139,7 @@ fun ProvidersScreen(onBack: () -> Unit) {
                 showUnlockDialog = false
                 providersManager.reloadFromVault()
                 playbackManager.refreshCredentialsFromVault()
-                Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
                 val action = pendingSensitiveAction
                 pendingSensitiveAction = null
                 action?.invoke()
@@ -410,12 +414,13 @@ private fun RemoteServerEditorDialog(
     onSave: (RemoteProviderConfig) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var selectedType by remember { mutableStateOf(initial?.type ?: ProviderType.SUBSONIC) }
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var url by remember { mutableStateOf(initial?.url ?: "") }
     var username by remember { mutableStateOf(initial?.username ?: "") }
-    var password by remember { mutableStateOf(initial?.password ?: "") }
+    val passwordState = rememberTextFieldState(initial?.password ?: "")
     var useLegacyAuth by remember { mutableStateOf(initial?.useLegacyAuth ?: false) }
     var showLegacyAuthWarning by remember { mutableStateOf(false) }
     var testStatus by remember { mutableStateOf<String?>(null) }
@@ -570,12 +575,10 @@ private fun RemoteServerEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text(stringResource(R.string.server_password)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    textObfuscationMode = TextObfuscationMode.Hidden,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -614,21 +617,21 @@ private fun RemoteServerEditorDialog(
                         onClick = {
                             scope.launch {
                                 isTesting = true
-                                testStatus = context.getString(R.string.testing_connection)
+                                testStatus = resources.getString(R.string.testing_connection)
                                 val candidate = RemoteProviderConfig(
                                     id = initial?.id ?: java.util.UUID.randomUUID().toString(),
                                     type = selectedType,
                                     name = name.ifBlank { selectedType.name },
                                     url = ProvidersManager.normalizeUrl(url),
                                     username = username.trim(),
-                                    password = password,
+                                    password = passwordState.text.toString(),
                                     useLegacyAuth = useLegacyAuth,
                                 )
                                 val res = RemoteLibraryRepository.testConnection(context, candidate)
                                 isTesting = false
                                 testStatus = res.fold(
-                                    onSuccess = { info -> context.getString(R.string.connection_ok, info) },
-                                    onFailure = { err -> context.getString(R.string.connection_failed, err.message ?: "Error") }
+                                    onSuccess = { info -> resources.getString(R.string.connection_ok, info) },
+                                    onFailure = { err -> resources.getString(R.string.connection_failed, err.message ?: "Error") }
                                 )
                             }
                         },
@@ -666,7 +669,7 @@ private fun RemoteServerEditorDialog(
                         name = name.trim().ifBlank { selectedType.name },
                         url = ProvidersManager.normalizeUrl(url),
                         username = username.trim(),
-                        password = password,
+                        password = passwordState.text.toString(),
                         useLegacyAuth = useLegacyAuth,
                     )
                     onSave(saved)

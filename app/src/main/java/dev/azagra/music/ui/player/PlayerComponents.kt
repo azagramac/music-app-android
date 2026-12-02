@@ -87,6 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
@@ -172,23 +173,23 @@ fun AlbumStackedCarousel(
         pageSpacing = (-240).dp
     ) { page ->
         val album = albums[page]
-        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-        val absPageOffset = abs(pageOffset)
-
-        val scale = 1f - (absPageOffset * 0.1f).coerceIn(0f, 0.4f)
-        val alpha = if (pageOffset > 3f || pageOffset < -1f) 0f else (1f - (absPageOffset * 0.3f)).coerceIn(0f, 1f)
-        val translationY = if (pageOffset > 0) {
-            (pageOffset * 60.dp.value)
-        } else {
-            -(pageOffset * 300.dp.value)
+        val zIndex by remember(page) {
+            derivedStateOf { 100f - abs(pagerState.currentPage - page).toFloat() }
         }
-
-        val zIndex = 100f - absPageOffset
         val isPlaying = album.id == activePlaylistId
 
         Box(
             modifier = Modifier
                 .graphicsLayer {
+                    val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                    val absPageOffset = abs(pageOffset)
+                    val scale = 1f - (absPageOffset * 0.1f).coerceIn(0f, 0.4f)
+                    val alpha = if (pageOffset > 3f || pageOffset < -1f) 0f else (1f - (absPageOffset * 0.3f)).coerceIn(0f, 1f)
+                    val translationY = if (pageOffset > 0) {
+                        (pageOffset * 60.dp.value)
+                    } else {
+                        -(pageOffset * 300.dp.value)
+                    }
                     scaleX = scale
                     scaleY = scale
                     this.alpha = alpha
@@ -881,6 +882,7 @@ fun FullPlayer(
     miniCoverBounds: Rect? = null
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
 
@@ -1090,19 +1092,19 @@ fun FullPlayer(
     val playingFromContext = remember(song.id, playbackManager.activePlaylistId, playbackManager.activePlaylistName, playbackManager.activeCategory) {
         val playlistName = playbackManager.activePlaylistName
         when {
-            playbackManager.activePlaylistId == -300L -> context.getString(R.string.playing_from_search)
+            playbackManager.activePlaylistId == -300L -> resources.getString(R.string.playing_from_search)
             !playlistName.isNullOrBlank() -> playlistName
-            playbackManager.activeCategory == "ALL" -> context.getString(R.string.tab_all)
-            playbackManager.activeCategory == "FAVORITES" -> context.getString(R.string.tab_favorites)
-            playbackManager.activeCategory == "HOME" || playbackManager.activeCategory == "RESUME" -> context.getString(R.string.tab_home)
-            playbackManager.activeCategory == "ALBUMS" -> song.album.ifBlank { context.getString(R.string.tab_albums_real) }
-            playbackManager.activeCategory == "ARTISTS" -> song.artist.ifBlank { context.getString(R.string.tab_artists) }
-            playbackManager.activeCategory == "FOLDERS" -> song.folderName.ifBlank { context.getString(R.string.tab_folders) }
-            playbackManager.activeCategory == "PLAYLISTS" -> context.getString(R.string.playlists)
-            playbackManager.activeCategory == "MIXES" -> context.getString(R.string.tab_mixes)
-            playbackManager.activeCategory == "GENRES" -> song.genre ?: context.getString(R.string.tab_genres)
+            playbackManager.activeCategory == "ALL" -> resources.getString(R.string.tab_all)
+            playbackManager.activeCategory == "FAVORITES" -> resources.getString(R.string.tab_favorites)
+            playbackManager.activeCategory == "HOME" || playbackManager.activeCategory == "RESUME" -> resources.getString(R.string.tab_home)
+            playbackManager.activeCategory == "ALBUMS" -> song.album.ifBlank { resources.getString(R.string.tab_albums_real) }
+            playbackManager.activeCategory == "ARTISTS" -> song.artist.ifBlank { resources.getString(R.string.tab_artists) }
+            playbackManager.activeCategory == "FOLDERS" -> song.folderName.ifBlank { resources.getString(R.string.tab_folders) }
+            playbackManager.activeCategory == "PLAYLISTS" -> resources.getString(R.string.playlists)
+            playbackManager.activeCategory == "MIXES" -> resources.getString(R.string.tab_mixes)
+            playbackManager.activeCategory == "GENRES" -> song.genre ?: resources.getString(R.string.tab_genres)
             song.album.isNotBlank() -> song.album
-            else -> context.getString(R.string.tab_all)
+            else -> resources.getString(R.string.tab_all)
         }
     }
 
@@ -2525,7 +2527,7 @@ fun FullPlayer(
                                                             putExtra(Intent.EXTRA_STREAM, contentUri)
                                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                         }
-                                                        context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.option_share)))
+                                                        context.startActivity(Intent.createChooser(shareIntent, resources.getString(R.string.option_share)))
                                                     }
                                                 }
                                             }
@@ -2716,9 +2718,9 @@ fun PlayerActionButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     useBlurControls: Boolean = false,
-    containerColor: Color = Color.Transparent,
-    modifier: Modifier = Modifier
+    containerColor: Color = Color.Transparent
 ) {
     Surface(
         onClick = onClick,
@@ -3131,13 +3133,13 @@ fun MiniPlayerMinimized(
     coverScale: Float,
     coverSpin: Boolean,
     coverVinylEffect: Boolean,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier,
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
     isPlaying: Boolean = false,
-    onRestore: () -> Unit,
     onExpandPlayer: (() -> Unit)? = null,
-    onCoverPositioned: ((Rect) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onCoverPositioned: ((Rect) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }

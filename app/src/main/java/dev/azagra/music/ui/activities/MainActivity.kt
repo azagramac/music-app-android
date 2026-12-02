@@ -1,4 +1,8 @@
 package dev.azagra.music.ui.activities
+import dev.azagra.music.core.ChangelogManager
+import dev.azagra.music.tools.MusicService
+import dev.azagra.music.library.SongResolver
+import dev.azagra.music.tools.toArtwork
 import android.Manifest
 import dev.azagra.music.core.runSafeUnit
 import android.content.ContentUris
@@ -29,6 +33,7 @@ import dev.azagra.music.ui.components.FastScrollbar
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -155,7 +160,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.collectAsState
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -168,7 +173,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
 
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -177,7 +182,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import dev.azagra.music.tools.MetadataManager
+import dev.azagra.music.library.MetadataManager
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.*
 import dev.azagra.music.ui.components.*
@@ -264,6 +269,7 @@ class MainActivity : AppCompatActivity() {
         )
         setContent {
             val context = LocalContext.current
+            val resources = LocalResources.current
             val settingsManager = SettingsManager.getInstance(context)
             val musicViewModel: MusicViewModel = viewModel()
             val playbackManager = remember { PlaybackManager.getInstance(context) }
@@ -322,7 +328,7 @@ class MainActivity : AppCompatActivity() {
 
             LaunchedEffect(musicViewModel.providerError) {
                 musicViewModel.providerError?.let { err ->
-                    Toast.makeText(context, context.getString(R.string.connection_failed, err), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, resources.getString(R.string.connection_failed, err), Toast.LENGTH_LONG).show()
                     musicViewModel.dismissProviderError()
                 }
             }
@@ -405,7 +411,7 @@ class MainActivity : AppCompatActivity() {
             val currentSong = playbackManager.currentSong
             val isPlaying = playbackManager.isPlaying
             var isPlayerExpanded by rememberSaveable { mutableStateOf(pendingExpandPlayer.value) }
-            var playbackProgress by remember { mutableStateOf(playbackManager.getProgress()) }
+            var playbackProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
 
             LaunchedEffect(pendingExpandPlayer.value) {
                 if (pendingExpandPlayer.value) {
@@ -433,13 +439,7 @@ class MainActivity : AppCompatActivity() {
 
             // Permissions logic lifted
             val essentialPermissions = remember {
-                val list = mutableListOf<String>()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    list.add(Manifest.permission.READ_MEDIA_AUDIO)
-                } else {
-                    list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
-                list
+                listOf(Manifest.permission.READ_MEDIA_AUDIO)
             }
 
             var hasPermission by remember {
@@ -454,7 +454,7 @@ class MainActivity : AppCompatActivity() {
                 val granted = essentialPermissions.all { permissions[it] == true }
                 hasPermission = granted
                 if (granted) musicViewModel.loadSongs()
-                else Toast.makeText(context, context.getString(R.string.permission_required), Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, resources.getString(R.string.permission_required), Toast.LENGTH_SHORT).show()
             }
 
             val recordAudioLauncher = rememberLauncherForActivityResult(
@@ -710,6 +710,7 @@ fun MainScreen(
     onRequestAudioPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = if (currentSong != null && !settingsManager.isMiniPlayerMinimized) {
         bottomInset + 160.dp
@@ -771,7 +772,7 @@ fun MainScreen(
                 musicViewModel.confirmDeleteAfterPermission(song) {
                     coroutineScope.launch {
                         snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.song_deleted),
+                            message = resources.getString(R.string.song_deleted),
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -798,7 +799,7 @@ fun MainScreen(
     }
 
     val updateChangelog = remember(currentVersionCode) {
-        dev.azagra.music.tools.ChangelogManager.getChangelog(context, currentVersionCode)
+        dev.azagra.music.core.ChangelogManager.getChangelog(context, currentVersionCode)
     }
     
     val isDarkThemeMini = when (themeMode) {
@@ -1156,7 +1157,7 @@ fun MainScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        val scrollToCurrentTrigger = remember { mutableStateOf(0) }
+        val scrollToCurrentTrigger = remember { mutableIntStateOf(0) }
 
         if (hasBlurBackgroundMini && currentSong != null && !isPlayerExpanded) {
             Crossfade(
@@ -2244,14 +2245,14 @@ fun MainScreen(
                                         } else -1
                                     }
 
-                                    LaunchedEffect(scrollToCurrentTrigger.value) {
-                                        if (targetIndex != -1 && scrollToCurrentTrigger.value > 0) {
+                                    LaunchedEffect(scrollToCurrentTrigger.intValue) {
+                                        if (targetIndex != -1 && scrollToCurrentTrigger.intValue > 0) {
                                             if (isGridMode) {
                                                 pageMainGridState.fastSmoothScrollToItem(targetIndex)
                                             } else {
                                                 pageMainListState.fastSmoothScrollToItem(targetIndex)
                                             }
-                                            scrollToCurrentTrigger.value = 0
+                                            scrollToCurrentTrigger.intValue = 0
                                         }
                                     }
 
@@ -2722,7 +2723,7 @@ fun MainScreen(
                                         onPrevious = playPrevious,
                                         onNext = playNext,
                                         onSearchClick = { showSearchScreen = true },
-                                        onScrollToCurrent = if (isCurrentPlaybackListViewed) { { scrollToCurrentTrigger.value++ } } else null,
+                                        onScrollToCurrent = if (isCurrentPlaybackListViewed) { { scrollToCurrentTrigger.intValue++ } } else null,
                                         onMinimize = { settingsManager.isMiniPlayerMinimized = true },
                                         onCoverPositioned = { bounds -> if (expansionProgress <= 0.05f) miniCoverBounds = bounds }
                                     )
@@ -2961,7 +2962,7 @@ fun MainScreen(
                                 playbackManager.updateSongMetadata(updatedSong)
                                 onCurrentSongChange(updatedSong)
                             }
-                            Toast.makeText(context, context.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
                             showEditSheet = false
                         }
                     )
@@ -2980,7 +2981,7 @@ fun MainScreen(
                                 playbackManager.updateSongMetadata(updatedSong)
                                 onCurrentSongChange(updatedSong)
                             }
-                            Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
                             showEditSheet = false
                         }
                     )
@@ -3141,7 +3142,7 @@ fun MainScreen(
                                             playbackManager.removeFromQueue(song.id)
                                             coroutineScope.launch {
                                                 snackbarHostState.showSnackbar(
-                                                    message = context.getString(R.string.song_deleted),
+                                                    message = resources.getString(R.string.song_deleted),
                                                     duration = SnackbarDuration.Short
                                                 )
                                             }
@@ -3228,7 +3229,7 @@ fun MainScreen(
                                     }
                                     playbackManager.removeFromQueue(song.id)
                                     settingsManager.hideSong(song)
-                                    Toast.makeText(context, context.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.bounceClick()
                             ) {
@@ -3420,14 +3421,6 @@ fun UnifiedHeaderPill(
     showSectionMenuSheet: () -> Unit,
     showSearchScreen: () -> Unit,
     playbackManager: PlaybackManager,
-    song: Song? = null,
-    hasBlurBackground: Boolean = false,
-    isDarkTheme: Boolean = false,
-    useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
-    showSearchText: Boolean = true,
-    sTabHome: String = "",
-    sTabResume: String = sTabHome,
     sTabMixes: String,
     sTabAll: String,
     sTabFavorites: String,
@@ -3436,7 +3429,15 @@ fun UnifiedHeaderPill(
     sTabGenres: String,
     sTabPlaylists: String,
     sTabFolders: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    song: Song? = null,
+    hasBlurBackground: Boolean = false,
+    isDarkTheme: Boolean = false,
+    useCustomControlsColor: Boolean = false,
+    controlsColorPalette: Int = 0,
+    showSearchText: Boolean = true,
+    sTabHome: String = "",
+    sTabResume: String = sTabHome
 ) {
     val context = LocalContext.current
     val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)

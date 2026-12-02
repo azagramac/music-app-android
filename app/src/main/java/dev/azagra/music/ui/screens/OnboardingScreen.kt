@@ -319,15 +319,11 @@ fun BluetoothPermissionStep(onNext: () -> Unit) {
     val diamondsColor = if (isDark) Color.White else Color.Black
     val iconColor = if (isDark) Color.Black else Color.White
 
-    val bluetoothPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Manifest.permission.BLUETOOTH_CONNECT
-    } else {
-        null
-    }
+    val bluetoothPermission = Manifest.permission.BLUETOOTH_CONNECT
 
     var isPermissionGranted by remember {
         mutableStateOf(
-            bluetoothPermission == null || ContextCompat.checkSelfPermission(context, bluetoothPermission) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, bluetoothPermission) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -405,7 +401,7 @@ fun BluetoothPermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         onNext()
                     } else {
-                        bluetoothPermission?.let { launcher.launch(it) }
+                        launcher.launch(bluetoothPermission)
                     }
                 },
                 modifier = Modifier.height(56.dp),
@@ -456,15 +452,11 @@ fun NotificationPermissionStep(onNext: () -> Unit) {
     val diamondsColor = if (isDark) Color.White else Color.Black
     val iconColor = if (isDark) Color.Black else Color.White
 
-    val notificationPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.POST_NOTIFICATIONS
-    } else {
-        null
-    }
+    val notificationPermission = Manifest.permission.POST_NOTIFICATIONS
 
     var isPermissionGranted by remember {
         mutableStateOf(
-            notificationPermission == null || ContextCompat.checkSelfPermission(context, notificationPermission) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context, notificationPermission) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -542,7 +534,7 @@ fun NotificationPermissionStep(onNext: () -> Unit) {
                     if (isPermissionGranted) {
                         onNext()
                     } else {
-                        notificationPermission?.let { launcher.launch(it) }
+                        launcher.launch(notificationPermission)
                     }
                 },
                 modifier = Modifier.height(56.dp),
@@ -582,11 +574,7 @@ fun MusicPermissionStep(onNext: () -> Unit) {
     val diamondsColor = if (isDark) Color.White else Color.Black
     val iconColor = if (isDark) Color.Black else Color.White
 
-    val musicPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        Manifest.permission.READ_MEDIA_AUDIO
-    } else {
-        Manifest.permission.READ_EXTERNAL_STORAGE
-    }
+    val musicPermission = Manifest.permission.READ_MEDIA_AUDIO
 
     var isPermissionGranted by remember {
         mutableStateOf(
@@ -1093,17 +1081,16 @@ fun FeaturesStep(onFinish: () -> Unit) {
                         pageSpacing = 16.dp
                     ) { page ->
                         val item = features[page]
-                        val pageOffset = (
-                                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                ).coerceIn(-1f, 1f)
-                        
-                        val scale = 1f - (Math.abs(pageOffset) * 0.15f)
-                        val alpha = 1f - (Math.abs(pageOffset) * 0.7f)
 
                         Card(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
+                                    val pageOffset = (
+                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                        ).coerceIn(-1f, 1f)
+                                    val scale = 1f - (Math.abs(pageOffset) * 0.15f)
+                                    val alpha = 1f - (Math.abs(pageOffset) * 0.7f)
                                     scaleX = scale
                                     scaleY = scale
                                     this.alpha = alpha

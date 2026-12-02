@@ -1,4 +1,5 @@
 package dev.azagra.music.ai.storage
+import androidx.core.content.edit
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -46,7 +47,7 @@ class AiTelemetryStorage(context: Context) {
         } catch (e: Exception) {
             Log.e("AiTelemetryStorage", "Error loading telemetry, resetting storage: ${e.message}", e)
             try {
-                prefs.edit().remove("interactions_map").apply()
+                prefs.edit { remove("interactions_map") }
             } catch (ex: Exception) {
                 ex.printStackTrace()
             }
@@ -86,7 +87,7 @@ class AiTelemetryStorage(context: Context) {
                     snapshot[id.toString()] = interaction
                 }
                 val json = gson.toJson(snapshot)
-                prefs.edit().putString("interactions_map", json).apply()
+                prefs.edit { putString("interactions_map", json) }
             } catch (e: Exception) {
                 Log.e("AiTelemetryStorage", "Error saving telemetry: ${e.message}", e)
             }
@@ -95,6 +96,6 @@ class AiTelemetryStorage(context: Context) {
 
     fun clearAll() {
         memoryCache.clear()
-        prefs.edit().clear().apply()
+        prefs.edit { clear() }
     }
 }

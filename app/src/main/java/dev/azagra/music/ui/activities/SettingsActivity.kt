@@ -1,4 +1,5 @@
 package dev.azagra.music.ui.activities
+import androidx.core.net.toUri
 
 import android.os.Bundle
 import dev.azagra.music.core.runSafeUnit
@@ -70,7 +71,10 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.security.BiometricPromptHelper
 import dev.azagra.music.security.CredentialVault
@@ -82,7 +86,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import dev.azagra.music.tools.normalizeForSearch
+import dev.azagra.music.library.normalizeForSearch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -98,19 +102,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import kotlinx.coroutines.launch
-import dev.azagra.music.tools.PlaylistBackupManager
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.PlaylistBackupManager
+import dev.azagra.music.library.MusicProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
 import dev.azagra.music.tools.SettingsManager
-import dev.azagra.music.tools.AppIconManager
+import dev.azagra.music.core.AppIconManager
 import dev.azagra.music.BuildConfig
 import dev.azagra.music.tools.PlaybackManager
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -178,6 +183,7 @@ fun SettingsScreen(
     onAmoledChanged: ((Boolean) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong
@@ -261,7 +267,7 @@ fun SettingsScreen(
                 val folderName = uri.lastPathSegment?.substringAfterLast(":") ?: uri.lastPathSegment ?: ""
                 Toast.makeText(
                     context,
-                    context.getString(R.string.folder_selected_toast, folderName),
+                    resources.getString(R.string.folder_selected_toast, folderName),
                     Toast.LENGTH_SHORT
                 ).show()
             } catch (e: Exception) {
@@ -420,7 +426,7 @@ fun SettingsScreen(
                     val success = backupManager.exportPlaylists(outputStream)
                     Toast.makeText(
                         context,
-                        if (success) context.getString(R.string.export_success) else context.getString(R.string.export_error),
+                        if (success) resources.getString(R.string.export_success) else resources.getString(R.string.export_error),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -437,7 +443,7 @@ fun SettingsScreen(
                     val success = backupManager.importPlaylists(inputStream)
                     Toast.makeText(
                         context,
-                        if (success) context.getString(R.string.import_success) else context.getString(R.string.import_error),
+                        if (success) resources.getString(R.string.import_success) else resources.getString(R.string.import_error),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -456,7 +462,7 @@ fun SettingsScreen(
                 appIconKey = newIcon
                 showAppIconDialog = false
                 AppIconManager.applyAppIcon(context, newIcon)
-                Toast.makeText(context, context.getString(R.string.app_icon_applied), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.app_icon_applied), Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -692,7 +698,7 @@ fun SettingsScreen(
                 showVaultUnlockDialog = false
                 ProvidersManager.getInstance(context).reloadFromVault()
                 PlaybackManager.getInstance(context).refreshCredentialsFromVault()
-                Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
                 val action = pendingVaultAction
                 pendingVaultAction = null
                 action?.invoke()
@@ -707,10 +713,14 @@ fun SettingsScreen(
     if (showEnableEncryptionDialog) {
         val activity = remember(context) { BiometricPromptHelper.findFragmentActivity(context) }
         val canBiometric = remember(activity) { activity != null && credentialVault.canUseBiometric(context) }
-        var password by remember { mutableStateOf("") }
-        var confirmPassword by remember { mutableStateOf("") }
+        val passwordState = rememberTextFieldState()
+        val confirmPasswordState = rememberTextFieldState()
         var wantBiometrics by remember { mutableStateOf(canBiometric) }
         var errorText by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(passwordState.text, confirmPasswordState.text) {
+            errorText = null
+        }
 
         AlertDialog(
             onDismissRequest = { showEnableEncryptionDialog = false },
@@ -733,27 +743,17 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = {
-                            password = it
-                            errorText = null
-                        },
+                    OutlinedSecureTextField(
+                        state = passwordState,
                         label = { Text(stringResource(R.string.vault_master_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedTextField(
-                        value = confirmPassword,
-                        onValueChange = {
-                            confirmPassword = it
-                            errorText = null
-                        },
+                    OutlinedSecureTextField(
+                        state = confirmPasswordState,
                         label = { Text(stringResource(R.string.vault_confirm_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -787,15 +787,17 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     onClick = {
+                        val pwdText = passwordState.text.toString()
+                        val confirmText = confirmPasswordState.text.toString()
                         when {
-                            password.length < 4 -> {
-                                errorText = context.getString(R.string.vault_password_too_short)
+                            pwdText.length < 4 -> {
+                                errorText = resources.getString(R.string.vault_password_too_short)
                             }
-                            password != confirmPassword -> {
-                                errorText = context.getString(R.string.vault_password_mismatch)
+                            pwdText != confirmText -> {
+                                errorText = resources.getString(R.string.vault_password_mismatch)
                             }
                             else -> {
-                                val chars = password.toCharArray()
+                                val chars = pwdText.toCharArray()
                                 try {
                                     credentialVault.enableEncryption(chars)
                                     ProvidersManager.getInstance(context).migrateCredentialsToEncrypted()
@@ -803,20 +805,22 @@ fun SettingsScreen(
                                 } finally {
                                     chars.fill('\u0000')
                                 }
+                                passwordState.clearText()
+                                confirmPasswordState.clearText()
                                 showEnableEncryptionDialog = false
-                                Toast.makeText(context, context.getString(R.string.vault_enabled_toast), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.vault_enabled_toast), Toast.LENGTH_SHORT).show()
                                 if (wantBiometrics && activity != null) {
                                     val cipher = credentialVault.prepareBiometricEnrollCipher()
                                     if (cipher != null) {
                                         BiometricPromptHelper.authenticateWithCipher(
                                             activity = activity,
                                             cipher = cipher,
-                                            title = context.getString(R.string.vault_biometric_prompt_title),
-                                            subtitle = context.getString(R.string.vault_biometric_enroll_subtitle),
-                                            negativeButtonText = context.getString(R.string.cancel),
+                                            title = resources.getString(R.string.vault_biometric_prompt_title),
+                                            subtitle = resources.getString(R.string.vault_biometric_enroll_subtitle),
+                                            negativeButtonText = resources.getString(R.string.cancel),
                                             onAuthenticated = { authedCipher ->
                                                 if (credentialVault.completeBiometricEnroll(authedCipher)) {
-                                                    Toast.makeText(context, context.getString(R.string.vault_biometric_enabled_toast), Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, resources.getString(R.string.vault_biometric_enabled_toast), Toast.LENGTH_SHORT).show()
                                                 }
                                             },
                                             onError = { msg ->
@@ -903,12 +907,12 @@ fun SettingsScreen(
                                                 BiometricPromptHelper.authenticateWithCipher(
                                                     activity = activity,
                                                     cipher = cipher,
-                                                    title = context.getString(R.string.vault_biometric_prompt_title),
-                                                    subtitle = context.getString(R.string.vault_biometric_enroll_subtitle),
-                                                    negativeButtonText = context.getString(R.string.cancel),
+                                                    title = resources.getString(R.string.vault_biometric_prompt_title),
+                                                    subtitle = resources.getString(R.string.vault_biometric_enroll_subtitle),
+                                                    negativeButtonText = resources.getString(R.string.cancel),
                                                     onAuthenticated = { authedCipher ->
                                                         if (credentialVault.completeBiometricEnroll(authedCipher)) {
-                                                            Toast.makeText(context, context.getString(R.string.vault_biometric_enabled_toast), Toast.LENGTH_SHORT).show()
+                                                            Toast.makeText(context, resources.getString(R.string.vault_biometric_enabled_toast), Toast.LENGTH_SHORT).show()
                                                         }
                                                     },
                                                     onError = { msg ->
@@ -918,7 +922,7 @@ fun SettingsScreen(
                                             }
                                         } else {
                                             credentialVault.disableBiometric()
-                                            Toast.makeText(context, context.getString(R.string.vault_biometric_disabled_toast), Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, resources.getString(R.string.vault_biometric_disabled_toast), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                 )
@@ -930,7 +934,7 @@ fun SettingsScreen(
                                 ProvidersManager.getInstance(context).reloadFromVault()
                                 PlaybackManager.getInstance(context).refreshCredentialsFromVault()
                                 showManageEncryptionDialog = false
-                                Toast.makeText(context, context.getString(R.string.vault_locked_toast), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.vault_locked_toast), Toast.LENGTH_SHORT).show()
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(percent = 50),
@@ -962,8 +966,12 @@ fun SettingsScreen(
     }
 
     if (showDisableEncryptionDialog) {
-        var confirmPass by remember { mutableStateOf("") }
+        val confirmPassState = rememberTextFieldState()
         var errorText by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(confirmPassState.text) {
+            errorText = null
+        }
 
         AlertDialog(
             onDismissRequest = { showDisableEncryptionDialog = false },
@@ -986,15 +994,10 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    OutlinedTextField(
-                        value = confirmPass,
-                        onValueChange = {
-                            confirmPass = it
-                            errorText = null
-                        },
+                    OutlinedSecureTextField(
+                        state = confirmPassState,
                         label = { Text(stringResource(R.string.vault_master_password)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        textObfuscationMode = TextObfuscationMode.Hidden,
                         isError = errorText != null,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -1009,23 +1012,24 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Button(
-                    enabled = confirmPass.isNotEmpty(),
+                    enabled = confirmPassState.text.isNotEmpty(),
                     onClick = {
-                        val chars = confirmPass.toCharArray()
+                        val chars = confirmPassState.text.toString().toCharArray()
                         val unlocked = try {
                             credentialVault.unlockWithPassword(chars)
                         } finally {
                             chars.fill('\u0000')
                         }
                         if (unlocked) {
+                            confirmPassState.clearText()
                             ProvidersManager.getInstance(context).migrateCredentialsToPlain()
                             settingsManager.migrateScrobbleSecretsToPlain()
                             credentialVault.disableEncryption()
                             PlaybackManager.getInstance(context).refreshCredentialsFromVault()
                             showDisableEncryptionDialog = false
-                            Toast.makeText(context, context.getString(R.string.vault_disabled_toast), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.vault_disabled_toast), Toast.LENGTH_SHORT).show()
                         } else {
-                            errorText = context.getString(R.string.vault_wrong_password)
+                            errorText = resources.getString(R.string.vault_wrong_password)
                         }
                     },
                     shape = RoundedCornerShape(percent = 50),
@@ -1067,7 +1071,7 @@ fun SettingsScreen(
                     onClick = {
                         dev.azagra.music.ai.MusicAiEngine.getInstance(context).resetLearning()
                         showResetAiDialog = false
-                        Toast.makeText(context, context.getString(R.string.reset_ai_habits_success), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.reset_ai_habits_success), Toast.LENGTH_SHORT).show()
                     },
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(
@@ -1273,11 +1277,11 @@ fun SettingsScreen(
             // ── 1. TEMA Y APARIENCIA ──
             SearchableSetting(
                 id = "theme_mode",
-                title = context.getString(R.string.theme_mode_title),
+                title = resources.getString(R.string.theme_mode_title),
                 description = when (themeMode) {
-                    1 -> context.getString(R.string.theme_light)
-                    2 -> context.getString(R.string.theme_dark)
-                    else -> context.getString(R.string.theme_auto)
+                    1 -> resources.getString(R.string.theme_light)
+                    2 -> resources.getString(R.string.theme_dark)
+                    else -> resources.getString(R.string.theme_auto)
                 },
                 section = themeSectionTitle,
                 icon = if (isDarkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
@@ -1286,8 +1290,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "amoled_pitch_black",
-                title = context.getString(R.string.amoled_pitch_black),
-                description = context.getString(R.string.amoled_pitch_black_desc),
+                title = resources.getString(R.string.amoled_pitch_black),
+                description = resources.getString(R.string.amoled_pitch_black_desc),
                 section = themeSectionTitle,
                 icon = Icons.Default.PhoneAndroid,
                 keywords = listOf("amoled", "pitch black", "negro", "puro", "oscuro", "bateria", "oled"),
@@ -1295,8 +1299,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "use_custom_colors",
-                title = context.getString(R.string.use_custom_colors),
-                description = context.getString(R.string.use_custom_colors_desc),
+                title = resources.getString(R.string.use_custom_colors),
+                description = resources.getString(R.string.use_custom_colors_desc),
                 section = themeSectionTitle,
                 icon = Icons.Default.Palette,
                 keywords = listOf("colores", "colors", "paleta", "palette", "acento", "accent", "personalizado"),
@@ -1304,8 +1308,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "blur",
-                title = context.getString(R.string.blur),
-                description = context.getString(R.string.blur_desc),
+                title = resources.getString(R.string.blur),
+                description = resources.getString(R.string.blur_desc),
                 section = themeSectionTitle,
                 icon = Icons.Default.BlurOn,
                 keywords = listOf("blur", "desenfoque", "efecto blur", "vidrio", "glass", "fondo desenfocado"),
@@ -1313,8 +1317,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "font_customization",
-                title = context.getString(R.string.font_customization),
-                description = context.getString(R.string.font_customization_desc),
+                title = resources.getString(R.string.font_customization),
+                description = resources.getString(R.string.font_customization_desc),
                 section = themeSectionTitle,
                 icon = Icons.Default.TextFields,
                 keywords = listOf("font", "fuente", "tipografia", "typography", "letras", "tamano"),
@@ -1322,12 +1326,12 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "app_icon",
-                title = context.getString(R.string.app_icon_title),
+                title = resources.getString(R.string.app_icon_title),
                 description = when (appIconKey) {
-                    AppIconManager.ICON_DYNAMIC -> context.getString(R.string.app_icon_dynamic)
-                    AppIconManager.ICON_MONO_WHITE -> context.getString(R.string.app_icon_mono_white)
-                    AppIconManager.ICON_MONO_BLACK -> context.getString(R.string.app_icon_mono_black)
-                    else -> context.getString(R.string.app_icon_default)
+                    AppIconManager.ICON_DYNAMIC -> resources.getString(R.string.app_icon_dynamic)
+                    AppIconManager.ICON_MONO_WHITE -> resources.getString(R.string.app_icon_mono_white)
+                    AppIconManager.ICON_MONO_BLACK -> resources.getString(R.string.app_icon_mono_black)
+                    else -> resources.getString(R.string.app_icon_default)
                 },
                 section = themeSectionTitle,
                 icon = Icons.Default.Apps,
@@ -1338,8 +1342,8 @@ fun SettingsScreen(
             // ── 2. REPRODUCTOR (NOW PLAYING) ──
             SearchableSetting(
                 id = "player_customization",
-                title = context.getString(R.string.player_customization),
-                description = context.getString(R.string.player_customization_desc),
+                title = resources.getString(R.string.player_customization),
+                description = resources.getString(R.string.player_customization_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.PlayCircle,
                 keywords = listOf("player", "reproductor", "caratula", "cover", "onda", "waveform", "controles", "personalizar"),
@@ -1347,8 +1351,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "lyrics_on_cover",
-                title = context.getString(R.string.lyrics_on_cover_title),
-                description = context.getString(R.string.lyrics_on_cover_desc),
+                title = resources.getString(R.string.lyrics_on_cover_title),
+                description = resources.getString(R.string.lyrics_on_cover_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Lyrics,
                 keywords = listOf("lyrics", "letras", "cover", "caratula", "portada", "lrc", "sincronizadas"),
@@ -1356,8 +1360,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "cinematic_player",
-                title = context.getString(R.string.cinematic_player),
-                description = context.getString(R.string.cinematic_player_desc),
+                title = resources.getString(R.string.cinematic_player),
+                description = resources.getString(R.string.cinematic_player_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Movie,
                 keywords = listOf("cinematic", "cinematico", "pantalla completa", "inmersivo", "capa em tela cheia"),
@@ -1369,11 +1373,11 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "cover_shape",
-                title = context.getString(R.string.cover_shape_title),
+                title = resources.getString(R.string.cover_shape_title),
                 description = when (coverShape) {
-                    1 -> context.getString(R.string.shape_square)
-                    2 -> context.getString(R.string.shape_circular)
-                    else -> context.getString(R.string.shape_default)
+                    1 -> resources.getString(R.string.shape_square)
+                    2 -> resources.getString(R.string.shape_circular)
+                    else -> resources.getString(R.string.shape_default)
                 },
                 section = playerSectionTitle,
                 icon = Icons.Default.Album,
@@ -1382,8 +1386,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "progress_bar_style",
-                title = context.getString(R.string.progress_bar_style_title),
-                description = if (progressBarStyle == 1) context.getString(R.string.progress_bar_wave) else context.getString(R.string.progress_bar_classic),
+                title = resources.getString(R.string.progress_bar_style_title),
+                description = if (progressBarStyle == 1) resources.getString(R.string.progress_bar_wave) else resources.getString(R.string.progress_bar_classic),
                 section = playerSectionTitle,
                 icon = Icons.Default.Equalizer,
                 keywords = listOf("progress bar", "barra de progreso", "onda", "wave", "lineal"),
@@ -1395,8 +1399,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "player_gradient_background",
-                title = context.getString(R.string.player_gradient_background),
-                description = context.getString(R.string.player_gradient_background_desc),
+                title = resources.getString(R.string.player_gradient_background),
+                description = resources.getString(R.string.player_gradient_background_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Gradient,
                 keywords = listOf("degradado", "gradient", "fondo reproductor", "ambient", "ambiental", "desfoque"),
@@ -1408,8 +1412,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "cover_spin",
-                title = context.getString(R.string.cover_spin),
-                description = context.getString(R.string.cover_spin_desc),
+                title = resources.getString(R.string.cover_spin),
+                description = resources.getString(R.string.cover_spin_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Refresh,
                 keywords = listOf("girar", "rotar", "spin", "animacion caratula", "disco giratorio"),
@@ -1421,8 +1425,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "cover_vinyl",
-                title = context.getString(R.string.cover_vinyl),
-                description = context.getString(R.string.cover_vinyl_desc),
+                title = resources.getString(R.string.cover_vinyl),
+                description = resources.getString(R.string.cover_vinyl_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Album,
                 keywords = listOf("vinilo", "vinyl", "disco vinilo", "anillo vinilo"),
@@ -1434,8 +1438,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "quick_player",
-                title = context.getString(R.string.quick_player),
-                description = context.getString(R.string.use_quick_player_desc),
+                title = resources.getString(R.string.quick_player),
+                description = resources.getString(R.string.use_quick_player_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Speed,
                 keywords = listOf("quick player", "reproductor rapido", "mini", "modal", "flotante"),
@@ -1447,8 +1451,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "gesture",
-                title = context.getString(R.string.gesture),
-                description = context.getString(R.string.enable_gestures_desc),
+                title = resources.getString(R.string.gesture),
+                description = resources.getString(R.string.enable_gestures_desc),
                 section = playerSectionTitle,
                 icon = Icons.Default.Gesture,
                 keywords = listOf("gestos", "gesture", "swipe", "deslizar", "mini reproductor"),
@@ -1458,8 +1462,8 @@ fun SettingsScreen(
             // ── 3. AUDIO Y REPRODUCCIÓN ──
             SearchableSetting(
                 id = "equalizer",
-                title = context.getString(R.string.eq_title),
-                description = context.getString(R.string.audio_settings_desc),
+                title = resources.getString(R.string.eq_title),
+                description = resources.getString(R.string.audio_settings_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Equalizer,
                 keywords = listOf("equalizer", "ecualizador", "eq", "bass", "graves", "presets", "sonido", "audio"),
@@ -1467,8 +1471,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "advanced_audio_settings",
-                title = context.getString(R.string.advanced_audio_settings),
-                description = context.getString(R.string.advanced_audio_settings_desc),
+                title = resources.getString(R.string.advanced_audio_settings),
+                description = resources.getString(R.string.advanced_audio_settings_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("audio", "avanzado", "hifi", "32bit", "exclusive", "crossfade", "loop"),
@@ -1476,8 +1480,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "hifi_badge",
-                title = context.getString(R.string.hifi_badge),
-                description = context.getString(R.string.hifi_badge_desc),
+                title = resources.getString(R.string.hifi_badge),
+                description = resources.getString(R.string.hifi_badge_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.HighQuality,
                 keywords = listOf("hifi", "hi-res", "badge", "insignia", "etiqueta", "lossless", "flac"),
@@ -1489,8 +1493,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_32bit_float",
-                title = context.getString(R.string.audio_32bit_float),
-                description = context.getString(R.string.audio_32bit_float_desc),
+                title = resources.getString(R.string.audio_32bit_float),
+                description = resources.getString(R.string.audio_32bit_float_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Equalizer,
                 keywords = listOf("32bit", "32 bits", "float", "flotante", "precision", "dsp"),
@@ -1502,8 +1506,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_exclusive_mode",
-                title = context.getString(R.string.audio_exclusive_mode),
-                description = context.getString(R.string.audio_exclusive_mode_desc),
+                title = resources.getString(R.string.audio_exclusive_mode),
+                description = resources.getString(R.string.audio_exclusive_mode_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.MusicNote,
                 keywords = listOf("exclusivo", "exclusive", "direct", "dac", "bit-perfect", "aaudio"),
@@ -1515,8 +1519,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_offload",
-                title = context.getString(R.string.audio_offload_title),
-                description = context.getString(R.string.audio_offload_desc),
+                title = resources.getString(R.string.audio_offload_title),
+                description = resources.getString(R.string.audio_offload_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("offload", "hardware", "dsp", "bateria", "battery"),
@@ -1528,8 +1532,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_skip_silence",
-                title = context.getString(R.string.audio_skip_silence_title),
-                description = context.getString(R.string.audio_skip_silence_desc),
+                title = resources.getString(R.string.audio_skip_silence_title),
+                description = resources.getString(R.string.audio_skip_silence_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.MusicNote,
                 keywords = listOf("skip silence", "saltar silencios", "silencio"),
@@ -1541,8 +1545,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "hires_float_eq",
-                title = context.getString(R.string.hires_dsp_title),
-                description = context.getString(R.string.hires_dsp_desc),
+                title = resources.getString(R.string.hires_dsp_title),
+                description = resources.getString(R.string.hires_dsp_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Equalizer,
                 keywords = listOf("parametric", "parametrico", "biquad", "64-bit", "float", "eq", "ecualizador", "harman", "autoeq", "crossfeed", "bs2b"),
@@ -1550,8 +1554,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_dither_tpdf",
-                title = context.getString(R.string.audio_dither_title),
-                description = context.getString(R.string.audio_dither_desc),
+                title = resources.getString(R.string.audio_dither_title),
+                description = resources.getString(R.string.audio_dither_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("dither", "dithering", "tpdf", "16-bit", "ruido", "pcm"),
@@ -1559,8 +1563,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_smart_routing",
-                title = context.getString(R.string.audio_smart_routing_title),
-                description = context.getString(R.string.audio_smart_routing_desc),
+                title = resources.getString(R.string.audio_smart_routing_title),
+                description = resources.getString(R.string.audio_smart_routing_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.HighQuality,
                 keywords = listOf("routing", "enrutamiento", "bluetooth", "ldac", "lhdc", "aptx", "dac", "usb", "android auto", "coche"),
@@ -1568,8 +1572,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_auto_car_eq",
-                title = context.getString(R.string.audio_auto_car_eq_title),
-                description = context.getString(R.string.audio_auto_car_eq_desc),
+                title = resources.getString(R.string.audio_auto_car_eq_title),
+                description = resources.getString(R.string.audio_auto_car_eq_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.HighQuality,
                 keywords = listOf("car", "coche", "android auto", "car eq", "crossfeed", "bypass"),
@@ -1577,8 +1581,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_remote_raw",
-                title = context.getString(R.string.audio_remote_raw_title),
-                description = context.getString(R.string.audio_remote_raw_desc),
+                title = resources.getString(R.string.audio_remote_raw_title),
+                description = resources.getString(R.string.audio_remote_raw_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Cloud,
                 keywords = listOf("raw", "subsonic", "navidrome", "streaming", "lossless", "sin perdida", "flac", "alac"),
@@ -1586,8 +1590,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "audio_preferred_device",
-                title = context.getString(R.string.audio_preferred_device_title),
-                description = context.getString(R.string.audio_preferred_device_auto),
+                title = resources.getString(R.string.audio_preferred_device_title),
+                description = resources.getString(R.string.audio_preferred_device_auto),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("device", "dispositivo", "salida", "output", "dac", "bluetooth", "auriculares", "altavoz"),
@@ -1595,8 +1599,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "auto_resume_bluetooth",
-                title = context.getString(R.string.auto_resume_bluetooth_title),
-                description = context.getString(R.string.auto_resume_bluetooth_desc),
+                title = resources.getString(R.string.auto_resume_bluetooth_title),
+                description = resources.getString(R.string.auto_resume_bluetooth_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("bluetooth", "reanudar", "auto resume", "auriculares", "ldac", "lhdc"),
@@ -1604,8 +1608,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "auto_resume_android_auto",
-                title = context.getString(R.string.auto_resume_auto_title),
-                description = context.getString(R.string.auto_resume_auto_desc),
+                title = resources.getString(R.string.auto_resume_auto_title),
+                description = resources.getString(R.string.auto_resume_auto_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("android auto", "coche", "car", "reanudar", "auto resume"),
@@ -1613,8 +1617,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "remote_audio_cache",
-                title = context.getString(R.string.remote_cache_title),
-                description = context.getString(R.string.audio_remote_raw_desc),
+                title = resources.getString(R.string.remote_cache_title),
+                description = resources.getString(R.string.audio_remote_raw_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Cloud,
                 keywords = listOf("cache", "offline", "streaming", "subsonic", "navidrome", "jellyfin"),
@@ -1622,8 +1626,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "scrobble_and_sync",
-                title = context.getString(R.string.scrobble_section_title),
-                description = context.getString(R.string.scrobble_section_desc),
+                title = resources.getString(R.string.scrobble_section_title),
+                description = resources.getString(R.string.scrobble_section_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Sync,
                 keywords = listOf("scrobble", "lastfm", "last.fm", "listenbrainz", "subsonic", "navidrome", "star"),
@@ -1631,8 +1635,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "nothing_glyph_interface",
-                title = context.getString(R.string.nothing_glyph_title),
-                description = context.getString(R.string.nothing_glyph_desc),
+                title = resources.getString(R.string.nothing_glyph_title),
+                description = resources.getString(R.string.nothing_glyph_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.AutoAwesome,
                 keywords = listOf("nothing", "glyph", "led", "phone 2", "c1", "progreso"),
@@ -1640,8 +1644,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "fullscreen_mode",
-                title = context.getString(R.string.fullscreen_mode_title),
-                description = context.getString(R.string.fullscreen_mode_desc),
+                title = resources.getString(R.string.fullscreen_mode_title),
+                description = resources.getString(R.string.fullscreen_mode_desc),
                 section = systemSectionTitle,
                 icon = Icons.Default.Fullscreen,
                 keywords = listOf("fullscreen", "pantalla completa", "inmersivo", "immersive"),
@@ -1653,8 +1657,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "music_providers",
-                title = context.getString(R.string.music_providers),
-                description = context.getString(R.string.music_providers_desc),
+                title = resources.getString(R.string.music_providers),
+                description = resources.getString(R.string.music_providers_desc),
                 section = librarySectionTitle,
                 icon = Icons.Default.Cloud,
                 keywords = listOf("subsonic", "navidrome", "jellyfin", "ampache", "server", "servidor", "nube", "sd"),
@@ -1662,8 +1666,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "crossfade_time",
-                title = context.getString(R.string.crossfade_time),
-                description = if (crossfadeDurationSeconds > 0) "${crossfadeDurationSeconds}s" else context.getString(R.string.disabled),
+                title = resources.getString(R.string.crossfade_time),
+                description = if (crossfadeDurationSeconds > 0) "${crossfadeDurationSeconds}s" else resources.getString(R.string.disabled),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.Tune,
                 keywords = listOf("crossfade", "transicion", "desvanecer", "fundido", "mezcla"),
@@ -1671,8 +1675,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "seamless_looping",
-                title = context.getString(R.string.seamless_looping),
-                description = context.getString(R.string.seamless_looping_desc),
+                title = resources.getString(R.string.seamless_looping),
+                description = resources.getString(R.string.seamless_looping_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.AllInclusive,
                 keywords = listOf("seamless", "loop", "bucle", "continuo", "gapless", "sin pausas"),
@@ -1685,8 +1689,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "keep_screen_on",
-                title = context.getString(R.string.keep_screen_on),
-                description = context.getString(R.string.keep_screen_on_desc),
+                title = resources.getString(R.string.keep_screen_on),
+                description = resources.getString(R.string.keep_screen_on_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.Default.LightMode,
                 keywords = listOf("screen", "display", "pantalla", "luz", "encendida", "awake"),
@@ -1698,8 +1702,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "stop_on_task_removed",
-                title = context.getString(R.string.stop_on_task_removed),
-                description = context.getString(R.string.stop_on_task_removed_desc),
+                title = resources.getString(R.string.stop_on_task_removed),
+                description = resources.getString(R.string.stop_on_task_removed_desc),
                 section = audioSettingsSectionTitle,
                 icon = Icons.AutoMirrored.Filled.ExitToApp,
                 keywords = listOf("recientes", "recent apps", "cerrar app", "stop", "detener", "task removed"),
@@ -1713,8 +1717,8 @@ fun SettingsScreen(
             // ── 4. BIBLIOTECA Y ORGANIZACIÓN ──
             SearchableSetting(
                 id = "rescan_library",
-                title = context.getString(R.string.rescan_library),
-                description = context.getString(R.string.rescan_library_desc),
+                title = resources.getString(R.string.rescan_library),
+                description = resources.getString(R.string.rescan_library_desc),
                 section = librarySectionTitle,
                 icon = Icons.Default.Sync,
                 keywords = listOf("scan", "escanear", "sync", "sincronizar", "refresh", "actualizar", "biblioteca"),
@@ -1726,7 +1730,7 @@ fun SettingsScreen(
                             isScanningLibrary = false
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.rescan_library_success, songs.size),
+                                resources.getString(R.string.rescan_library_success, songs.size),
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -1735,8 +1739,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "manage_audio_folders",
-                title = context.getString(R.string.manage_audio_folders),
-                description = context.getString(R.string.manage_audio_folders_desc),
+                title = resources.getString(R.string.manage_audio_folders),
+                description = resources.getString(R.string.manage_audio_folders_desc),
                 section = librarySectionTitle,
                 icon = Icons.Default.Folder,
                 keywords = listOf("carpetas", "folders", "archivos", "importar", "directorio"),
@@ -1744,11 +1748,11 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "hidden_songs",
-                title = context.getString(R.string.hidden_songs),
+                title = resources.getString(R.string.hidden_songs),
                 description = if (hiddenCount > 0) {
-                    context.getString(R.string.hidden_songs_count, hiddenCount)
+                    resources.getString(R.string.hidden_songs_count, hiddenCount)
                 } else {
-                    context.getString(R.string.hidden_songs_desc)
+                    resources.getString(R.string.hidden_songs_desc)
                 },
                 section = librarySectionTitle,
                 icon = Icons.Default.VisibilityOff,
@@ -1757,16 +1761,16 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "sort_album",
-                title = context.getString(R.string.default_album_sorting),
+                title = resources.getString(R.string.default_album_sorting),
                 description = when (defaultAlbumSort) {
-                    "TRACK_NUMBER" -> context.getString(R.string.sort_track_number)
-                    "ALPHABETICAL" -> context.getString(R.string.sort_alphabetical)
-                    "ARTIST" -> context.getString(R.string.sort_artist)
-                    "ALBUM" -> context.getString(R.string.sort_album)
-                    "DURATION" -> context.getString(R.string.sort_duration)
-                    "DATE_ADDED" -> context.getString(R.string.sort_date_added)
-                    "CUSTOM" -> context.getString(R.string.sort_custom)
-                    else -> context.getString(R.string.sort_alphabetical)
+                    "TRACK_NUMBER" -> resources.getString(R.string.sort_track_number)
+                    "ALPHABETICAL" -> resources.getString(R.string.sort_alphabetical)
+                    "ARTIST" -> resources.getString(R.string.sort_artist)
+                    "ALBUM" -> resources.getString(R.string.sort_album)
+                    "DURATION" -> resources.getString(R.string.sort_duration)
+                    "DATE_ADDED" -> resources.getString(R.string.sort_date_added)
+                    "CUSTOM" -> resources.getString(R.string.sort_custom)
+                    else -> resources.getString(R.string.sort_alphabetical)
                 },
                 section = librarySectionTitle,
                 icon = Icons.Default.Album,
@@ -1775,16 +1779,16 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "sort_artist",
-                title = context.getString(R.string.default_artist_sorting),
+                title = resources.getString(R.string.default_artist_sorting),
                 description = when (defaultArtistSort) {
-                    "TRACK_NUMBER" -> context.getString(R.string.sort_track_number)
-                    "ALPHABETICAL" -> context.getString(R.string.sort_alphabetical)
-                    "ARTIST" -> context.getString(R.string.sort_artist)
-                    "ALBUM" -> context.getString(R.string.sort_album)
-                    "DURATION" -> context.getString(R.string.sort_duration)
-                    "DATE_ADDED" -> context.getString(R.string.sort_date_added)
-                    "CUSTOM" -> context.getString(R.string.sort_custom)
-                    else -> context.getString(R.string.sort_alphabetical)
+                    "TRACK_NUMBER" -> resources.getString(R.string.sort_track_number)
+                    "ALPHABETICAL" -> resources.getString(R.string.sort_alphabetical)
+                    "ARTIST" -> resources.getString(R.string.sort_artist)
+                    "ALBUM" -> resources.getString(R.string.sort_album)
+                    "DURATION" -> resources.getString(R.string.sort_duration)
+                    "DATE_ADDED" -> resources.getString(R.string.sort_date_added)
+                    "CUSTOM" -> resources.getString(R.string.sort_custom)
+                    else -> resources.getString(R.string.sort_alphabetical)
                 },
                 section = librarySectionTitle,
                 icon = Icons.Default.Person,
@@ -1793,16 +1797,16 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "sort_playlist",
-                title = context.getString(R.string.default_playlist_sorting),
+                title = resources.getString(R.string.default_playlist_sorting),
                 description = when (defaultPlaylistSort) {
-                    "TRACK_NUMBER" -> context.getString(R.string.sort_track_number)
-                    "ALPHABETICAL" -> context.getString(R.string.sort_alphabetical)
-                    "ARTIST" -> context.getString(R.string.sort_artist)
-                    "ALBUM" -> context.getString(R.string.sort_album)
-                    "DURATION" -> context.getString(R.string.sort_duration)
-                    "DATE_ADDED" -> context.getString(R.string.sort_date_added)
-                    "CUSTOM" -> context.getString(R.string.sort_custom)
-                    else -> context.getString(R.string.sort_alphabetical)
+                    "TRACK_NUMBER" -> resources.getString(R.string.sort_track_number)
+                    "ALPHABETICAL" -> resources.getString(R.string.sort_alphabetical)
+                    "ARTIST" -> resources.getString(R.string.sort_artist)
+                    "ALBUM" -> resources.getString(R.string.sort_album)
+                    "DURATION" -> resources.getString(R.string.sort_duration)
+                    "DATE_ADDED" -> resources.getString(R.string.sort_date_added)
+                    "CUSTOM" -> resources.getString(R.string.sort_custom)
+                    else -> resources.getString(R.string.sort_alphabetical)
                 },
                 section = librarySectionTitle,
                 icon = Icons.AutoMirrored.Filled.PlaylistPlay,
@@ -1811,8 +1815,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "section_customization",
-                title = context.getString(R.string.section_customization),
-                description = context.getString(R.string.section_customization_desc),
+                title = resources.getString(R.string.section_customization),
+                description = resources.getString(R.string.section_customization_desc),
                 section = librarySectionTitle,
                 icon = Icons.Default.ViewAgenda,
                 keywords = listOf("secciones", "sections", "tabs", "pestanas", "ocultar pestanas", "inicio"),
@@ -1822,8 +1826,8 @@ fun SettingsScreen(
             // ── 5. COPIA DE SEGURIDAD Y DATOS ──
             SearchableSetting(
                 id = "export_playlists",
-                title = context.getString(R.string.export_playlists),
-                description = context.getString(R.string.export_playlists_desc),
+                title = resources.getString(R.string.export_playlists),
+                description = resources.getString(R.string.export_playlists_desc),
                 section = backupSectionTitle,
                 icon = Icons.Default.CloudDownload,
                 keywords = listOf("export", "exportar", "backup", "copia", "seguridad", "guardar"),
@@ -1831,8 +1835,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "import_playlists",
-                title = context.getString(R.string.import_playlists),
-                description = context.getString(R.string.import_playlists_desc),
+                title = resources.getString(R.string.import_playlists),
+                description = resources.getString(R.string.import_playlists_desc),
                 section = backupSectionTitle,
                 icon = Icons.Default.Refresh,
                 keywords = listOf("import", "importar", "restore", "restaurar", "backup", "cargar"),
@@ -1840,11 +1844,11 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "auto_sync_backup",
-                title = context.getString(R.string.auto_sync_backup),
+                title = resources.getString(R.string.auto_sync_backup),
                 description = if (hasExportDestination) {
-                    context.getString(R.string.auto_sync_backup_desc)
+                    resources.getString(R.string.auto_sync_backup_desc)
                 } else {
-                    context.getString(R.string.auto_sync_requires_export)
+                    resources.getString(R.string.auto_sync_requires_export)
                 },
                 section = backupSectionTitle,
                 icon = Icons.Default.Sync,
@@ -1862,8 +1866,8 @@ fun SettingsScreen(
             // ── 6. PRIVACIDAD E INTELIGENCIA ARTIFICIAL ──
             SearchableSetting(
                 id = "show_ai_section",
-                title = context.getString(R.string.show_ai_section),
-                description = context.getString(R.string.show_ai_section_desc),
+                title = resources.getString(R.string.show_ai_section),
+                description = resources.getString(R.string.show_ai_section_desc),
                 section = privacyAiSectionTitle,
                 icon = Icons.Default.AutoAwesome,
                 keywords = listOf("ai", "ia", "inteligencia artificial", "recomendaciones", "mezclas", "mixes"),
@@ -1875,8 +1879,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "credential_encryption",
-                title = context.getString(R.string.credential_encryption_title),
-                description = context.getString(
+                title = resources.getString(R.string.credential_encryption_title),
+                description = resources.getString(
                     when {
                         !isEncryptionEnabled -> R.string.credential_encryption_desc_plain
                         isVaultLocked -> R.string.credential_encryption_desc_locked
@@ -1896,8 +1900,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "reset_ai_habits",
-                title = context.getString(R.string.reset_ai_habits),
-                description = context.getString(R.string.reset_ai_habits_desc),
+                title = resources.getString(R.string.reset_ai_habits),
+                description = resources.getString(R.string.reset_ai_habits_desc),
                 section = privacyAiSectionTitle,
                 icon = Icons.Default.DeleteForever,
                 keywords = listOf("redefinir", "reset", "restablecer", "habitos", "aprendizaje", "ai", "ia"),
@@ -1907,8 +1911,8 @@ fun SettingsScreen(
             // ── 7. SISTEMA ──
             SearchableSetting(
                 id = "haptic_vibration",
-                title = context.getString(R.string.haptic_vibration),
-                description = context.getString(R.string.haptic_vibration_desc),
+                title = resources.getString(R.string.haptic_vibration),
+                description = resources.getString(R.string.haptic_vibration_desc),
                 section = systemSectionTitle,
                 icon = Icons.Default.PhoneAndroid,
                 keywords = listOf("vibracion", "vibration", "haptico", "haptic", "tactil"),
@@ -1920,8 +1924,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "scroll_to_top_button",
-                title = context.getString(R.string.scroll_to_top_button),
-                description = context.getString(R.string.scroll_to_top_button_desc),
+                title = resources.getString(R.string.scroll_to_top_button),
+                description = resources.getString(R.string.scroll_to_top_button_desc),
                 section = systemSectionTitle,
                 icon = Icons.Default.KeyboardArrowUp,
                 keywords = listOf("scroll", "arriba", "volver arriba", "boton arriba"),
@@ -1933,8 +1937,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "widget_customization",
-                title = context.getString(R.string.widget_customization),
-                description = context.getString(R.string.widget_customization_desc),
+                title = resources.getString(R.string.widget_customization),
+                description = resources.getString(R.string.widget_customization_desc),
                 section = systemSectionTitle,
                 icon = Icons.Default.Widgets,
                 keywords = listOf("widget", "widgets", "pantalla inicio", "home screen"),
@@ -1942,19 +1946,19 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "language",
-                title = context.getString(R.string.language),
+                title = resources.getString(R.string.language),
                 description = when (currentLanguage) {
-                    "en" -> context.getString(R.string.lang_english)
-                    "es" -> context.getString(R.string.lang_spanish)
-                    "pt-BR" -> context.getString(R.string.lang_portuguese)
-                    "fr" -> context.getString(R.string.lang_french)
-                    "zh" -> context.getString(R.string.lang_chinese)
-                    "de" -> context.getString(R.string.lang_german)
-                    "ru" -> context.getString(R.string.lang_russian)
-                    "fa" -> context.getString(R.string.lang_persian)
-                    "ar" -> context.getString(R.string.lang_arabic)
-                    "pl" -> context.getString(R.string.lang_polish)
-                    else -> context.getString(R.string.lang_system)
+                    "en" -> resources.getString(R.string.lang_english)
+                    "es" -> resources.getString(R.string.lang_spanish)
+                    "pt-BR" -> resources.getString(R.string.lang_portuguese)
+                    "fr" -> resources.getString(R.string.lang_french)
+                    "zh" -> resources.getString(R.string.lang_chinese)
+                    "de" -> resources.getString(R.string.lang_german)
+                    "ru" -> resources.getString(R.string.lang_russian)
+                    "fa" -> resources.getString(R.string.lang_persian)
+                    "ar" -> resources.getString(R.string.lang_arabic)
+                    "pl" -> resources.getString(R.string.lang_polish)
+                    else -> resources.getString(R.string.lang_system)
                 },
                 section = systemSectionTitle,
                 icon = Icons.Default.Language,
@@ -1963,8 +1967,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "permissions",
-                title = context.getString(R.string.permissions),
-                description = context.getString(R.string.permissions_desc),
+                title = resources.getString(R.string.permissions),
+                description = resources.getString(R.string.permissions_desc),
                 section = aboutSectionTitle,
                 icon = Icons.Default.Security,
                 keywords = listOf("permissions", "permisos", "storage", "notifications", "security"),
@@ -1972,8 +1976,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "donate",
-                title = context.getString(R.string.donate_title),
-                description = context.getString(R.string.donate_desc),
+                title = resources.getString(R.string.donate_title),
+                description = resources.getString(R.string.donate_desc),
                 section = aboutSectionTitle,
                 icon = Icons.Default.Favorite,
                 keywords = listOf("donate", "donar", "donacion", "support", "patreon"),
@@ -1981,8 +1985,8 @@ fun SettingsScreen(
             ),
             SearchableSetting(
                 id = "about",
-                title = context.getString(R.string.about),
-                description = "${context.getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
+                title = resources.getString(R.string.about),
+                description = "${resources.getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
                 section = aboutSectionTitle,
                 icon = Icons.Default.Info,
                 keywords = listOf("about", "acerca", "info", "version", "changelog", "github"),
@@ -2442,7 +2446,7 @@ fun SettingsScreen(
                                         isScanningLibrary = false
                                         Toast.makeText(
                                             context,
-                                            context.getString(R.string.rescan_library_success, songs.size),
+                                            resources.getString(R.string.rescan_library_success, songs.size),
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }
@@ -2452,7 +2456,7 @@ fun SettingsScreen(
 
                         val currentFolderName = musicFolderUri?.let { uriStr ->
                             try {
-                                val uri = Uri.parse(uriStr)
+                                val uri = uriStr.toUri()
                                 uri.lastPathSegment?.substringAfterLast(":") ?: uri.lastPathSegment
                             } catch (_: Exception) { null }
                         }
@@ -2807,7 +2811,7 @@ fun SettingsScreen(
 
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.about),
-                            supportingText = "${context.getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
+                            supportingText = "${resources.getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}",
                             icon = Icons.Default.Info,
                             position = SectionPosition.LAST,
                             onClick = { context.startActivity(Intent(context, AboutActivity::class.java)) }

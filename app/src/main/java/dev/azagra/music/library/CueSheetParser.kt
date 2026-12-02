@@ -1,5 +1,6 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
+import dev.azagra.music.tools.Song
 import android.net.Uri
 import java.io.File
 import java.nio.charset.Charset

@@ -1,4 +1,6 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
+import androidx.core.net.toUri
+import androidx.core.content.edit
 
 import android.content.Context
 import android.net.Uri
@@ -74,7 +76,7 @@ object CategoryCoverManager {
                 }
             } else {
                 try {
-                    val uri = Uri.parse(uriStr)
+                    val uri = uriStr.toUri()
                     val fileName = "${filePrefix}${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}.jpg"
                     val targetFile = File(coversDir, fileName)
 
@@ -100,9 +102,9 @@ object CategoryCoverManager {
         val prefKey = makeSafeKey(category, key)
         val formatted = formatCovers(result)
         if (formatted != null) {
-            prefs.edit().putString(prefKey, formatted).apply()
+            prefs.edit { putString(prefKey, formatted) }
         } else {
-            prefs.edit().remove(prefKey).apply()
+            prefs.edit { remove(prefKey) }
         }
 
         _updates.value = System.currentTimeMillis()
@@ -130,7 +132,7 @@ object CategoryCoverManager {
             cleanUnusedCovers(context, category, key, emptyList())
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val prefKey = makeSafeKey(category, key)
-            prefs.edit().remove(prefKey).apply()
+            prefs.edit { remove(prefKey) }
             _updates.value = System.currentTimeMillis()
         } catch (e: Exception) {
             Log.w("CategoryCoverManager", "Error clearing custom covers for $category $key", e)

@@ -1,4 +1,5 @@
 package dev.azagra.music.ui.viewmodels
+import androidx.core.net.toUri
 
 import android.app.Application
 import dev.azagra.music.core.runSafeUnit
@@ -21,10 +22,10 @@ import dev.azagra.music.data.MusicDatabase
 import dev.azagra.music.data.PlaylistSong
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.Song
 import dev.azagra.music.tools.SettingsManager
-import dev.azagra.music.tools.MetadataManager
+import dev.azagra.music.library.MetadataManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -187,7 +188,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     val uriStr = settingsManager.musicFolderUri
                     if (!uriStr.isNullOrBlank()) {
                         try {
-                            val uri = android.net.Uri.parse(uriStr)
+                            val uri = uriStr.toUri()
                             val pathSegment = uri.lastPathSegment?.substringAfterLast(":")
                             if (!pathSegment.isNullOrBlank()) {
                                 val targetFolder = pathSegment.substringAfterLast("/")
@@ -322,7 +323,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun notifyPlaylistsChanged() {
-        dev.azagra.music.tools.PlaylistBackupManager(getApplication()).triggerAutoSync()
+        dev.azagra.music.library.PlaylistBackupManager(getApplication()).triggerAutoSync()
     }
 
     private suspend fun awaitLoadPlaylists() {
@@ -467,7 +468,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePlaylist(playlist: dev.azagra.music.data.Playlist, onComplete: (() -> Unit)? = null) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                dev.azagra.music.tools.PlaylistCoverManager.deleteCoversForPlaylist(getApplication(), playlist.id)
+                dev.azagra.music.library.PlaylistCoverManager.deleteCoversForPlaylist(getApplication(), playlist.id)
                 dev.azagra.music.data.MusicDatabase.getDatabase(getApplication()).playlistDao().deletePlaylist(playlist)
             }
             loadPlaylists()
@@ -488,11 +489,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 val playlist = db.playlistDao().getAllPlaylists().find { it.id == playlistId }
                 if (playlist != null) {
                     val finalCovers = if (customCovers != null) {
-                        dev.azagra.music.tools.PlaylistCoverManager.saveCovers(getApplication(), playlistId, customCovers)
+                        dev.azagra.music.library.PlaylistCoverManager.saveCovers(getApplication(), playlistId, customCovers)
                     } else {
                         emptyList()
                     }
-                    val coversFormatted = dev.azagra.music.tools.PlaylistCoverManager.formatCovers(finalCovers)
+                    val coversFormatted = dev.azagra.music.library.PlaylistCoverManager.formatCovers(finalCovers)
                     db.playlistDao().updatePlaylist(playlist.copy(name = newName, customCovers = coversFormatted))
                 }
             }
@@ -520,7 +521,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun getPlaylistPreviewCovers(playlistId: Long, callback: (List<String?>) -> Unit) {
         viewModelScope.launch {
             val pl = playlists.find { it.id == playlistId }
-            val custom = dev.azagra.music.tools.PlaylistCoverManager.parseCovers(pl?.customCovers)
+            val custom = dev.azagra.music.library.PlaylistCoverManager.parseCovers(pl?.customCovers)
             if (custom.isNotEmpty()) {
                 callback(custom.take(4))
                 return@launch
@@ -589,7 +590,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             if (folderUriString != null) {
                 val deletedViaSaf = withContext(Dispatchers.IO) {
                     try {
-                        val folderUri = Uri.parse(folderUriString)
+                        val folderUri = folderUriString.toUri()
                         val tree = DocumentFile.fromTreeUri(context, folderUri)
                         if (tree != null && tree.canWrite()) {
                             val fileName = File(song.path).name
@@ -633,35 +634,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             // 3. On Android 11+ (API 30+), MediaStore.createDeleteRequest is required
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                try {
-                    val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, listOf(song.uri))
-                    onNeedsIntentSender(pendingIntent.intentSender)
-                    return@launch
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
+            try {
+                val pendingIntent = MediaStore.createDeleteRequest(context.contentResolver, listOf(song.uri))
+                onNeedsIntentSender(pendingIntent.intentSender)
+                return@launch
+            } catch (e: Exception) {
+                e.printStackTrace()
             }
 
-            // 4. On Android 10 (API 29) or fallback: try contentResolver.delete and catch RecoverableSecurityException
-            var recoverableSender: IntentSender? = null
+            // 4. Fallback: try contentResolver.delete directly
             val deletedViaResolver = withContext(Dispatchers.IO) {
                 try {
                     context.contentResolver.delete(song.uri, null, null) > 0
-                } catch (e: SecurityException) {
-                    if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && e is RecoverableSecurityException) {
-                        recoverableSender = e.userAction.actionIntent.intentSender
-                    }
-                    false
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     false
                 }
-            }
-
-            val sender = recoverableSender
-            if (sender != null) {
-                onNeedsIntentSender(sender)
-                return@launch
             }
 
             if (deletedViaResolver) {
@@ -676,16 +663,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmDeleteAfterPermission(song: Song, onDeleted: () -> Unit = {}) {
         viewModelScope.launch {
-            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
-                withContext(Dispatchers.IO) {
-                    try {
-                        val context = getApplication<Application>()
-                        context.contentResolver.delete(song.uri, null, null)
-                    } catch (e: Exception) {
-                        e.printStackTrace()
-                    }
-                }
-            }
             onSongSuccessfullyDeleted(song)
             onDeleted()
         }
@@ -723,7 +700,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                     // 1. Try to delete via SAF if we have a folder URI
                     val folderUriString = settingsManager.musicFolderUri
                     if (folderUriString != null) {
-                        val folderUri = android.net.Uri.parse(folderUriString)
+                        val folderUri = folderUriString.toUri()
                         val tree = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, folderUri)
                         if (tree != null && tree.canWrite()) {
                             val fileName = java.io.File(songData).name
@@ -808,7 +785,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     override fun onCleared() {
-        super.onCleared()
         mediaStoreObserver?.let {
             getApplication<Application>().contentResolver.unregisterContentObserver(it)
         }

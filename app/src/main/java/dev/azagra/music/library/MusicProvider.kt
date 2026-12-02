@@ -1,5 +1,7 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
+import dev.azagra.music.tools.SettingsManager
+import dev.azagra.music.tools.Song
 import android.Manifest
 import dev.azagra.music.core.runSafeUnit
 import android.content.ContentUris
@@ -93,24 +95,10 @@ class MusicProvider(private val context: Context) {
     }
 
     private fun hasReadPermission(): Boolean {
-        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
 
     fun getLocalStorageVolumes(): List<LocalStorageVolume> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            return listOf(
-                LocalStorageVolume(
-                    volumeName = MediaStore.VOLUME_EXTERNAL,
-                    displayName = context.getString(R.string.local_storage_internal),
-                    isPrimary = true,
-                )
-            )
-        }
         val storageManager = context.getSystemService(StorageManager::class.java)
         val volumeNames = runCatching { MediaStore.getExternalVolumeNames(context) }
             .getOrDefault(setOf(MediaStore.VOLUME_EXTERNAL_PRIMARY))
@@ -137,13 +125,9 @@ class MusicProvider(private val context: Context) {
         if (!hasReadPermission()) return@withContext emptyList()
         val songList = mutableListOf<Song>()
 
-        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        } else {
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        }
+        val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
 
-        val projectionList = mutableListOf(
+        val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -153,21 +137,12 @@ class MusicProvider(private val context: Context) {
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.TRACK,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                MediaStore.Audio.Media.GENRE
-            } else {
-                MediaStore.Audio.Media.ARTIST
-            }
+            MediaStore.Audio.Media.GENRE,
+            MediaStore.Audio.Media.VOLUME_NAME,
+            MediaStore.Audio.Media.BITRATE,
+            MediaStore.Audio.Media.DISC_NUMBER,
+            MediaStore.Audio.Media.ALBUM_ARTIST,
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            projectionList.add(MediaStore.Audio.Media.VOLUME_NAME)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            projectionList.add(MediaStore.Audio.Media.BITRATE)
-            projectionList.add(MediaStore.Audio.Media.DISC_NUMBER)
-            projectionList.add(MediaStore.Audio.Media.ALBUM_ARTIST)
-        }
-        val projection = projectionList.toTypedArray()
 
         val audioExtensions = AudioCodecInspector.SUPPORTED_AUDIO_EXTENSIONS
 
@@ -193,21 +168,11 @@ class MusicProvider(private val context: Context) {
             val dataColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
             val dateAddedColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val trackColumn = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
-            val genreColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
-            } else -1
-            val volumeColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                cursor.getColumnIndex(MediaStore.Audio.Media.VOLUME_NAME)
-            } else -1
-            val bitrateColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                cursor.getColumnIndex(MediaStore.Audio.Media.BITRATE)
-            } else -1
-            val discColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                cursor.getColumnIndex(MediaStore.Audio.Media.DISC_NUMBER)
-            } else -1
-            val albumArtistColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST)
-            } else -1
+            val genreColumn = cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
+            val volumeColumn = cursor.getColumnIndex(MediaStore.Audio.Media.VOLUME_NAME)
+            val bitrateColumn = cursor.getColumnIndex(MediaStore.Audio.Media.BITRATE)
+            val discColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DISC_NUMBER)
+            val albumArtistColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST)
 
             while (cursor.moveToNext()) {
                 val data = cursor.getString(dataColumn)
@@ -470,7 +435,7 @@ class MusicProvider(private val context: Context) {
                 val customFolder = if (audioFolderUriStr.startsWith("/")) {
                     File(audioFolderUriStr)
                 } else {
-                    val uri = Uri.parse(audioFolderUriStr)
+                    val uri = audioFolderUriStr.toUri()
                     if (uri.scheme == "file") {
                         File(uri.path ?: audioFolderUriStr)
                     } else {
@@ -544,7 +509,7 @@ class MusicProvider(private val context: Context) {
                 val customFolder = if (audioFolderUriStr.startsWith("/")) {
                     File(audioFolderUriStr)
                 } else {
-                    val uri = Uri.parse(audioFolderUriStr)
+                    val uri = audioFolderUriStr.toUri()
                     if (uri.scheme == "file") {
                         File(uri.path ?: audioFolderUriStr)
                     } else {

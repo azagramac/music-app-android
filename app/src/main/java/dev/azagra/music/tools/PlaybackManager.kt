@@ -1,5 +1,10 @@
 package dev.azagra.music.tools
 
+import dev.azagra.music.library.MetadataManager
+import dev.azagra.music.library.MusicProvider
+import dev.azagra.music.playback.PlaybackStateSaver
+import dev.azagra.music.playback.PlaybackUiState
+import dev.azagra.music.playback.SavedPlaybackState
 import android.content.*
 import dev.azagra.music.core.runSafeUnit
 import android.content.IntentFilter
@@ -10,6 +15,8 @@ import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import dev.azagra.music.R
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.media.AudioDeviceInfo
@@ -22,15 +29,19 @@ import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.media.audiofx.Visualizer
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.*
 import java.util.Calendar
 import kotlin.math.abs
-import dev.azagra.music.tools.playlist.QueueManager
+import dev.azagra.music.playback.QueueManager
 import dev.azagra.music.audio.BluetoothCodecInfo
 import dev.azagra.music.audio.HiResDspAudioProcessor
 import dev.azagra.music.audio.OutputConfiguration
@@ -77,7 +88,7 @@ class PlaybackManager private constructor(private val context: Context) {
     var isShuffle by mutableStateOf(settings.isShuffle)
     var isCrossfade by mutableStateOf(settings.isCrossfade)
     var isAutomix by mutableStateOf(settings.isAutomix)
-    var repeatMode by mutableStateOf(settings.repeatMode) // 0: Off, 1: One, 2: All
+    var repeatMode by mutableIntStateOf(settings.repeatMode) // 0: Off, 1: One, 2: All
     var isQueueFinished by mutableStateOf(false) // true when last song ended naturally
     var isTransitioning by mutableStateOf(false) 
     
@@ -106,7 +117,7 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isFloatEqAutoPreamp by mutableStateOf(settings.isFloatEqAutoPreamp)
         private set
-    var crossfeedMode by mutableStateOf(settings.crossfeedMode)
+    var crossfeedMode by mutableIntStateOf(settings.crossfeedMode)
         private set
     var isDitherEnabled by mutableStateOf(settings.isDitherEnabled)
         private set
@@ -116,7 +127,7 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isRemoteRawLosslessEnabled by mutableStateOf(settings.isRemoteRawLosslessEnabled)
         private set
-    var preferredAudioDeviceId by mutableStateOf(settings.preferredAudioDeviceId)
+    var preferredAudioDeviceId by mutableIntStateOf(settings.preferredAudioDeviceId)
         private set
     var isCarModeActive by mutableStateOf(false)
         private set
@@ -286,21 +297,21 @@ class PlaybackManager private constructor(private val context: Context) {
         preloadSurroundingArtwork()
     }
 
-    var playbackSpeed by mutableStateOf(settings.playbackSpeed)
+    var playbackSpeed by mutableFloatStateOf(settings.playbackSpeed)
         private set
-    var playbackPitch by mutableStateOf(settings.playbackPitch)
+    var playbackPitch by mutableFloatStateOf(settings.playbackPitch)
         private set
     var isTuning432 by mutableStateOf(settings.isTuning432)
         private set
-    var reverbPreset by mutableStateOf(if (settings.isSpatialAudioEnabled) settings.reverbPreset else 0)
+    var reverbPreset by mutableIntStateOf(if (settings.isSpatialAudioEnabled) settings.reverbPreset else 0)
         private set
-    var balance by mutableStateOf(settings.balance)
+    var balance by mutableFloatStateOf(settings.balance)
         private set
-    var dynamicsPreset by mutableStateOf(settings.dynamicsPreset)
+    var dynamicsPreset by mutableIntStateOf(settings.dynamicsPreset)
         private set
     var isLoudnessEnabled by mutableStateOf(settings.isLoudnessEnabled)
         private set
-    var loudnessGain by mutableStateOf(settings.loudnessGain)
+    var loudnessGain by mutableIntStateOf(settings.loudnessGain)
         private set
     var eqBandLevels by mutableStateOf(
         settings.eqBandLevels.split(",")
@@ -316,7 +327,7 @@ class PlaybackManager private constructor(private val context: Context) {
     private var statsJob: Job? = null
     private var pendingStatsTimeMs: Long = 0
     
-    var sleepTimerMinutes by mutableStateOf(0) // 0 means off
+    var sleepTimerMinutes by mutableIntStateOf(0) // 0 means off
     var sleepTimerRemainingMs by mutableLongStateOf(0L)
         private set
     var sleepTimerEndOfTrack by mutableStateOf(false)
@@ -329,9 +340,9 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isAutoResumeAndroidAutoEnabled by mutableStateOf(settings.isAutoResumeAndroidAutoEnabled)
         private set
-    var autoResumeDelaySeconds by mutableStateOf(settings.autoResumeDelaySeconds)
+    var autoResumeDelaySeconds by mutableIntStateOf(settings.autoResumeDelaySeconds)
         private set
-    var remoteAudioCacheSizeMb by mutableStateOf(settings.remoteAudioCacheSizeMb)
+    var remoteAudioCacheSizeMb by mutableIntStateOf(settings.remoteAudioCacheSizeMb)
         private set
     var isSubsonicSyncEnabled by mutableStateOf(settings.isSubsonicSyncEnabled)
         private set
@@ -345,7 +356,7 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isNothingGlyphEnabled by mutableStateOf(settings.isNothingGlyphEnabled)
         private set
-    var nothingGlyphMode by mutableStateOf(settings.nothingGlyphMode)
+    var nothingGlyphMode by mutableIntStateOf(settings.nothingGlyphMode)
         private set
 
     // Visualizer
@@ -389,8 +400,66 @@ class PlaybackManager private constructor(private val context: Context) {
 
     // Audio Output Monitoring
     var currentOutputName by mutableStateOf(context.getString(R.string.output_speaker))
+
+    private fun buildUiState(): PlaybackUiState {
+        val range = eqBandsRange
+        return PlaybackUiState(
+            currentSong = currentSong,
+            isPlaying = isPlaying,
+            activePlaylist = activePlaylist,
+            activePlaylistId = activePlaylistId,
+            activePlaylistName = activePlaylistName,
+            activeCategory = activeCategory,
+            isShuffle = isShuffle,
+            repeatMode = repeatMode,
+            isCrossfade = isCrossfade,
+            isAutomix = isAutomix,
+            isQueueFinished = isQueueFinished,
+            isTransitioning = isTransitioning,
+            currentLyrics = currentLyrics,
+            stateRestored = stateRestored,
+            isEqEnabled = isEqEnabled,
+            eqBandsCount = eqBandsCount,
+            eqMinBandLevel = range?.getOrNull(0) ?: -1500,
+            eqMaxBandLevel = range?.getOrNull(1) ?: 1500,
+            hasEqBandRange = range != null && range.size >= 2,
+            eqBandLevels = eqBandLevels,
+            activeEqPresetName = activeEqPresetName,
+            isBassBoostEnabled = isBassBoostEnabled,
+            isSpatialAudioEnabled = isSpatialAudioEnabled,
+            reverbPreset = reverbPreset,
+            dynamicsPreset = dynamicsPreset,
+            isLoudnessEnabled = isLoudnessEnabled,
+            loudnessGain = loudnessGain,
+            isFloatEqEnabled = isFloatEqEnabled,
+            floatEqPresetId = floatEqPresetId,
+            floatEqGains = floatEqGains,
+            isFloatEqAutoPreamp = isFloatEqAutoPreamp,
+            crossfeedMode = crossfeedMode,
+            isDitherEnabled = isDitherEnabled,
+            isHiResDspActive = isHiResDspActive,
+            outputConfiguration = outputConfiguration,
+            isDirectOutputActive = isDirectOutputActive,
+            bluetoothCodecInfo = bluetoothCodecInfo,
+            isCarModeActive = isCarModeActive,
+            preferredAudioDeviceId = preferredAudioDeviceId,
+            currentOutputName = currentOutputName,
+            playbackSpeed = playbackSpeed,
+            playbackPitch = playbackPitch,
+            isTuning432 = isTuning432,
+            balance = balance,
+            sleepTimerMinutes = sleepTimerMinutes,
+            sleepTimerRemainingMs = sleepTimerRemainingMs,
+            sleepTimerEndOfTrack = sleepTimerEndOfTrack,
+        )
+    }
+
+    val uiState: StateFlow<PlaybackUiState> by lazy {
+        snapshotFlow { buildUiState() }
+            .stateIn(managerScope, SharingStarted.Eagerly, buildUiState())
+    }
     var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
-    var currentVolumePercent by mutableStateOf(0f)
+    var currentVolumePercent by mutableFloatStateOf(0f)
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     private val volumeReceiver = object : BroadcastReceiver() {
@@ -407,16 +476,14 @@ class PlaybackManager private constructor(private val context: Context) {
         currentVolumePercent = if (max > 0) current.toFloat() / max else 0f
     }
 
-    private val audioDeviceCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        object : android.media.AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                updateAudioOutput()
-            }
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
-                updateAudioOutput()
-            }
+    private val audioDeviceCallback = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+            updateAudioOutput()
         }
-    } else null
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+            updateAudioOutput()
+        }
+    }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -436,6 +503,7 @@ class PlaybackManager private constructor(private val context: Context) {
                 isPlaying = svc.isPlaying()
                 stateRestored = true
                 svc.syncGaplessNextTrack()
+                refreshEqState()
             } else {
                 pendingRestoreSong?.let { song ->
                     try {
@@ -464,6 +532,22 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val DEFAULT_EQ_BANDS_COUNT: Short = 5
+        private val DEFAULT_EQ_BAND_RANGE = shortArrayOf(-1500, 1500)
+        private val DEFAULT_EQ_CENTER_FREQS = intArrayOf(60000, 230000, 910000, 3600000, 14000000)
+        private val FALLBACK_EQ_PRESETS: List<Pair<String, ShortArray>> = listOf(
+            "Normal" to shortArrayOf(300, 0, 0, 0, 300),
+            "Classical" to shortArrayOf(500, 300, -200, 400, 400),
+            "Dance" to shortArrayOf(600, 0, 200, 400, 100),
+            "Flat" to shortArrayOf(0, 0, 0, 0, 0),
+            "Folk" to shortArrayOf(300, 0, 0, 200, -100),
+            "Heavy Metal" to shortArrayOf(400, 100, 900, 300, 0),
+            "Hip Hop" to shortArrayOf(500, 300, 0, 100, 300),
+            "Jazz" to shortArrayOf(400, 200, -200, 200, 500),
+            "Pop" to shortArrayOf(-100, 200, 500, 100, -200),
+            "Rock" to shortArrayOf(500, 300, -100, 300, 500),
+        )
+
         @Volatile
         private var INSTANCE: PlaybackManager? = null
 
@@ -479,9 +563,7 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     private fun initAudioOutputMonitoring() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && audioDeviceCallback != null) {
-            audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
-        }
+        audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
         updateAudioOutput()
         updateVolumeState()
         val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
@@ -492,42 +574,37 @@ class PlaybackManager private constructor(private val context: Context) {
 
     private fun updateAudioOutput() {
         musicService?.onAudioOutputDeviceChanged()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            var bestDevice: AudioDeviceInfo? = null
-            
-            // Priority: Bluetooth > Wired > Speaker
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
+        val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        var bestDevice: AudioDeviceInfo? = null
+        
+        // Priority: Bluetooth > Wired > Speaker
+        for (device in devices) {
+            when (device.type) {
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
+                    bestDevice = device
+                    break 
+                }
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> {
+                    if (bestDevice == null || (bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO)) {
                         bestDevice = device
-                        break 
-                    }
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> {
-                        if (bestDevice == null || (bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO)) {
-                            bestDevice = device
-                        }
                     }
                 }
+                else -> Unit
             }
-            
-            if (bestDevice != null) {
-                currentOutputName = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                    context.getString(R.string.output_bluetooth)
-                } else {
-                    context.getString(R.string.output_headphones)
-                }
-                currentOutputIcon = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                    Icons.Default.Bluetooth
-                } else {
-                    Icons.Default.Headphones
-                }
+        }
+        
+        if (bestDevice != null) {
+            currentOutputName = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                context.getString(R.string.output_bluetooth)
             } else {
-                currentOutputName = context.getString(R.string.output_speaker)
-                currentOutputIcon = Icons.Default.Speaker
+                context.getString(R.string.output_headphones)
+            }
+            currentOutputIcon = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+                Icons.Default.Bluetooth
+            } else {
+                Icons.Default.Headphones
             }
         } else {
-            // Simplified for older APIs
             currentOutputName = context.getString(R.string.output_speaker)
             currentOutputIcon = Icons.Default.Speaker
         }
@@ -619,11 +696,7 @@ class PlaybackManager private constructor(private val context: Context) {
         Intent(context, MusicService::class.java).also { intent ->
             intent.data = song.uri
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            context.startForegroundService(intent)
         }
 
         if (musicService != null) {
@@ -1307,21 +1380,41 @@ class PlaybackManager private constructor(private val context: Context) {
         updateLoopingState()
     }
 
-    fun getEqNumberOfBands(): Short = musicService?.ensureEqualizerForUi()?.numberOfBands ?: 0
-    fun getEqBandLevelRange(): ShortArray? = musicService?.ensureEqualizerForUi()?.bandLevelRange
-    fun getEqCenterFreq(band: Short): Int = musicService?.ensureEqualizerForUi()?.getCenterFreq(band) ?: 0
-    fun getEqBandLevel(band: Short): Short = musicService?.ensureEqualizerForUi()?.getBandLevel(band) ?: 0
+    fun getEqNumberOfBands(): Short =
+        musicService?.ensureEqualizerForUi()?.numberOfBands
+            ?: if (currentSong != null || isPlaying) DEFAULT_EQ_BANDS_COUNT else 0
+
+    fun getEqBandLevelRange(): ShortArray? =
+        musicService?.ensureEqualizerForUi()?.bandLevelRange
+            ?: if (currentSong != null || isPlaying) DEFAULT_EQ_BAND_RANGE else null
+
+    fun getEqCenterFreq(band: Short): Int =
+        musicService?.ensureEqualizerForUi()?.getCenterFreq(band)
+            ?: DEFAULT_EQ_CENTER_FREQS.getOrElse(band.toInt()) { 0 }
+
+    fun getEqBandLevel(band: Short): Short =
+        musicService?.ensureEqualizerForUi()?.getBandLevel(band)
+            ?: eqBandLevels.getOrElse(band.toInt()) { 0.toShort() }
 
     fun refreshEqState() {
         val eq = musicService?.ensureEqualizerForUi()
-        eqBandsCount = eq?.numberOfBands ?: 0
-        eqBandsRange = eq?.bandLevelRange
+        if (eq != null) {
+            eqBandsCount = eq.numberOfBands
+            eqBandsRange = eq.bandLevelRange
+        } else if (currentSong != null || isPlaying) {
+            eqBandsCount = DEFAULT_EQ_BANDS_COUNT
+            eqBandsRange = DEFAULT_EQ_BAND_RANGE
+        } else {
+            eqBandsCount = 0
+            eqBandsRange = null
+        }
     }
 
     fun toggleEq() {
         isEqEnabled = !isEqEnabled
         settings.isEqEnabled = isEqEnabled
         musicService?.setEqEnabled(isEqEnabled)
+        refreshEqState()
         if (!isEqEnabled) {
             settings.lastEqPresetName = activeEqPresetName
             settings.lastEqBandLevels = eqBandLevels.joinToString(",")
@@ -1391,10 +1484,13 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun getEqPresets(): List<String> {
         val eq = musicService?.ensureEqualizerForUi()
-        val count = eq?.numberOfPresets ?: 0
+        if (eq == null) {
+            return if (currentSong != null || isPlaying) FALLBACK_EQ_PRESETS.map { it.first } else emptyList()
+        }
+        val count = eq.numberOfPresets
         val presets = mutableListOf<String>()
         for (i in 0 until count) {
-            presets.add(eq?.getPresetName(i.toShort()) ?: "Preset $i")
+            presets.add(eq.getPresetName(i.toShort()) ?: "Preset $i")
         }
         return presets
     }
@@ -1402,6 +1498,24 @@ class PlaybackManager private constructor(private val context: Context) {
     fun applyEqPreset(presetIndex: Short) {
         if (!isEqEnabled) return
         try {
+            val eq = musicService?.ensureEqualizerForUi()
+            if (eq == null) {
+                val fallback = FALLBACK_EQ_PRESETS.getOrNull(presetIndex.toInt()) ?: return
+                val levels = fallback.second.toList()
+                for (i in levels.indices) {
+                    val adjusted = if (i <= 1 && bassBoostOffset != 0.toShort()) {
+                        (levels[i] + bassBoostOffset).coerceIn(-1500, 1500).toShort()
+                    } else {
+                        levels[i]
+                    }
+                    musicService?.setEqBandLevel(i.toShort(), adjusted)
+                }
+                eqBandLevels = levels
+                settings.eqBandLevels = eqBandLevels.joinToString(",")
+                activeEqPresetName = fallback.first
+                settings.activeEqPresetName = fallback.first
+                return
+            }
             musicService?.useEqPreset(presetIndex)
             val numBands = getEqNumberOfBands().toInt()
             val currentBands = mutableListOf<Short>()
@@ -1680,7 +1794,6 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     fun getAvailableAudioOutputDevices(): List<AudioDeviceOption> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return emptyList()
         val devices = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }
             .getOrNull() ?: return emptyList()
         return devices
@@ -1691,7 +1804,7 @@ class PlaybackManager private constructor(private val context: Context) {
                     dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     dev.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
                     dev.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                    dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET
             }
             .map { dev ->
                 val typeLabel = when (dev.type) {

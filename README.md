@@ -22,6 +22,12 @@
   </p>
 
   <p align="center">
+    <a href="https://ko-fi.com/Q5Q4MFTH6">
+      <img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-72a4f2?style=for-the-badge&logo=kofi&logoColor=white" alt="☕️ Buy me a coffee on Ko-fi">
+    </a>
+  </p>
+
+  <p align="center">
     <b>Music</b> (<i>Música</i> in Spanish) is an open-source, offline-first audiophile music player for Android (<code>GPL-3.0</code>) built with <b>Jetpack Compose</b>, <b>Material 3 Expressive</b>, <b>Media3 ExoPlayer 1.11.1</b>, bundled <b>FFmpeg</b>, and a <b>64-bit Float DSP</b> pipeline.<br>
     Maintained by <a href="https://github.com/azagramac"><b>@azagramac</b></a> on the UI foundation of <b>Lune (v1.5.7)</b> and audiophile routing concepts from <b>Twelve (LineageOS 24.0)</b>.
   </p>
@@ -63,13 +69,13 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ### Improvements Over Lune
 
-| Area | Lune `v1.5.7` | Music `v2.0.3` |
+| Area | Lune `v1.5.7` | Music `v2.1.0` |
 |---|---|---|
 | **Playback & Codecs** | `MediaPlayer` + device codecs only | Dual **Media3 ExoPlayer `1.11.1`** (true gapless) + bundled **FFmpeg & MIDI** (ALAC, DSD, AIFF, APE, WavPack, TrueHD, DTS) |
-| **Audio Output & DSP** | 5-band system EQ | **Bit-Perfect USB DAC** & **32-bit Float** output + **64-bit Float DSP** (10-band ISO EQ, 9 AutoEQ presets, `tanh` limiter, BS2B Crossfeed, TPDF dither) |
+| **Audio Output & DSP** | 5-band system EQ | **Bit-Perfect USB DAC** & **32-bit Float** output + **64-bit Float DSP** (10-band ISO EQ, 9 AutoEQ presets, 5-band EQ/Extra Bass DSP fallback, `tanh` limiter, BS2B Crossfeed, TPDF dither) |
 | **Signal & Hardware** | Static `HI-FI`/`HI-RES` tag | Live **Signal Path** inspector, real-time **Bluetooth A2DP codec** telemetry (`LDAC`, `LHDC`, `aptX HD`), and **Nothing Phone Glyph** |
 | **Streaming & Car** | Local files only; basic Auto tree | **Subsonic / Navidrome**, **Jellyfin** & **Ampache** (`format=raw` + offline cache), **Scrobbling**, full **Android Auto** covers/badges/voice, and `.cue` sheets |
-| **Security & Quality** | Plain-text prefs; minimal tests | Optional **AES-256-GCM + Android Keystore** vault with biometric gate, public-HTTP blocking, **47 JVM unit tests**, and **Android Lint CI** |
+| **Security & Quality** | Plain-text prefs; minimal tests | Optional **AES-256-GCM + Android Keystore** vault with biometric gate, uniform **CleartextGuard** (ExoPlayer/Coil/OkHttp), **47 JVM unit tests**, and **0 Android Lint errors / 0 Compose hints** |
 
 ---
 
@@ -79,7 +85,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 - **True Gapless, Crossfade & Automix:** Dual Media3 ExoPlayer engine delivering sample-accurate gapless album transitions alongside smooth customizable crossfade and automix ramps.
 - **Hi-Res & Lossless Ready (Bundled FFmpeg):** Plays `FLAC`, `ALAC`, `WAV`, `AIFF`, `DSD` (`.dsf`/`.dff`), `APE`, `WavPack`, `WMA`, `TrueHD`, `AC-3`/`E-AC-3`, `DTS`, `MP3`, `AAC`, `Opus`, `Vorbis`, and `MIDI` out of the box—no external codec packs needed.
 - **Bit-Perfect USB DAC & 32-Bit Float Output:** Direct exclusive mixer routing (`MIXER_BEHAVIOR_BIT_PERFECT`) for USB DACs and wired headphones on Android 14–16, with pure stereo output untouched by system spatializers.
-- **64-Bit Float Equalizer & DSP:** Expressive 10-band ISO Parametric EQ, **9 built-in AutoEQ presets** (*Harman Over-Ear/IEM*, *Nothing Ear*, *Warm Audiophile*, *Car/Android Auto*, etc.), automatic headroom anti-clipping limiter, 3 **BS2B headphone crossfeed** profiles, 16-bit TPDF dithering, stereo balance, and Volume Boost with safety warnings.
+- **64-Bit Float Equalizer & DSP:** Expressive 10-band ISO Parametric EQ, **9 built-in AutoEQ presets** (*Harman Over-Ear/IEM*, *Nothing Ear*, *Warm Audiophile*, *Car/Android Auto*, etc.), 5-band Graphic Equalizer & independent Extra Bass with automatic **64-bit Float DSP fallback** when system AudioFX is unavailable, automatic headroom anti-clipping limiter, 3 **BS2B headphone crossfeed** profiles, 16-bit TPDF dithering, stereo balance, and Volume Boost with safety warnings.
 - **Live Signal Path & Bluetooth Telemetry:** Inspect your exact `Source → DSP → Output` chain in real time and see active Bluetooth codecs (`LDAC`, `LHDC`, `aptX HD/Adaptive`, `LC3`, `AAC`, `SBC`) with live lossy-link warnings directly on the player.
 
 ### 🎨 Design, Lyrics & Personalization
@@ -99,7 +105,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 ### 🔒 Privacy & Security First
 - **100% Offline by Default, Zero Trackers:** No ads, no analytics, no crash telemetry, and no cloud accounts. Network access is used strictly when you configure a self-hosted server or scrobbling.
 - **Encrypted Credential Vault:** Optional **AES-256-GCM** encryption for server passwords and scrobbling tokens with transparent **Android Keystore** runtime unlock (so Jellyfin and Android Auto work seamlessly on startup) plus **fingerprint / face unlock** protecting server edits, security settings, and backups.
-- **Network Protection:** Blocks unencrypted public HTTP connections automatically while keeping local LAN/VPN NAS servers supported with clear warnings.
+- **Network & IPC Protection:** Blocks unencrypted public HTTP connections uniformly across OkHttp, ExoPlayer, Coil, and `ArtworkContentProvider` (while keeping local LAN/VPN NAS servers supported with clear warnings), restricts local `MusicBinder` IPC to same-UID callers, and uses `OutlinedSecureTextField` for password inputs.
 
 > Want the engineering deep dive? See [`docs/AUDIO-ENGINE.md`](docs/AUDIO-ENGINE.md), [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md), and [`docs/SECURITY.md`](docs/SECURITY.md).
 
@@ -143,21 +149,22 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 
 | Document | Contents |
 |---|---|
-| **[Architecture](docs/ARCHITECTURE.md)** | Package layout (112 Kotlin files), layer diagram, playback/state flow, Room 3 (`v8`), domain settings stores, manifest components, dependencies |
-| **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP, Direct Bit-Perfect USB routing, Signal Path, Bluetooth A2DP inspector |
-| **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, BiometricPrompt sensitive-action gate, `CleartextGuardInterceptor`, permissions & hardening |
+| **[Architecture](docs/ARCHITECTURE.md)** | Package layout (117 Kotlin files), layer diagram, `AppContainer` DI, `PlaybackUiState` (`StateFlow`), Room 3 (`v8`), domain settings stores, manifest components, dependencies |
+| **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP & AudioFX fallback, Direct Bit-Perfect USB routing, Signal Path, Bluetooth A2DP inspector |
+| **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, BiometricPrompt sensitive-action gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Glyph |
-| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI, 47 JVM unit tests (12 suites), `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 47 JVM unit tests (12 suites), `SafeExecution` error policy, and GitHub Actions release pipeline |
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.0.3`) |
+| **[Upgrade Guide (v2.1.0)](docs/UPGRADE-2.1.0.md)** | Complete `v2.0.3 → v2.1.0` upgrade summary, compatibility matrix, audio/security/architecture changes, and release checklist |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.1.0`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.0.3`** (`versionCode = 19`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
-- **Next Architectural Milestones**: Package reorganization (`playback/`, `library/`, `widget/`) + lightweight DI container (Phase 4), decomposition of monolithic playback/UI files (Phase 5), and Navigation Compose consolidation for settings (Phase 6).
+- **Current Release**: **`v2.1.0`** (`versionCode = 20`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Next Architectural Milestones**: Consolidate secondary settings/customization Activities into Navigation Compose (Phase 6) and complete remaining Lint resource/accessibility cleanups.
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.
 

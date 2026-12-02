@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
@@ -290,12 +291,14 @@
             android:label="@string/music_providers"
             android:theme="@style/Theme.Music" />
 
+        <!-- Exported for Android Auto, Bluetooth AVRCP, and SystemUI media sessions; callers validated in onConnect() -->
         <service
             android:name=".tools.MusicService"
             android:enabled="true"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
-            android:stopWithTask="false">
+            android:stopWithTask="false"
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <action android:name="androidx.media3.session.MediaLibraryService" />
@@ -346,11 +349,13 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
+        <!-- Exported read-only for Android Auto artwork; path regex and caller allowlist enforced in openFile() -->
         <provider
             android:name=".tools.ArtworkContentProvider"
             android:authorities="dev.azagra.music.artwork"
             android:exported="true"
-            android:grantUriPermissions="true" />
+            android:grantUriPermissions="true"
+            tools:ignore="ExportedContentProvider" />
 
         <meta-data
             android:name="com.google.android.gms.car.application"

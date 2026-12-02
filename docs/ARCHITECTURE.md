@@ -1,6 +1,6 @@
 # Architecture Music
 
-This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.0.3`, `versionCode = 19`, **112 main Kotlin source files**).
+This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.1.0`, `versionCode = 20`, **117 main Kotlin source files**).
 
 ---
 
@@ -78,12 +78,35 @@ dev.azagra.music/
 │   ├── OutputConfigurationUtils.kt
 │   ├── ParametricEqPresets.kt
 │   └── ReverbEffect.kt
-├── core/                           # Cross-cutting error-handling & execution policies
+├── core/                           # Lightweight DI container, error-handling, app icon & changelog utilities
+│   ├── AppContainer.kt
+│   ├── AppIconManager.kt
+│   ├── ChangelogManager.kt
 │   └── SafeExecution.kt
 ├── data/                           # Room 3 SQLite database (v8), entities & DAOs
 │   └── MusicDatabase.kt
 ├── hardware/                       # Optional hardware integrations
 │   └── NothingGlyphController.kt
+├── library/                        # MediaStore scanner, CUE parser, metadata, covers, lyrics & playlist backups
+│   ├── AudioThumbnailFetcher.kt
+│   ├── CategoryCoverManager.kt
+│   ├── CharsetUtils.kt
+│   ├── CueSheetParser.kt
+│   ├── ImageAnalyzer.kt
+│   ├── LyricsStorageManager.kt
+│   ├── MetadataManager.kt
+│   ├── MusicProvider.kt
+│   ├── PlaylistBackupManager.kt
+│   ├── PlaylistCoverManager.kt
+│   └── SongResolver.kt
+├── playback/                       # MusicService delegates, reactive UI state, queue, persistence & adapter
+│   ├── AndroidAutoBrowseDelegate.kt
+│   ├── AudioRoutingController.kt
+│   ├── MusicAudioPlayerAdapter.kt
+│   ├── PlaybackNotificationController.kt
+│   ├── PlaybackStateSaver.kt
+│   ├── PlaybackUiState.kt
+│   └── QueueManager.kt
 ├── providers/                      # Self-hosted streaming clients, shared OkHttp pool, SimpleCache & scrobbling
 │   ├── AmpacheClient.kt
 │   ├── JellyfinClient.kt
@@ -105,29 +128,13 @@ dev.azagra.music/
 │   ├── LibrarySettingsStore.kt
 │   ├── ScrobbleSettingsStore.kt
 │   └── WidgetSettingsStore.kt
-├── tools/                          # MediaLibraryService, playback coordinator, scanner, CUE parser, icons & widgets
-│   ├── AppIconManager.kt
+├── tools/                          # Manifest entry points (service, widget, artwork) & core facades
 │   ├── ArtworkContentProvider.kt
-│   ├── AudioThumbnailFetcher.kt
-│   ├── CategoryCoverManager.kt
-│   ├── ChangelogManager.kt
-│   ├── CharsetUtils.kt
-│   ├── CueSheetParser.kt
-│   ├── ImageAnalyzer.kt
-│   ├── LyricsStorageManager.kt
-│   ├── MetadataManager.kt
-│   ├── MusicAudioPlayerAdapter.kt
-│   ├── MusicProvider.kt
 │   ├── MusicService.kt
 │   ├── MusicWidgetProvider.kt
 │   ├── PlaybackManager.kt
-│   ├── PlaybackStateSaver.kt
-│   ├── PlaylistBackupManager.kt
-│   ├── PlaylistCoverManager.kt
 │   ├── SettingsManager.kt
-│   ├── Song.kt
-│   ├── SongResolver.kt
-│   └── playlist/QueueManager.kt
+│   └── Song.kt
 └── ui/                             # Jetpack Compose + Material 3 Expressive presentation layer
     ├── activities/                 # Host & settings/customization Activities
     ├── components/                 # SharedComponents.kt & FastScrollbar.kt
@@ -237,7 +244,8 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 
 - **No silent failures (`SafeExecution`)**: All 35 `!!` operators and 44 empty `catch` blocks have been eliminated in favor of null-safe idioms and `runSafeCatching` / `runSafeUnit`, which always rethrow `CancellationException` and JVM `Error`s.
 - **Deterministic single-ABI builds**: Targeting `arm64-v8a` with R8, resource shrinking, and ART Baseline Profiles keeps the bundled-FFmpeg APK around ~14 MB with fast cold starts.
-- **Upcoming P2 architectural roadmap (`v2.1.0`)**:
-  - **Phase 4**: Reorganize `tools/` into `playback/`, `library/`, and `widget/` + introduce a lightweight DI container.
-  - **Phase 5**: Decompose monolithic files (`MusicService`, `PlaybackManager`, `MainActivity`, `PlayerComponents`, `BottomSheets`).
-  - **Phase 6**: Consolidate secondary settings Activities into Navigation Compose and evaluate Coil 3 migration.
+- **Completed architectural milestones (`v2.1.0`)**:
+  - **Phase 4**: Reorganized 16 pure classes out of `tools/` into `playback/`, `library/`, and `core/` while preserving manifest entry points.
+  - **Phase 5**: Extracted `AndroidAutoBrowseDelegate`, `AudioRoutingController`, and `PlaybackNotificationController` from `MusicService`, introduced `AppContainer` DI, and added `@Immutable` `PlaybackUiState` (`StateFlow`).
+- **Upcoming architectural roadmap (`v2.2.0`)**:
+  - **Phase 6**: Consolidate secondary settings/customization Activities into Navigation Compose (keeping `MainActivity`, `QuickPlayerActivity`, and `EqualizerActivity` independent) and finish remaining Lint resource/a11y cleanups.

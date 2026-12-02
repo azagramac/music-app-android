@@ -17,21 +17,19 @@ class ReverbEffect {
         release(isSecondary)
         currentPreset = preset
         try {
-            if (Build.VERSION.SDK_INT >= 31) {
-                try {
-                    val r = EnvironmentalReverb(0, sessionId).apply {
-                        applyPreset(preset)
-                        enabled = preset != 0
-                    }
-                    if (isSecondary) {
-                        secondaryReverb = r
-                    } else {
-                        reverb = r
-                    }
-                    return
-                } catch (t: Throwable) {
-                    Log.w(tag, "EnvironmentalReverb not supported, falling back to PresetReverb: ${t.message}")
+            try {
+                val r = EnvironmentalReverb(0, sessionId).apply {
+                    applyPreset(preset)
+                    enabled = preset != 0
                 }
+                if (isSecondary) {
+                    secondaryReverb = r
+                } else {
+                    reverb = r
+                }
+                return
+            } catch (t: Throwable) {
+                Log.w(tag, "EnvironmentalReverb not supported, falling back to PresetReverb: ${t.message}")
             }
             val r = PresetReverb(0, sessionId).apply {
                 setPreset(preset.toShort())
@@ -43,7 +41,7 @@ class ReverbEffect {
                 reverbLegacy = r
             }
         } catch (t: Throwable) {
-            Log.e(tag, "Failed to create reverb effect", t)
+            Log.w(tag, "Reverb effect unavailable on this device (${t.message})")
         }
     }
 
@@ -51,28 +49,25 @@ class ReverbEffect {
         try {
             currentPreset = preset
             val enabled = preset != 0
-            if (Build.VERSION.SDK_INT >= 31) {
-                reverb?.let {
-                    if (!enabled) it.enabled = false
-                    if (preset != 0) it.applyPreset(preset)
-                    if (enabled) it.enabled = true
-                }
-                secondaryReverb?.let {
-                    if (!enabled) it.enabled = false
-                    if (preset != 0) it.applyPreset(preset)
-                    if (enabled) it.enabled = true
-                }
-            } else {
-                reverbLegacy?.let {
-                    if (!enabled) it.enabled = false
-                    it.setPreset(preset.toShort())
-                    if (enabled) it.enabled = true
-                }
-                secondaryReverbLegacy?.let {
-                    if (!enabled) it.enabled = false
-                    it.setPreset(preset.toShort())
-                    if (enabled) it.enabled = true
-                }
+            reverb?.let {
+                if (!enabled) it.enabled = false
+                if (preset != 0) it.applyPreset(preset)
+                if (enabled) it.enabled = true
+            }
+            secondaryReverb?.let {
+                if (!enabled) it.enabled = false
+                if (preset != 0) it.applyPreset(preset)
+                if (enabled) it.enabled = true
+            }
+            reverbLegacy?.let {
+                if (!enabled) it.enabled = false
+                it.setPreset(preset.toShort())
+                if (enabled) it.enabled = true
+            }
+            secondaryReverbLegacy?.let {
+                if (!enabled) it.enabled = false
+                it.setPreset(preset.toShort())
+                if (enabled) it.enabled = true
             }
         } catch (t: Throwable) {
             Log.e(tag, "Failed to set reverb preset", t)
@@ -128,15 +123,12 @@ class ReverbEffect {
 
     fun handover() {
         try {
-            if (Build.VERSION.SDK_INT >= 31) {
-                reverb?.release()
-                reverb = secondaryReverb
-                secondaryReverb = null
-            } else {
-                reverbLegacy?.release()
-                reverbLegacy = secondaryReverbLegacy
-                secondaryReverbLegacy = null
-            }
+            reverb?.release()
+            reverb = secondaryReverb
+            secondaryReverb = null
+            reverbLegacy?.release()
+            reverbLegacy = secondaryReverbLegacy
+            secondaryReverbLegacy = null
         } catch (t: Throwable) {
             t.printStackTrace()
         }

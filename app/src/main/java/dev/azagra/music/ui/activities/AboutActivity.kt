@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -777,6 +778,7 @@ fun DonateDialog(
     currentSong: Song? = null
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val song = currentSong ?: remember { PlaybackManager.getInstance(context).currentSong }
     val blurColors = rememberBlurSheetColors(song)
@@ -1021,7 +1023,7 @@ fun DonateDialog(
                                             IconButton(
                                                 onClick = {
                                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                    val clip = ClipData.newPlainText("Tron Address", context.getString(R.string.tron_address))
+                                                    val clip = ClipData.newPlainText("Tron Address", resources.getString(R.string.tron_address))
                                                     clipboard.setPrimaryClip(clip)
                                                     Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                                                 },

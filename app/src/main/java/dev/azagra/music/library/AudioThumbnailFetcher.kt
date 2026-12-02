@@ -1,4 +1,4 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
 import android.content.ContentUris
 import android.content.Context
@@ -25,7 +25,7 @@ class AudioThumbnailFetcher(
 
     override suspend fun fetch(): FetchResult? {
         // 1. Try modern ContentResolver.loadThumbnail (fast, system-cached, per-song correct)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.scheme == "content") {
+        if (uri.scheme == "content") {
             val thumbnail = runCatching {
                 val width = options.size.width.pxOrElse { 1024 }
                 val height = options.size.height.pxOrElse { 1024 }
