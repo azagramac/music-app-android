@@ -1,6 +1,5 @@
 package dev.azagra.music.ui.activities
 import androidx.core.net.toUri
-import dev.azagra.music.BuildConfig
 
 import android.os.Bundle
 import dev.azagra.music.core.runSafeUnit

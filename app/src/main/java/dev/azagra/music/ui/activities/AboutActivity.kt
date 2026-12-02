@@ -1,6 +1,5 @@
 package dev.azagra.music.ui.activities
 
-import dev.azagra.music.BuildConfig
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
