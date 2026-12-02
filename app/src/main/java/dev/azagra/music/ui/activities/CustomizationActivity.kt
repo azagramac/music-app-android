@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -153,6 +154,7 @@ fun CustomizationScreen(
     onCinematicChanged: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong
     val isDarkTheme = when (settingsManager.themeMode) {
@@ -248,7 +250,7 @@ fun CustomizationScreen(
                 appIconKey = newIcon
                 AppIconManager.applyAppIcon(context, newIcon)
                 showAppIconDialog = false
-                Toast.makeText(context, context.getString(R.string.app_icon_applied), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.app_icon_applied), Toast.LENGTH_SHORT).show()
             }
         )
     }

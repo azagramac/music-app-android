@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,6 +95,7 @@ class AudioSettingsActivity : AppCompatActivity() {
 @Composable
 fun AudioSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong
@@ -316,7 +318,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     OutlinedButton(
                         onClick = {
                             playbackManager.clearRemoteAudioCache()
-                            Toast.makeText(context, context.getString(R.string.remote_cache_cleared), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.remote_cache_cleared), Toast.LENGTH_SHORT).show()
                             showRemoteCacheDialog = false
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -356,7 +358,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     showScrobbleUnlock = false
                     ProvidersManager.getInstance(context).reloadFromVault()
                     playbackManager.refreshCredentialsFromVault()
-                    Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
                 },
                 onDismiss = { showScrobbleUnlock = false },
             )
@@ -511,7 +513,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                                     isLoggingIn = false
                                     res.onSuccess { sessionKey ->
                                         playbackManager.saveLastFmSession(lfmApiKey, secretStr, lfmUser, sessionKey)
-                                        Toast.makeText(context, context.getString(R.string.lastfm_connected_as, lfmUser), Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, resources.getString(R.string.lastfm_connected_as, lfmUser), Toast.LENGTH_SHORT).show()
                                     }.onFailure { err ->
                                         Toast.makeText(context, err.message ?: "Error", Toast.LENGTH_SHORT).show()
                                     }

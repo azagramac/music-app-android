@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -92,6 +93,7 @@ fun SongOptionsBottomSheet(
     onHideClick: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val isPlayingOrLoaded = playbackManager.currentSong != null
     val targetSong = playbackManager.currentSong ?: song
@@ -235,7 +237,7 @@ fun SongOptionsBottomSheet(
                             modifier = Modifier.clickable {
                                 onDismiss()
                                 playbackManager.playNext(song)
-                                Toast.makeText(context, context.getString(R.string.play_next) + ": ${song.title}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.play_next) + ": ${song.title}", Toast.LENGTH_SHORT).show()
                             }
                         ) {
                             Text(stringResource(R.string.play_next), color = blurColors.textColor)
@@ -351,7 +353,7 @@ fun SongOptionsBottomSheet(
                                     playbackManager.playNextFromService(startPlayback = playbackManager.isPlaying)
                                 }
                                 playbackManager.removeFromQueue(song.id)
-                                Toast.makeText(context, context.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, resources.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
                             }
                         }
                     ) {
@@ -870,6 +872,7 @@ fun QueueBottomSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val musicViewModel: MusicViewModel = viewModel()
     val currentSong = playbackManager.currentSong
     val blurColors = rememberBlurSheetColors(currentSong)
@@ -955,7 +958,7 @@ fun QueueBottomSheet(
                             playbackManager.updateSongMetadata(updatedSong)
                         }
                         showEditSheet = false
-                        Toast.makeText(context, context.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
                     }
                 )
             },
@@ -976,7 +979,7 @@ fun QueueBottomSheet(
                             coverUrl = updatedCoverUri?.toString() ?: selectedOptionsSong.coverUrl
                         )
                         playbackManager.updateSongMetadata(updatedSong)
-                        Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
                         showEditSheet = false
                     }
                 )
@@ -1291,6 +1294,7 @@ fun PlayerOptionsBottomSheet(
     val currentSong = playbackManager.currentSong
     val blurColors = rememberBlurSheetColors(currentSong)
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -1711,7 +1715,7 @@ fun PlayerOptionsBottomSheet(
                                             putExtra(android.content.Intent.EXTRA_STREAM, song.uri)
                                             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
-                                        context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.option_share)))
+                                        context.startActivity(android.content.Intent.createChooser(shareIntent, resources.getString(R.string.option_share)))
                                     } catch (e: Exception) {
                                         e.printStackTrace()
                                     }
@@ -2784,6 +2788,7 @@ fun AudioDetailsBottomSheet(
 ) {
     val blurColors = rememberBlurSheetColors(song)
     val context = LocalContext.current
+    val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val activeConfig = outputConfiguration ?: playbackManager.outputConfiguration
 
@@ -3025,7 +3030,7 @@ fun AudioDetailsBottomSheet(
                                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                                     val clip = android.content.ClipData.newPlainText("Path", pathOrUri)
                                     cm?.setPrimaryClip(clip)
-                                    Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.copied), Toast.LENGTH_SHORT).show()
                                 }
                             )
                         }

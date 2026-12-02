@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +93,7 @@ fun FontCustomizationScreen(
     settingsManager: SettingsManager
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val currentSong = playbackManager.currentSong
@@ -147,17 +149,17 @@ fun FontCustomizationScreen(
                             settingsManager.fontType = "custom"
                             settingsManager.customFontFileName = targetName
                             importedFonts = settingsManager.getImportedFonts()
-                            Toast.makeText(context, context.getString(R.string.font_import_success), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.font_import_success), Toast.LENGTH_SHORT).show()
                         }
                     } else {
                         tempFile.delete()
                         withContext(Dispatchers.Main) {
-                            Toast.makeText(context, context.getString(R.string.font_import_invalid), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.font_import_invalid), Toast.LENGTH_SHORT).show()
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.font_import_invalid), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, resources.getString(R.string.font_import_invalid), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -418,7 +420,7 @@ fun FontCustomizationScreen(
                         val deleted = settingsManager.deleteImportedFont(target.name)
                         if (deleted) {
                             importedFonts = settingsManager.getImportedFonts()
-                            Toast.makeText(context, context.getString(R.string.font_deleted), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.font_deleted), Toast.LENGTH_SHORT).show()
                         }
                         fontToDelete = null
                     }

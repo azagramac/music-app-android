@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.input.TextObfuscationMode
@@ -89,6 +90,7 @@ class ProvidersActivity : AppCompatActivity() {
 @Composable
 fun ProvidersScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val providersManager = remember { ProvidersManager.getInstance(context) }
@@ -137,7 +139,7 @@ fun ProvidersScreen(onBack: () -> Unit) {
                 showUnlockDialog = false
                 providersManager.reloadFromVault()
                 playbackManager.refreshCredentialsFromVault()
-                Toast.makeText(context, context.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.vault_unlocked_toast), Toast.LENGTH_SHORT).show()
                 val action = pendingSensitiveAction
                 pendingSensitiveAction = null
                 action?.invoke()
@@ -412,6 +414,7 @@ private fun RemoteServerEditorDialog(
     onSave: (RemoteProviderConfig) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var selectedType by remember { mutableStateOf(initial?.type ?: ProviderType.SUBSONIC) }
     var name by remember { mutableStateOf(initial?.name ?: "") }
@@ -614,7 +617,7 @@ private fun RemoteServerEditorDialog(
                         onClick = {
                             scope.launch {
                                 isTesting = true
-                                testStatus = context.getString(R.string.testing_connection)
+                                testStatus = resources.getString(R.string.testing_connection)
                                 val candidate = RemoteProviderConfig(
                                     id = initial?.id ?: java.util.UUID.randomUUID().toString(),
                                     type = selectedType,
@@ -627,8 +630,8 @@ private fun RemoteServerEditorDialog(
                                 val res = RemoteLibraryRepository.testConnection(context, candidate)
                                 isTesting = false
                                 testStatus = res.fold(
-                                    onSuccess = { info -> context.getString(R.string.connection_ok, info) },
-                                    onFailure = { err -> context.getString(R.string.connection_failed, err.message ?: "Error") }
+                                    onSuccess = { info -> resources.getString(R.string.connection_ok, info) },
+                                    onFailure = { err -> resources.getString(R.string.connection_failed, err.message ?: "Error") }
                                 )
                             }
                         },

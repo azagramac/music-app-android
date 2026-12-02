@@ -33,6 +33,7 @@ import dev.azagra.music.ui.components.FastScrollbar
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -268,6 +269,7 @@ class MainActivity : AppCompatActivity() {
         )
         setContent {
             val context = LocalContext.current
+            val resources = LocalResources.current
             val settingsManager = SettingsManager.getInstance(context)
             val musicViewModel: MusicViewModel = viewModel()
             val playbackManager = remember { PlaybackManager.getInstance(context) }
@@ -326,7 +328,7 @@ class MainActivity : AppCompatActivity() {
 
             LaunchedEffect(musicViewModel.providerError) {
                 musicViewModel.providerError?.let { err ->
-                    Toast.makeText(context, context.getString(R.string.connection_failed, err), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, resources.getString(R.string.connection_failed, err), Toast.LENGTH_LONG).show()
                     musicViewModel.dismissProviderError()
                 }
             }
@@ -458,7 +460,7 @@ class MainActivity : AppCompatActivity() {
                 val granted = essentialPermissions.all { permissions[it] == true }
                 hasPermission = granted
                 if (granted) musicViewModel.loadSongs()
-                else Toast.makeText(context, context.getString(R.string.permission_required), Toast.LENGTH_SHORT).show()
+                else Toast.makeText(context, resources.getString(R.string.permission_required), Toast.LENGTH_SHORT).show()
             }
 
             val recordAudioLauncher = rememberLauncherForActivityResult(
@@ -714,6 +716,7 @@ fun MainScreen(
     onRequestAudioPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomPadding = if (currentSong != null && !settingsManager.isMiniPlayerMinimized) {
         bottomInset + 160.dp
@@ -775,7 +778,7 @@ fun MainScreen(
                 musicViewModel.confirmDeleteAfterPermission(song) {
                     coroutineScope.launch {
                         snackbarHostState.showSnackbar(
-                            message = context.getString(R.string.song_deleted),
+                            message = resources.getString(R.string.song_deleted),
                             duration = SnackbarDuration.Short
                         )
                     }
@@ -2965,7 +2968,7 @@ fun MainScreen(
                                 playbackManager.updateSongMetadata(updatedSong)
                                 onCurrentSongChange(updatedSong)
                             }
-                            Toast.makeText(context, context.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.info_restored), Toast.LENGTH_SHORT).show()
                             showEditSheet = false
                         }
                     )
@@ -2984,7 +2987,7 @@ fun MainScreen(
                                 playbackManager.updateSongMetadata(updatedSong)
                                 onCurrentSongChange(updatedSong)
                             }
-                            Toast.makeText(context, context.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
                             showEditSheet = false
                         }
                     )
@@ -3145,7 +3148,7 @@ fun MainScreen(
                                             playbackManager.removeFromQueue(song.id)
                                             coroutineScope.launch {
                                                 snackbarHostState.showSnackbar(
-                                                    message = context.getString(R.string.song_deleted),
+                                                    message = resources.getString(R.string.song_deleted),
                                                     duration = SnackbarDuration.Short
                                                 )
                                             }
@@ -3232,7 +3235,7 @@ fun MainScreen(
                                     }
                                     playbackManager.removeFromQueue(song.id)
                                     settingsManager.hideSong(song)
-                                    Toast.makeText(context, context.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, resources.getString(R.string.song_hidden_success), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.bounceClick()
                             ) {
