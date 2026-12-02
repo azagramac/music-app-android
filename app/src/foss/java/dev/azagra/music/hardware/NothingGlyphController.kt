@@ -31,6 +31,6 @@ class NothingGlyphController(context: Context) {
             enabled: Boolean,
             suppressedByAndroidAuto: Boolean,
             isPlaying: Boolean,
-        ): Boolean = false
+        ): Boolean = enabled && !suppressedByAndroidAuto && isPlaying
     }
 }
