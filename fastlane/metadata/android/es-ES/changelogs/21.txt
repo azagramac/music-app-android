@@ -1,0 +1,3 @@
+- Añadidos flavors full y foss: la variante foss excluye el SDK propietario Nothing Glyph mediante un stub no-op para compilar 100% desde fuentes libres en F-Droid.
+- Firma de release condicional (-PrequireReleaseSigning=true), JitPack restringido solo a com.github.philburk y workflow CI independiente de verificación F-Droid FOSS.
+- Changelogs Fastlane unificados, capturas localizadas añadidas y erratas en español corregidas.

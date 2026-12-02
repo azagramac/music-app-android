@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.1.1] — `versionCode 21`
+
+### Added
+- **F-Droid `foss` Flavor & `full` Flavor Isolation**: Split Gradle `distribution` flavors into `full` (GitHub Releases with Nothing Glyph SDK) and `foss` (100% FOSS build with no-op `NothingGlyphController` stub, no `glyph-matrix-sdk-2.0.aar`, and `BuildConfig.HAS_NOTHING_GLYPH` UI gating).
+- **Dedicated F-Droid FOSS CI Workflow (`.github/workflows/fdroid-check.yml`)**: Automatically strips the proprietary AAR, runs all 47 JVM unit tests on `foss`, builds an unsigned `:app:assembleFossRelease` APK without keystore, and audits the merged manifest via `aapt2`.
+- **F-Droid Documentation & Store Assets**: Added [`docs/FDROID.md`](docs/FDROID.md) with the `fdroiddata` recipe and localized screenshots under `fastlane/metadata/android/{en-US,es-ES}/images/phoneScreenshots/`.
+
+### Changed
+- **Conditional Release Signing & Repository Scoping**: Release signing fail-fast now activates via `-PrequireReleaseSigning=true` (enabling unsigned F-Droid builds), and `jitpack.io` is scoped exclusively to `com.github.philburk` (transitive `jsyn` dependency of `media3-exoplayer-midi`).
+- **Unified Fastlane Changelogs**: Consolidated `en-US/changelog/` into `en-US/changelogs/` and added Lune/Twelve attribution to store descriptions.
+
+### Fixed
+- **Spanish UI Typos**: Fixed `haptic_vibration` («Vibración háptica») and `author_fork_desc` («mantenido y desarrollado por») in `values-es/strings.xml`.
+
+---
+
 ## [2.1.0] — `versionCode 20`
 
 ### Added
