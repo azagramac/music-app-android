@@ -158,7 +158,7 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 
 - **Current Release**: **`v2.0.3`** (`versionCode = 19`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Next Architectural Milestones**: Package reorganization (`playback/`, `library/`, `widget/`) + lightweight DI container (Phase 4), decomposition of monolithic playback/UI files (Phase 5), and Navigation Compose consolidation for settings (Phase 6).
-- **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
+- **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.
 
 ### Acknowledgments & Credits
