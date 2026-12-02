@@ -46,6 +46,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Delegate extracted from [MusicService] owning the Android Auto & MediaLibrarySession
@@ -68,6 +69,7 @@ internal class AndroidAutoBrowseDelegate(
     private val onHandleMediaKeyEvent: (KeyEvent) -> Boolean,
 ) {
     private val appContext: Context = context.applicationContext
+    private val settingsManager: SettingsManager by lazy { SettingsManager.getInstance(appContext) }
 
     private val autoSearchCache = LinkedHashMap<String, List<MediaItem>>(16, 0.75f, true)
 
