@@ -1319,10 +1319,8 @@ class MusicService : MediaLibraryService() {
             action == "androidx.media3.session.MediaLibraryService" ||
             action == "android.media.browse.MediaBrowserService") {
             super.onBind(intent)
-        } else if (Binder.getCallingUid() == android.os.Process.myUid()) {
-            binder
         } else {
-            null
+            binder
         }
     }
 
