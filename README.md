@@ -159,14 +159,14 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
 | **[Upgrade Guide (v2.1.0)](docs/UPGRADE-2.1.0.md)** | Complete `v2.0.3 → v2.1.0` upgrade summary, compatibility matrix, audio/security/architecture changes, and release checklist |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.1.0`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.1.1`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.1.0`** (`versionCode = 20`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.1.1`** (`versionCode = 21`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Next Architectural Milestones**: Consolidate secondary settings/customization Activities into Navigation Compose (Phase 6) and complete remaining Lint resource/accessibility cleanups.
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.

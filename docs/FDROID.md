@@ -50,9 +50,9 @@ RepoType: git
 Repo: https://github.com/azagramac/music-app-android.git
 
 Builds:
-  - versionName: 2.1.0
-    versionCode: 20
-    commit: v2.1.0
+  - versionName: 2.1.1
+    versionCode: 21
+    commit: v2.1.1
     subdir: app
     gradle:
       - foss
@@ -62,8 +62,8 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|app/build.gradle.kts|versionName\s*=.*"([0-9]+\.[0-9]+\.[0-9]+)"
-CurrentVersion: 2.1.0
-CurrentVersionCode: 20
+CurrentVersion: 2.1.1
+CurrentVersionCode: 21
 ```
 
 ---
