@@ -1908,9 +1908,7 @@ class MusicService : MediaLibraryService() {
     } catch (_: Throwable) { 0 }
 
     fun getAudioSessionId(): Int = try {
-        if (isPlayerPrepared) {
-            exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET } ?: 0
-        } else 0
+        exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 } ?: 0
     } catch (_: Throwable) { 0 }
 
     fun setLooping(looping: Boolean) {

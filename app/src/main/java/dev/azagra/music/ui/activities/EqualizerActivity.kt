@@ -538,13 +538,14 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             stringResource(R.string.band_brilliance)
                         )
 
-                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying) {
+                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, isEnabled) {
                             playbackManager.refreshEqState()
-                            if (playbackManager.isPlaying) {
-                                while (playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) {
+                            if (playbackManager.currentSong != null || playbackManager.isPlaying) {
+                                var attempts = 0
+                                while ((playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) && attempts < 15) {
                                     delay(200)
                                     playbackManager.refreshEqState()
-                                    if (playbackManager.eqBandsCount > 0 && playbackManager.eqBandsRange != null) break
+                                    attempts++
                                 }
                             }
                         }
@@ -563,7 +564,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     color = if (isEnabled) textColor else textSecondaryColor
                                 )
                                 Text(
-                                    text = if (isEnabled) stringResource(R.string.cd_activate_eq) else stringResource(R.string.option_repeat_off),
+                                    text = if (isEnabled) stringResource(R.string.cd_activate_eq) else stringResource(R.string.disabled),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = textSecondaryColor
                                 )
@@ -785,13 +786,12 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     stringResource(R.string.bass_label),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isEnabled) textColor else textSecondaryColor
+                                    color = textColor
                                 )
                             }
                             BouncySwitch(
                                 checked = playbackManager.isBassBoostEnabled,
                                 onCheckedChange = { playbackManager.toggleBassBoost() },
-                                enabled = isEnabled,
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (playbackManager.isBassBoostEnabled) Icons.Default.Check else Icons.Default.Close,
