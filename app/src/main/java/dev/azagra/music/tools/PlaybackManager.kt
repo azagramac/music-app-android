@@ -436,6 +436,7 @@ class PlaybackManager private constructor(private val context: Context) {
                 isPlaying = svc.isPlaying()
                 stateRestored = true
                 svc.syncGaplessNextTrack()
+                refreshEqState()
             } else {
                 pendingRestoreSong?.let { song ->
                     try {
@@ -1322,6 +1323,7 @@ class PlaybackManager private constructor(private val context: Context) {
         isEqEnabled = !isEqEnabled
         settings.isEqEnabled = isEqEnabled
         musicService?.setEqEnabled(isEqEnabled)
+        refreshEqState()
         if (!isEqEnabled) {
             settings.lastEqPresetName = activeEqPresetName
             settings.lastEqBandLevels = eqBandLevels.joinToString(",")

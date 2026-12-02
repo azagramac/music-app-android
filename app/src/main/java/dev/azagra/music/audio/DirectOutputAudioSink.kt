@@ -93,6 +93,11 @@ class DirectOutputAudioSink(
     private var currentAudioTrack: AudioTrack? = null
     private var externalListener: AudioSink.Listener? = null
 
+    val activeAudioSessionId: Int
+        get() = runCatching {
+            (currentAudioTrack ?: audioTrack)?.audioSessionId?.takeIf { it > 0 } ?: 0
+        }.getOrDefault(0)
+
     private val proxyListener = object : AudioSink.Listener {
         override fun onPositionDiscontinuity() {
             externalListener?.onPositionDiscontinuity()

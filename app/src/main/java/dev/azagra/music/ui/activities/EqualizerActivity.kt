@@ -538,13 +538,15 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             stringResource(R.string.band_brilliance)
                         )
 
-                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying) {
+                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, playbackManager.isEqEnabled) {
                             playbackManager.refreshEqState()
-                            if (playbackManager.isPlaying) {
-                                while (playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) {
+                            if (playbackManager.currentSong != null || playbackManager.isPlaying) {
+                                var attempts = 0
+                                while ((playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) && attempts < 50) {
                                     delay(200)
                                     playbackManager.refreshEqState()
                                     if (playbackManager.eqBandsCount > 0 && playbackManager.eqBandsRange != null) break
+                                    attempts++
                                 }
                             }
                         }

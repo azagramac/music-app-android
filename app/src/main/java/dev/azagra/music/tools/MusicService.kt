@@ -141,6 +141,7 @@ class MusicService : MediaLibraryService() {
     private var crossfadeJob: Job? = null
     @Volatile private var isPlayerPrepared = false
     @Volatile private var isSecondaryPrepared = false
+    @Volatile private var primaryAudioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
     private var mediaSession: MediaLibrarySession? = null
     private val binder = MusicBinder()
     private val serviceExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -425,6 +426,9 @@ class MusicService : MediaLibraryService() {
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (exoPlayer !== player) return
+                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId > 0) {
+                    primaryAudioSessionId = audioSessionId
+                }
                 if (isPlayerPrepared && audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
                     setupAudioFx(audioSessionId, false)
                     openExternalAudioEffectSession(audioSessionId)
@@ -509,6 +513,11 @@ class MusicService : MediaLibraryService() {
             lastAppliedOffloadEnabled = offloadEnabled
         }
 
+        val generatedSessionId = runCatching {
+            audioManager.generateAudioSessionId().takeIf { it != AudioManager.ERROR && it > 0 }
+                ?: C.AUDIO_SESSION_ID_UNSET
+        }.getOrDefault(C.AUDIO_SESSION_ID_UNSET)
+
         val mediaSourceFactory = RemoteAudioCacheManager.buildMediaSourceFactory(applicationContext)
         return ExoPlayer.Builder(applicationContext)
             .setAudioAttributes(buildMedia3AudioAttributes(), false)
@@ -517,6 +526,12 @@ class MusicService : MediaLibraryService() {
             .setTrackSelector(trackSelector)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build().apply {
+                if (generatedSessionId != C.AUDIO_SESSION_ID_UNSET) {
+                    setAudioSessionId(generatedSessionId)
+                    if (!isSecondary) {
+                        primaryAudioSessionId = generatedSessionId
+                    }
+                }
                 skipSilenceEnabled = skipSilence
                 if (!isSecondary) {
                     attachPrimaryAnalyticsListener(this)
@@ -1171,7 +1186,7 @@ class MusicService : MediaLibraryService() {
             if (isSecondary) secondaryEqualizer = eq else equalizer = eq
             eq
         } catch (t: Throwable) {
-            t.printStackTrace()
+            Log.e("MusicService", "Failed to initialize Equalizer for sessionId=$sessionId", t)
             null
         }
     }
@@ -1472,6 +1487,7 @@ class MusicService : MediaLibraryService() {
 
     private fun releasePrimaryPlayer() {
         isPlayerPrepared = false
+        primaryAudioSessionId = C.AUDIO_SESSION_ID_UNSET
         closeExternalAudioEffectSession()
         currentInputFormat = null
         currentAudioTrackConfig = null
@@ -1815,8 +1831,11 @@ class MusicService : MediaLibraryService() {
                 // Sync balance from secondary to primary processor
                 primaryBalanceProcessor.setBalance(playbackManager.balance)
 
-                val newSessionId = exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 } ?: 0
+                val newSessionId = exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it > 0 }
+                    ?: primaryRenderersFactory?.getActiveAudioSessionId()?.takeIf { it > 0 }
+                    ?: 0
                 if (newSessionId != 0) {
+                    primaryAudioSessionId = newSessionId
                     setupAudioFx(newSessionId, false)
                     openExternalAudioEffectSession(newSessionId)
                     PlaybackManager.getInstance(applicationContext).startVisualizer()
@@ -2048,8 +2067,12 @@ class MusicService : MediaLibraryService() {
     } catch (_: Throwable) { 0 }
 
     fun getAudioSessionId(): Int = try {
-        if (isPlayerPrepared) {
-            exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET } ?: 0
+        val playerSession = exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it > 0 } ?: 0
+        if (playerSession != 0) return playerSession
+        val sinkSession = primaryRenderersFactory?.getActiveAudioSessionId()?.takeIf { it > 0 } ?: 0
+        if (sinkSession != 0) return sinkSession
+        if (exoPlayer != null) {
+            primaryAudioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it > 0 } ?: 0
         } else 0
     } catch (_: Throwable) { 0 }
 
