@@ -1,0 +1,77 @@
+# Quality Assurance, Testing & CI/CD
+
+This document describes the static analysis, automated testing, error-handling policies, dependency hygiene, and CI/CD release verification pipeline of **Music** (`dev.azagra.music`).
+
+---
+
+## 1. Static Analysis — Android Lint (`:app:lintRelease`)
+
+- **CI Execution**: Every run of [`.github/workflows/release.yml`](../.github/workflows/release.yml) executes `./gradlew :app:lintRelease --no-daemon` prior to assembling the release APK.
+- **Artifact Retention**: Both `app/build/reports/lint-results-release.html` and `app/build/reports/lint-results-release.xml` are uploaded as `android-lint-reports` (30-day retention) on every workflow run (`if: always()`).
+- **Configuration (`app/build.gradle.kts`)**:
+  - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
+  - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
+
+---
+
+## 2. Automated Unit Test Suites (`app/src/test/`)
+
+Run all **47 pure-JVM unit tests** across **12 test suites** locally or in CI:
+
+```bash
+./gradlew testDebugUnitTest
+```
+
+| Test Suite | Tests | Coverage Focus |
+|---|---:|---|
+| `tools/AndroidAutoSessionTest.kt` | 12 | Android Auto browse tree IDs, ES/EN voice search normalization, car-only Hi-Res/Hi-Fi subtitle badges, and `ArtworkContentProvider` URI generation |
+| `audio/HiResDspAudioProcessorTest.kt` | 6 | 64-bit Float biquad EQ filtering, zero-copy bypass (`NOT_SET`), Auto-Preamp + `tanh` soft limiter anti-clipping, BS2B crossfeed, and 16/24/32-bit PCM handling |
+| `core/SafeExecutionTest.kt` | 5 | `runSafeCatching` / `runSafeOrNull` / `runSafeOrDefault` warning logging and strict rethrow of `CancellationException` and JVM `Error`s |
+| `audio/OutputConfigurationUtilsTest.kt` | 4 | Signal Path classification (Bit-Perfect USB verdict, float transcoding, downsampling detection) and `DirectOutputAudioSink` reflection fallback |
+| `security/CredentialSecurityTest.kt` | 4 | AES-256-GCM + PBKDF2-HMAC-SHA256 round-trip, wrong-password & AAD rejection, and `NetworkSecurityHelper` cleartext policy |
+| `providers/AudioCodecAndProvidersTest.kt` | 3 | Container/codec inspection (ALAC vs AAC in `.m4a`, DSD/FLAC Hi-Res classification) and raw lossless stream URLs |
+| `providers/ScrobbleManagerTest.kt` | 3 | Scrobble thresholds (50% duration / 4-minute cap), metadata sanitization, and multi-target dispatch |
+| `settings/SettingsStoresTest.kt` | 3 | Domain store defaults, numeric clamping (`crossfeedMode`, `autoResumeDelaySeconds`, `nothingGlyphMode`, `remoteAudioCacheSizeMb`), sort fallbacks, and duration filtering |
+| `tools/CueSheetParserTest.kt` | 2 | Single-file `.cue` parsing, `INDEX 01` frame-to-millisecond math, `PERFORMER`, and `REM DISCNUMBER` |
+| `CharsetUtilsTest.kt` | 2 | BOM & legacy encoding detection (`UTF-8`, `Windows-1252`, `ISO-8859-1`) for `.lrc` and `.cue` files |
+| `WavMetadataTest.kt` | 2 | RIFF/WAV `LIST INFO` and embedded ID3v2 tag extraction |
+| `ExampleUnitTest.kt` | 1 | Base JUnit sanity check |
+
+---
+
+## 3. Code Quality & Error-Handling Standards
+
+- **Zero `!!` Non-Null Assertions**: All 35 `!!` operators in `app/src/main/java/` have been removed in favor of safe calls (`?.`), local `val` captures, and `getOrElse`.
+- **Zero Silent Empty Catches**: All 44 empty `catch (...Exception|Throwable) {}` blocks have been replaced with centralized [`SafeExecution.kt`](../app/src/main/java/dev/azagra/music/core/SafeExecution.kt) helpers (`runSafeCatching`, `runSafeOrNull`, `runSafeOrDefault`, `runSafeUnit`), which:
+  1. **Always rethrow `CancellationException`** (preserving structured coroutine cancellation) and JVM **`Error`s**.
+  2. **Log every caught failure** via `Log.w(tag, "$operation failed: ...")`.
+- **Native Resource Cleanup**: `MediaMetadataRetriever` and `MediaExtractor` instances are released inside `finally` blocks to prevent native descriptor leaks on malformed files.
+- **Lifecycle-Aware State Collection**: All Compose `StateFlow` collectors use `collectAsStateWithLifecycle()`.
+- **Service Coroutine Isolation**: `MusicService` runs background jobs on `SupervisorJob() + CoroutineExceptionHandler`.
+
+---
+
+## 4. CI/CD Pipeline (`.github/workflows/release.yml`)
+
+Triggered on `v*` Git tags or manual `workflow_dispatch`:
+
+1. **Environment Setup**: Full git history checkout (`fetch-depth: 0`), Temurin **JDK 21**, Gradle `9.8.2`, and Android SDK `platforms;android-37.1` + `build-tools;37.0.0`.
+2. **Release Keystore Decoding**: Decodes `KEYSTORE_BASE64` into `$RUNNER_TEMP/release.jks` (`chmod 600`) and validates key alias via `keytool`.
+3. **Android Lint**: Runs `:app:lintRelease --no-daemon` and uploads HTML/XML Lint reports.
+4. **Release Build & Signature Verification**:
+   - Runs `./gradlew assembleRelease --no-daemon -PappVersionName="<version>"` with R8 minification, resource shrinking, and ART Baseline Profiles.
+   - Verifies the signed `arm64-v8a` APK with `apksigner verify --print-certs`.
+   - Generates a `.sha256` checksum alongside the APK.
+5. **Channel Routing & Release Notes**:
+   - Builds commit-based release notes (`dist/RELEASE_NOTES.md`) directly from git history since the previous tag.
+   - **`develop` / non-main branches**: Publishes as **Pre-release** (`music-v<semver>-arm64-v8a-develop-<run>.apk`, `make_latest: false`).
+   - **`master` / `main` or stable `v*` tags**: Publishes as **Latest Release** (`music-v<semver>-arm64-v8a-release.apk`, `make_latest: true`).
+6. **Telegram Delivery & Cleanup**: Delivers the signed APK + release metadata to Telegram and wipes temporary keystore/dist artifacts (`if: always()`).
+
+---
+
+## 5. Dependency Hygiene
+
+- All library versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
+- Stable production tracks only (`Compose BOM 2026.11.01`, `Material 3 1.5.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.0`).
+- Zero network calls during Gradle build (`copyChangelogs` reads local `fastlane/` files; `dependenciesInfo { includeInApk = false }`).
