@@ -468,6 +468,18 @@ class PlaybackManager private constructor(private val context: Context) {
         private const val DEFAULT_EQ_BANDS_COUNT: Short = 5
         private val DEFAULT_EQ_BAND_RANGE = shortArrayOf(-1500, 1500)
         private val DEFAULT_EQ_CENTER_FREQS = intArrayOf(60000, 230000, 910000, 3600000, 14000000)
+        private val FALLBACK_EQ_PRESETS: List<Pair<String, ShortArray>> = listOf(
+            "Normal" to shortArrayOf(300, 0, 0, 0, 300),
+            "Classical" to shortArrayOf(500, 300, -200, 400, 400),
+            "Dance" to shortArrayOf(600, 0, 200, 400, 100),
+            "Flat" to shortArrayOf(0, 0, 0, 0, 0),
+            "Folk" to shortArrayOf(300, 0, 0, 200, -100),
+            "Heavy Metal" to shortArrayOf(400, 100, 900, 300, 0),
+            "Hip Hop" to shortArrayOf(500, 300, 0, 100, 300),
+            "Jazz" to shortArrayOf(400, 200, -200, 200, 500),
+            "Pop" to shortArrayOf(-100, 200, 500, 100, -200),
+            "Rock" to shortArrayOf(500, 300, -100, 300, 500),
+        )
 
         @Volatile
         private var INSTANCE: PlaybackManager? = null
@@ -1416,10 +1428,13 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun getEqPresets(): List<String> {
         val eq = musicService?.ensureEqualizerForUi()
-        val count = eq?.numberOfPresets ?: 0
+        if (eq == null) {
+            return if (currentSong != null || isPlaying) FALLBACK_EQ_PRESETS.map { it.first } else emptyList()
+        }
+        val count = eq.numberOfPresets
         val presets = mutableListOf<String>()
         for (i in 0 until count) {
-            presets.add(eq?.getPresetName(i.toShort()) ?: "Preset $i")
+            presets.add(eq.getPresetName(i.toShort()) ?: "Preset $i")
         }
         return presets
     }
@@ -1427,6 +1442,24 @@ class PlaybackManager private constructor(private val context: Context) {
     fun applyEqPreset(presetIndex: Short) {
         if (!isEqEnabled) return
         try {
+            val eq = musicService?.ensureEqualizerForUi()
+            if (eq == null) {
+                val fallback = FALLBACK_EQ_PRESETS.getOrNull(presetIndex.toInt()) ?: return
+                val levels = fallback.second.toList()
+                for (i in levels.indices) {
+                    val adjusted = if (i <= 1 && bassBoostOffset != 0.toShort()) {
+                        (levels[i] + bassBoostOffset).coerceIn(-1500, 1500).toShort()
+                    } else {
+                        levels[i]
+                    }
+                    musicService?.setEqBandLevel(i.toShort(), adjusted)
+                }
+                eqBandLevels = levels
+                settings.eqBandLevels = eqBandLevels.joinToString(",")
+                activeEqPresetName = fallback.first
+                settings.activeEqPresetName = fallback.first
+                return
+            }
             musicService?.useEqPreset(presetIndex)
             val numBands = getEqNumberOfBands().toInt()
             val currentBands = mutableListOf<Short>()

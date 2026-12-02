@@ -142,6 +142,9 @@ class MusicService : MediaLibraryService() {
     @Volatile private var isPlayerPrepared = false
     @Volatile private var isSecondaryPrepared = false
     @Volatile private var primaryAudioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+    @Volatile private var failedEqualizerSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+    @Volatile private var useSoftwareGraphicEqFallback: Boolean = false
+    private val softwareGraphicEqBandsMb = ShortArray(5)
     private var mediaSession: MediaLibrarySession? = null
     private val binder = MusicBinder()
     private val serviceExceptionHandler = CoroutineExceptionHandler { _, throwable ->
@@ -232,14 +235,37 @@ class MusicService : MediaLibraryService() {
 
     fun isAndroidAutoConnected(): Boolean = audioRoutingController.isCarUiMode()
 
+    private fun loadSoftwareGraphicEqBandsFromSettings() {
+        val stored = settingsManager.eqBandLevels.split(",").mapNotNull { it.toShortOrNull() }
+        for (i in 0 until 5) {
+            softwareGraphicEqBandsMb[i] = stored.getOrElse(i) { 0.toShort() }
+        }
+    }
+
     private fun syncHiResProcessorsFromSettings(isCar: Boolean = isCarUiMode()): Boolean {
         val userGains = HiResDspAudioProcessor.parseBandsCsv(settingsManager.floatEqBandsCsv)
         val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled && !settingsManager.isFloatEqEnabled
-        val effectiveEqEnabled = settingsManager.isFloatEqEnabled || useAutoCarEq
+        var effectiveEqEnabled = settingsManager.isFloatEqEnabled || useAutoCarEq
         val effectiveGains = if (useAutoCarEq) {
             ParametricEqPresets.findById("car_android_auto").gainsDb.toFloatArray()
         } else {
-            userGains
+            userGains.copyOf()
+        }
+        if (useSoftwareGraphicEqFallback && (settingsManager.isEqEnabled || settingsManager.isBassBoostEnabled)) {
+            if (settingsManager.isEqEnabled) {
+                effectiveEqEnabled = true
+                for (i in 0 until 5) {
+                    val gainDb = (softwareGraphicEqBandsMb[i] / 100f).coerceIn(-15f, 15f)
+                    effectiveGains[i * 2] = (effectiveGains[i * 2] + gainDb).coerceIn(-15f, 15f)
+                    effectiveGains[i * 2 + 1] = (effectiveGains[i * 2 + 1] + gainDb).coerceIn(-15f, 15f)
+                }
+            }
+            if (settingsManager.isBassBoostEnabled && bassBoost == null) {
+                effectiveEqEnabled = true
+                effectiveGains[0] = (effectiveGains[0] + 4.0f).coerceIn(-15f, 15f)
+                effectiveGains[1] = (effectiveGains[1] + 3.5f).coerceIn(-15f, 15f)
+                effectiveGains[2] = (effectiveGains[2] + 2.0f).coerceIn(-15f, 15f)
+            }
         }
         val autoPreamp = settingsManager.isFloatEqAutoPreamp
         val crossfeedMode = settingsManager.crossfeedMode
@@ -1219,10 +1245,22 @@ class MusicService : MediaLibraryService() {
                 }
                 this.enabled = enabled
             }
-            if (isSecondary) secondaryEqualizer = eq else equalizer = eq
+            if (isSecondary) {
+                secondaryEqualizer = eq
+            } else {
+                equalizer = eq
+                failedEqualizerSessionId = C.AUDIO_SESSION_ID_UNSET
+                useSoftwareGraphicEqFallback = false
+            }
             eq
         } catch (t: Throwable) {
-            Log.e("MusicService", "Failed to initialize Equalizer for sessionId=$sessionId", t)
+            Log.e("MusicService", "Failed to initialize Equalizer for sessionId=$sessionId; falling back to 64-bit DSP", t)
+            if (!isSecondary) {
+                failedEqualizerSessionId = sessionId
+                useSoftwareGraphicEqFallback = true
+                loadSoftwareGraphicEqBandsFromSettings()
+                updateHiResDspSettings()
+            }
             null
         }
     }
@@ -1265,7 +1303,7 @@ class MusicService : MediaLibraryService() {
         equalizer?.let { return it }
         if (!settingsManager.isEqEnabled && lastEngineFloatEnabled) return null
         val sessionId = getAudioSessionId()
-        if (sessionId == 0) return null
+        if (sessionId == 0 || failedEqualizerSessionId == sessionId) return null
         return initEqualizer(sessionId, false, settingsManager.isEqEnabled)
     }
 
@@ -1525,6 +1563,7 @@ class MusicService : MediaLibraryService() {
     private fun releasePrimaryPlayer() {
         isPlayerPrepared = false
         primaryAudioSessionId = C.AUDIO_SESSION_ID_UNSET
+        failedEqualizerSessionId = C.AUDIO_SESSION_ID_UNSET
         closeExternalAudioEffectSession()
         currentInputFormat = null
         currentAudioTrackConfig = null
@@ -2566,10 +2605,18 @@ class MusicService : MediaLibraryService() {
             executeEffectTransition(true) {
                 equalizer?.enabled = false
                 secondaryEqualizer?.enabled = false
+                if (useSoftwareGraphicEqFallback) {
+                    updateHiResDspSettings()
+                }
                 syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            loadSoftwareGraphicEqBandsFromSettings()
+            if (useSoftwareGraphicEqFallback) {
+                updateHiResDspSettings()
+                return
+            }
             if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (equalizer == null && sessionId != 0) {
@@ -2582,9 +2629,17 @@ class MusicService : MediaLibraryService() {
     }
 
     fun setEqBandLevel(band: Short, level: Short) {
+        if (band in 0..4) {
+            softwareGraphicEqBandsMb[band.toInt()] = level
+        }
         try {
-            ensureEqualizerForUi()?.setBandLevel(band, level)
-            secondaryEqualizer?.setBandLevel(band, level)
+            val eq = ensureEqualizerForUi()
+            if (eq != null) {
+                eq.setBandLevel(band, level)
+                secondaryEqualizer?.setBandLevel(band, level)
+            } else if (useSoftwareGraphicEqFallback) {
+                updateHiResDspSettings()
+            }
         } catch (e: Exception) { e.printStackTrace() }
     }
 
@@ -2601,14 +2656,26 @@ class MusicService : MediaLibraryService() {
                 onBeforeDisable?.invoke()
                 bassBoost?.enabled = false
                 secondaryBassBoost?.enabled = false
+                if (useSoftwareGraphicEqFallback) {
+                    updateHiResDspSettings()
+                }
                 syncAudioEngineForEffectsIfNeeded()
             }
         } else {
             effectTransitionJob?.cancel()
+            if (useSoftwareGraphicEqFallback) {
+                updateHiResDspSettings()
+                return
+            }
             if (syncAudioEngineForEffectsIfNeeded()) return
             val sessionId = getAudioSessionId()
             if (bassBoost == null && sessionId != 0) {
-                initBassBoost(sessionId, false, true)
+                val created = initBassBoost(sessionId, false, true)
+                if (created == null) {
+                    useSoftwareGraphicEqFallback = true
+                    updateHiResDspSettings()
+                    return
+                }
             } else {
                 bassBoost?.enabled = true
                 if (bassBoost?.strengthSupported == true) {
