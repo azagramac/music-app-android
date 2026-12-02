@@ -2,7 +2,7 @@
 
 This document covers the security design, cryptographic primitives, Android Keystore integration, network transport policy, permission model, and attack-surface hardening of **Music** (`dev.azagra.music`).
 
-For vulnerability reporting and disclosure timelines, see the root [SECURITY.md](../SECURITY.md).
+For vulnerability reporting and disclosure timelines, see [`.github/SECURITY.md`](../.github/SECURITY.md).
 
 ---
 

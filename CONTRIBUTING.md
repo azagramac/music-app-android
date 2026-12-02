@@ -66,4 +66,4 @@ See [`docs/BUILDING.md`](docs/BUILDING.md) for SDK/JDK setup. Before submitting 
 
 ## 5. Community & Governance
 
-All contributors are expected to abide by the [Code of Conduct](CODE_OF_CONDUCT.md). For security vulnerabilities, **do not open a public issue** — follow [SECURITY.md](SECURITY.md).
+All contributors are expected to abide by the [Code of Conduct](.github/CODE_OF_CONDUCT.md). For security vulnerabilities, **do not open a public issue** — follow [Security Policy](.github/SECURITY.md).
