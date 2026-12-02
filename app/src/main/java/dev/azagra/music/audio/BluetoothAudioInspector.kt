@@ -78,7 +78,7 @@ class BluetoothAudioInspector(context: Context) {
         }
         val info = runCatching {
             val devices: List<BluetoothDevice> = proxy.connectedDevices ?: emptyList()
-            val activeDevice: BluetoothDevice? = devices.firstOrNull()
+            val activeDevice: BluetoothDevice = devices.firstOrNull() ?: return@runCatching null
             val getStatusMethod = BluetoothA2dp::class.java.getMethod(
                 "getCodecStatus",
                 BluetoothDevice::class.java,

@@ -1305,7 +1305,7 @@ class MusicService : MediaLibraryService() {
             if (isSecondary) secondaryVirtualizer = virt else virtualizer = virt
             virt
         } catch (t: Throwable) {
-            t.printStackTrace()
+            Log.w("MusicService", "Virtualizer unavailable on sessionId=$sessionId (${t.message})")
             null
         }
     }

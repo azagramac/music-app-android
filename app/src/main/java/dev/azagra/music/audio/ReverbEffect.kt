@@ -43,7 +43,7 @@ class ReverbEffect {
                 reverbLegacy = r
             }
         } catch (t: Throwable) {
-            Log.e(tag, "Failed to create reverb effect", t)
+            Log.w(tag, "Reverb effect unavailable on this device (${t.message})")
         }
     }
 
