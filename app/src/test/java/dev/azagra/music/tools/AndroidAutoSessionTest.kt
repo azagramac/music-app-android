@@ -1,5 +1,7 @@
 package dev.azagra.music.tools
 
+import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.normalizeForSearch
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.SessionCommand

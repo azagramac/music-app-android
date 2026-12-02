@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song

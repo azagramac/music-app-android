@@ -1,5 +1,8 @@
-package dev.azagra.music.tools
+package dev.azagra.music.playback
 
+import dev.azagra.music.tools.ArtworkContentProvider
+import dev.azagra.music.tools.MusicService
+import dev.azagra.music.tools.PlaybackManager
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn

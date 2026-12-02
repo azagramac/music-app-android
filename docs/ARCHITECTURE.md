@@ -78,12 +78,33 @@ dev.azagra.music/
 │   ├── OutputConfigurationUtils.kt
 │   ├── ParametricEqPresets.kt
 │   └── ReverbEffect.kt
-├── core/                           # Cross-cutting error-handling & execution policies
+├── core/                           # Cross-cutting error-handling, app icon & changelog utilities
+│   ├── AppIconManager.kt
+│   ├── ChangelogManager.kt
 │   └── SafeExecution.kt
 ├── data/                           # Room 3 SQLite database (v8), entities & DAOs
 │   └── MusicDatabase.kt
 ├── hardware/                       # Optional hardware integrations
 │   └── NothingGlyphController.kt
+├── library/                        # MediaStore scanner, CUE parser, metadata, covers, lyrics & playlist backups
+│   ├── AudioThumbnailFetcher.kt
+│   ├── CategoryCoverManager.kt
+│   ├── CharsetUtils.kt
+│   ├── CueSheetParser.kt
+│   ├── ImageAnalyzer.kt
+│   ├── LyricsStorageManager.kt
+│   ├── MetadataManager.kt
+│   ├── MusicProvider.kt
+│   ├── PlaylistBackupManager.kt
+│   ├── PlaylistCoverManager.kt
+│   └── SongResolver.kt
+├── playback/                       # MusicService delegates, queue, state persistence & player adapter
+│   ├── AndroidAutoBrowseDelegate.kt
+│   ├── AudioRoutingController.kt
+│   ├── MusicAudioPlayerAdapter.kt
+│   ├── PlaybackNotificationController.kt
+│   ├── PlaybackStateSaver.kt
+│   └── QueueManager.kt
 ├── providers/                      # Self-hosted streaming clients, shared OkHttp pool, SimpleCache & scrobbling
 │   ├── AmpacheClient.kt
 │   ├── JellyfinClient.kt
@@ -105,29 +126,13 @@ dev.azagra.music/
 │   ├── LibrarySettingsStore.kt
 │   ├── ScrobbleSettingsStore.kt
 │   └── WidgetSettingsStore.kt
-├── tools/                          # MediaLibraryService, playback coordinator, scanner, CUE parser, icons & widgets
-│   ├── AppIconManager.kt
+├── tools/                          # Manifest entry points (service, widget, artwork) & core facades
 │   ├── ArtworkContentProvider.kt
-│   ├── AudioThumbnailFetcher.kt
-│   ├── CategoryCoverManager.kt
-│   ├── ChangelogManager.kt
-│   ├── CharsetUtils.kt
-│   ├── CueSheetParser.kt
-│   ├── ImageAnalyzer.kt
-│   ├── LyricsStorageManager.kt
-│   ├── MetadataManager.kt
-│   ├── MusicAudioPlayerAdapter.kt
-│   ├── MusicProvider.kt
 │   ├── MusicService.kt
 │   ├── MusicWidgetProvider.kt
 │   ├── PlaybackManager.kt
-│   ├── PlaybackStateSaver.kt
-│   ├── PlaylistBackupManager.kt
-│   ├── PlaylistCoverManager.kt
 │   ├── SettingsManager.kt
-│   ├── Song.kt
-│   ├── SongResolver.kt
-│   └── playlist/QueueManager.kt
+│   └── Song.kt
 └── ui/                             # Jetpack Compose + Material 3 Expressive presentation layer
     ├── activities/                 # Host & settings/customization Activities
     ├── components/                 # SharedComponents.kt & FastScrollbar.kt

@@ -1,4 +1,8 @@
 package dev.azagra.music.ui.activities
+import dev.azagra.music.core.ChangelogManager
+import dev.azagra.music.tools.MusicService
+import dev.azagra.music.library.SongResolver
+import dev.azagra.music.tools.toArtwork
 import android.Manifest
 import dev.azagra.music.core.runSafeUnit
 import android.content.ContentUris
@@ -155,7 +159,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.collectAsState
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -168,7 +172,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import coil.compose.AsyncImage
 
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -177,7 +181,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import dev.azagra.music.tools.MetadataManager
+import dev.azagra.music.library.MetadataManager
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.utils.*
 import dev.azagra.music.ui.components.*
@@ -798,7 +802,7 @@ fun MainScreen(
     }
 
     val updateChangelog = remember(currentVersionCode) {
-        dev.azagra.music.tools.ChangelogManager.getChangelog(context, currentVersionCode)
+        dev.azagra.music.core.ChangelogManager.getChangelog(context, currentVersionCode)
     }
     
     val isDarkThemeMini = when (themeMode) {

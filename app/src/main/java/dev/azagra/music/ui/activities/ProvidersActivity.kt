@@ -50,7 +50,7 @@ import dev.azagra.music.providers.RemoteProviderConfig
 import dev.azagra.music.security.CredentialVault
 import dev.azagra.music.security.NetworkSecurityHelper
 import dev.azagra.music.security.VaultUnlockDialog
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.ui.components.AppBlurBackdrop

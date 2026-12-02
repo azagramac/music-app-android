@@ -381,7 +381,7 @@ private fun PlaylistCard(
     }
 
     val customCovers = remember(playlist.customCovers) {
-        dev.azagra.music.tools.PlaylistCoverManager.parseCovers(playlist.customCovers)
+        dev.azagra.music.library.PlaylistCoverManager.parseCovers(playlist.customCovers)
     }
 
     val songsWithCover = remember(playlistSongs, customCovers) {

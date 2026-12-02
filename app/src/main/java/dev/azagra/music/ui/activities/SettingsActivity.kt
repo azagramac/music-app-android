@@ -85,7 +85,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
-import dev.azagra.music.tools.normalizeForSearch
+import dev.azagra.music.library.normalizeForSearch
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,8 +101,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import kotlinx.coroutines.launch
-import dev.azagra.music.tools.PlaylistBackupManager
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.PlaylistBackupManager
+import dev.azagra.music.library.MusicProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
@@ -113,7 +113,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
 import dev.azagra.music.tools.SettingsManager
-import dev.azagra.music.tools.AppIconManager
+import dev.azagra.music.core.AppIconManager
 import dev.azagra.music.BuildConfig
 import dev.azagra.music.tools.PlaybackManager
 import androidx.compose.ui.graphics.vector.ImageVector

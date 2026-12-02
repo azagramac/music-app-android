@@ -48,8 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.azagra.music.R
-import dev.azagra.music.tools.CharsetUtils
-import dev.azagra.music.tools.LyricsStorageManager
+import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.LyricsStorageManager
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.utils.bounceClick

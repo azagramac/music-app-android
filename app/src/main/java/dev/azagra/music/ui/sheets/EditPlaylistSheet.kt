@@ -34,7 +34,7 @@ import coil.compose.AsyncImage
 import dev.azagra.music.R
 import dev.azagra.music.data.Playlist
 import dev.azagra.music.tools.PlaybackManager
-import dev.azagra.music.tools.PlaylistCoverManager
+import dev.azagra.music.library.PlaylistCoverManager
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.playlist.PlaylistPreviewCovers

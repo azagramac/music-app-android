@@ -32,8 +32,8 @@ import dev.azagra.music.data.MusicDatabase
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
 import dev.azagra.music.tools.ArtworkContentProvider
-import dev.azagra.music.tools.CharsetUtils
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.MusicService
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager

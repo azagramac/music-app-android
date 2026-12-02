@@ -21,10 +21,10 @@ import dev.azagra.music.data.MusicDatabase
 import dev.azagra.music.data.PlaylistSong
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
-import dev.azagra.music.tools.MusicProvider
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.Song
 import dev.azagra.music.tools.SettingsManager
-import dev.azagra.music.tools.MetadataManager
+import dev.azagra.music.library.MetadataManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -322,7 +322,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun notifyPlaylistsChanged() {
-        dev.azagra.music.tools.PlaylistBackupManager(getApplication()).triggerAutoSync()
+        dev.azagra.music.library.PlaylistBackupManager(getApplication()).triggerAutoSync()
     }
 
     private suspend fun awaitLoadPlaylists() {
@@ -467,7 +467,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePlaylist(playlist: dev.azagra.music.data.Playlist, onComplete: (() -> Unit)? = null) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                dev.azagra.music.tools.PlaylistCoverManager.deleteCoversForPlaylist(getApplication(), playlist.id)
+                dev.azagra.music.library.PlaylistCoverManager.deleteCoversForPlaylist(getApplication(), playlist.id)
                 dev.azagra.music.data.MusicDatabase.getDatabase(getApplication()).playlistDao().deletePlaylist(playlist)
             }
             loadPlaylists()
@@ -488,11 +488,11 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 val playlist = db.playlistDao().getAllPlaylists().find { it.id == playlistId }
                 if (playlist != null) {
                     val finalCovers = if (customCovers != null) {
-                        dev.azagra.music.tools.PlaylistCoverManager.saveCovers(getApplication(), playlistId, customCovers)
+                        dev.azagra.music.library.PlaylistCoverManager.saveCovers(getApplication(), playlistId, customCovers)
                     } else {
                         emptyList()
                     }
-                    val coversFormatted = dev.azagra.music.tools.PlaylistCoverManager.formatCovers(finalCovers)
+                    val coversFormatted = dev.azagra.music.library.PlaylistCoverManager.formatCovers(finalCovers)
                     db.playlistDao().updatePlaylist(playlist.copy(name = newName, customCovers = coversFormatted))
                 }
             }
@@ -520,7 +520,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun getPlaylistPreviewCovers(playlistId: Long, callback: (List<String?>) -> Unit) {
         viewModelScope.launch {
             val pl = playlists.find { it.id == playlistId }
-            val custom = dev.azagra.music.tools.PlaylistCoverManager.parseCovers(pl?.customCovers)
+            val custom = dev.azagra.music.library.PlaylistCoverManager.parseCovers(pl?.customCovers)
             if (custom.isNotEmpty()) {
                 callback(custom.take(4))
                 return@launch

@@ -1,5 +1,6 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
+import dev.azagra.music.tools.Song
 import android.content.ContentUris
 import dev.azagra.music.core.runSafeUnit
 import android.content.Context

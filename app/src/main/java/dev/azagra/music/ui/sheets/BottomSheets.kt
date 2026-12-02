@@ -67,7 +67,7 @@ import dev.azagra.music.audio.OutputConfiguration
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import dev.azagra.music.ui.activities.EqualizerActivity
 import dev.azagra.music.ui.utils.rememberReorderableState
 import dev.azagra.music.ui.utils.reorderable

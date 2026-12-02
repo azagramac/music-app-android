@@ -1,5 +1,6 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
+import dev.azagra.music.tools.Song
 import android.content.Context
 import android.util.Log
 import java.io.File

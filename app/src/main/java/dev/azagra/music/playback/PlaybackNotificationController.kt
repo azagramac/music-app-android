@@ -25,7 +25,6 @@ import dev.azagra.music.R
 import dev.azagra.music.core.runSafeOrNull
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.tools.ArtworkContentProvider
-import dev.azagra.music.tools.MusicAudioPlayerAdapter
 import dev.azagra.music.tools.MusicService
 import dev.azagra.music.tools.MusicWidgetProvider
 import dev.azagra.music.tools.PlaybackManager

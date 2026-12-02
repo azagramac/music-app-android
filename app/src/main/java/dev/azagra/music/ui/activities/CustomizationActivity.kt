@@ -42,7 +42,7 @@ import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.Widgets
 
 import dev.azagra.music.tools.PlaybackManager
-import dev.azagra.music.tools.AppIconManager
+import dev.azagra.music.core.AppIconManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors

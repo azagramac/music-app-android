@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import dev.azagra.music.R
-import dev.azagra.music.tools.CategoryCoverManager
+import dev.azagra.music.library.CategoryCoverManager
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors

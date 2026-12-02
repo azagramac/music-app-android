@@ -1,4 +1,4 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
 import android.content.Context
 import android.net.Uri

@@ -31,7 +31,7 @@ import dev.azagra.music.data.Playlist
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.tools.normalizeForSearch
+import dev.azagra.music.library.normalizeForSearch
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick

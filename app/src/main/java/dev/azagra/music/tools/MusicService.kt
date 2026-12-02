@@ -1,6 +1,11 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 package dev.azagra.music.tools
 
+import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.LyricsStorageManager
+import dev.azagra.music.playback.MusicAudioPlayerAdapter
+import dev.azagra.music.library.MusicProvider
+import dev.azagra.music.library.normalizeForSearch
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.playback.AndroidAutoBrowseDelegate
 import dev.azagra.music.playback.AudioRoutingController

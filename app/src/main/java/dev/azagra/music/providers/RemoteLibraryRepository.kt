@@ -6,7 +6,7 @@ import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.tools.UriTypeAdapter
+import dev.azagra.music.library.UriTypeAdapter
 import java.io.File
 
 object RemoteLibraryRepository {

@@ -48,7 +48,7 @@ import dev.azagra.music.R
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.tools.SongResolver
+import dev.azagra.music.library.SongResolver
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.SongCoverImage
 import dev.azagra.music.ui.components.VinylRecordAsyncCover

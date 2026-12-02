@@ -1,5 +1,6 @@
 package dev.azagra.music.tools
 
+import dev.azagra.music.library.CueSheetParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

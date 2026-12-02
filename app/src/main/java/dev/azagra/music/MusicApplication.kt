@@ -5,7 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import dev.azagra.music.providers.SharedHttpClient
-import dev.azagra.music.tools.AudioThumbnailFetcher
+import dev.azagra.music.library.AudioThumbnailFetcher
 
 class MusicApplication : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader {

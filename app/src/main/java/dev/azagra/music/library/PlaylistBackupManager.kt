@@ -1,5 +1,6 @@
-package dev.azagra.music.tools
+package dev.azagra.music.library
 
+import dev.azagra.music.tools.SettingsManager
 import android.content.Context
 import dev.azagra.music.data.MusicDatabase
 import dev.azagra.music.data.Playlist

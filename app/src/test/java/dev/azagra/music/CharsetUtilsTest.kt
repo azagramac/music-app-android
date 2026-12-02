@@ -1,7 +1,7 @@
 package dev.azagra.music
 
-import dev.azagra.music.tools.CharsetUtils
-import dev.azagra.music.tools.normalizeForSearch
+import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.normalizeForSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
