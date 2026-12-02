@@ -2,6 +2,10 @@
 package dev.azagra.music.tools
 
 import dev.azagra.music.core.runSafeUnit
+import dev.azagra.music.playback.AndroidAutoBrowseDelegate
+import dev.azagra.music.playback.AudioEffectsController
+import dev.azagra.music.playback.AudioRoutingController
+import dev.azagra.music.playback.PlaybackNotificationController
 
 import android.app.*
 import android.app.UiModeManager
@@ -134,8 +138,6 @@ class MusicService : MediaLibraryService() {
     private var lastSubmittedScrobbleSongId: Long? = null
     private var currentTrackStartedAtSec: Long = 0L
     private var currentTrackAccumulatedPlayMs: Long = 0L
-    private var externalEqSessionId: Int = C.AUDIO_SESSION_ID_UNSET
-    private val autoSearchCache = LinkedHashMap<String, List<MediaItem>>()
     private var isCrossfading = false
     private var crossfadeJob: Job? = null
     @Volatile private var isPlayerPrepared = false
@@ -147,17 +149,34 @@ class MusicService : MediaLibraryService() {
     }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + serviceExceptionHandler)
 
-    internal var equalizer: Equalizer? = null
-    internal var bassBoost: BassBoost? = null
-    internal var virtualizer: Virtualizer? = null
+    private val audioRoutingController: AudioRoutingController by lazy {
+        AudioRoutingController(
+            context = applicationContext,
+            getAudioManager = { audioManager },
+            connectedCarControllers = connectedCarControllers,
+        )
+    }
 
-    internal var loudnessEffect: LoudnessEffect? = null
-    internal var reverbEffect: ReverbEffect? = null
-    internal var dynamicsEffect: DynamicsEffect? = null
+    private val audioEffectsController: AudioEffectsController by lazy {
+        AudioEffectsController(
+            serviceScope = serviceScope,
+            getSettings = { settingsManager },
+            getPrimaryPlayer = { exoPlayer },
+            getSecondaryPlayer = { secondaryPlayer },
+            isPlaying = { isPlaying() },
+            isCrossfading = { isCrossfading },
+            currentTargetVolume = { currentTargetVolume() },
+            getAudioSessionId = { getAudioSessionId() },
+            buildMedia3AudioAttributes = { spatial -> buildMedia3AudioAttributes(spatial) },
+        )
+    }
 
-    private var secondaryEqualizer: Equalizer? = null
-    private var secondaryBassBoost: BassBoost? = null
-    private var secondaryVirtualizer: Virtualizer? = null
+    internal val equalizer: Equalizer? get() = audioEffectsController.equalizer
+    internal val bassBoost: BassBoost? get() = audioEffectsController.bassBoost
+    internal val virtualizer: Virtualizer? get() = audioEffectsController.virtualizer
+    internal val loudnessEffect: LoudnessEffect? get() = audioEffectsController.loudnessEffect
+    internal val reverbEffect: ReverbEffect? get() = audioEffectsController.reverbEffect
+    internal val dynamicsEffect: DynamicsEffect? get() = audioEffectsController.dynamicsEffect
 
     private lateinit var settingsManager: SettingsManager
     private lateinit var audioManager: AudioManager
@@ -176,66 +195,20 @@ class MusicService : MediaLibraryService() {
 
     private fun buildMedia3AudioAttributes(
         spatialEnabled: Boolean = ::settingsManager.isInitialized && settingsManager.isSpatialAudioEnabled,
-    ): Media3AudioAttributes {
-        val spatialBehavior = if (spatialEnabled) {
-            C.SPATIALIZATION_BEHAVIOR_AUTO
-        } else {
-            C.SPATIALIZATION_BEHAVIOR_NEVER
-        }
-        return Media3AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .setSpatializationBehavior(spatialBehavior)
-            .build()
-    }
+    ): Media3AudioAttributes = audioRoutingController.buildMedia3AudioAttributes(spatialEnabled)
 
     private fun buildOffloadPreferences(
         directOutputEnabled: Boolean,
         offloadEnabled: Boolean,
-    ): TrackSelectionParameters.AudioOffloadPreferences {
-        val mode = if (offloadEnabled && !directOutputEnabled) {
-            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
-        } else {
-            TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
-        }
-        return TrackSelectionParameters.AudioOffloadPreferences.Builder()
-            .setAudioOffloadMode(mode)
-            .setIsGaplessSupportRequired(false)
-            .setIsSpeedChangeSupportRequired(false)
-            .build()
-    }
+    ): TrackSelectionParameters.AudioOffloadPreferences =
+        audioRoutingController.buildOffloadPreferences(directOutputEnabled, offloadEnabled)
 
-    private fun resolveFallbackOutputDeviceInfo(): AudioDeviceInfo? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
-        val devices = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }
-            .getOrNull() ?: return null
-        return devices.firstOrNull {
-            it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
-        } ?: devices.firstOrNull {
-            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-        } ?: devices.firstOrNull()
-    }
-
-    private fun publishOutputConfiguration() {
-        val format = currentInputFormat
-        val trackConfig = currentAudioTrackConfig
-        val deviceInfo = currentAudioDeviceInfo ?: resolveFallbackOutputDeviceInfo()
-        val config = if (format != null && trackConfig != null && deviceInfo != null) {
-            val source = format.toModel()
-            val transcoding = OutputConfigurationUtils.buildOutputTranscoding(
-                audioTrackConfig = trackConfig,
-                format = format,
-                directOutputActive = currentDirectOutputActive,
-            )
-            val device = deviceInfo.toModel()
-            OutputConfigurationUtils.classifyNullable(source, transcoding, device)
-        } else null
-        PlaybackManager.getInstance(applicationContext).updateOutputConfiguration(config)
-    }
+    private fun publishOutputConfiguration() = audioRoutingController.publishOutputConfiguration(
+        format = currentInputFormat,
+        trackConfig = currentAudioTrackConfig,
+        deviceInfo = currentAudioDeviceInfo,
+        directOutputActive = currentDirectOutputActive,
+    )
 
     private fun attachPrimaryAnalyticsListener(player: ExoPlayer) {
         player.addAnalyticsListener(object : AnalyticsListener {
@@ -251,49 +224,18 @@ class MusicService : MediaLibraryService() {
         })
     }
 
-    private fun openExternalAudioEffectSession(sessionId: Int) {
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return
-        if (externalEqSessionId == sessionId) return
-        closeExternalAudioEffectSession()
-        externalEqSessionId = sessionId
-        runCatching {
-            val intent = Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION).apply {
-                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-                putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-            }
-            sendBroadcast(intent)
-        }
-    }
+    private fun openExternalAudioEffectSession(sessionId: Int) =
+        audioRoutingController.openExternalAudioEffectSession(sessionId)
 
-    private fun closeExternalAudioEffectSession() {
-        val sessionId = externalEqSessionId
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return
-        externalEqSessionId = C.AUDIO_SESSION_ID_UNSET
-        runCatching {
-            val intent = Intent(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION).apply {
-                putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-                putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-            }
-            sendBroadcast(intent)
-        }
-    }
+    private fun closeExternalAudioEffectSession() =
+        audioRoutingController.closeExternalAudioEffectSession()
 
-    private fun findAudioDeviceById(deviceId: Int): AudioDeviceInfo? {
-        if (deviceId < 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return null
-        val devices = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }
-            .getOrNull() ?: return null
-        return devices.firstOrNull { it.id == deviceId }
-    }
+    private fun findAudioDeviceById(deviceId: Int): AudioDeviceInfo? =
+        audioRoutingController.findAudioDeviceById(deviceId)
 
-    private fun isSystemUiModeCar(): Boolean = runCatching {
-        val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
-        uiMode?.currentModeType == Configuration.UI_MODE_TYPE_CAR
-    }.getOrDefault(false)
+    private fun isCarUiMode(): Boolean = audioRoutingController.isCarUiMode()
 
-    private fun isCarUiMode(): Boolean = isSystemUiModeCar() || connectedCarControllers.isNotEmpty()
-
-    fun isAndroidAutoConnected(): Boolean = isCarUiMode()
+    fun isAndroidAutoConnected(): Boolean = audioRoutingController.isCarUiMode()
 
     private fun syncHiResProcessorsFromSettings(isCar: Boolean = isCarUiMode()): Boolean {
         val userGains = HiResDspAudioProcessor.parseBandsCsv(settingsManager.floatEqBandsCsv)
@@ -659,16 +601,26 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    private var effectTransitionJob: Job? = null
-    private var widgetUpdateJob: Job? = null
-    private var spatialRampJob: Job? = null
-    private var currentSpatialStrength: Short = 0
-    private var lastSongForBlur: Song? = null
-    private var lastBlurredBitmap: Bitmap? = null
-    private var lastSongForRounded: Song? = null
-    private var cachedRoundedArt: Bitmap? = null
-    private var currentNotificationArt: Bitmap? = null
-    private var currentNotificationArtSongId: Long? = null
+    private val notificationController: PlaybackNotificationController by lazy {
+        PlaybackNotificationController(
+            context = applicationContext,
+            serviceScope = serviceScope,
+            getSettings = { settingsManager },
+            getPlayerAdapter = { musicPlayerAdapter },
+            ensureMediaSession = { ensureMediaSession() },
+            getMediaSession = { mediaSession },
+            getCurrentSong = { currentSong() },
+            isPlaying = { isPlaying() },
+            getDurationMs = { duration() },
+            getCurrentPositionMs = { currentPosition() },
+            isNotificationDismissed = { isNotificationDismissed },
+            fetchAlbumArt = { song -> fetchAlbumArt(song) },
+            getOutputIconRes = { getOutputIconRes() },
+            getOutputName = { getOutputName() },
+            onStartForeground = { id, notification, type -> startForeground(id, notification, type) },
+        )
+    }
+
     private var becomingNoisyReceiver: BroadcastReceiver? = null
 
     internal fun getCurrentTargetVolumes(): Pair<Float, Float> {
@@ -1029,7 +981,7 @@ class MusicService : MediaLibraryService() {
                             it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
                             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
                     } == true
-                    if (isHeadsetAdded && !isSystemUiModeCar()) {
+                    if (isHeadsetAdded && !audioRoutingController.isSystemUiModeCar()) {
                         connectedCarControllers.clear()
                     }
                     applySmartRoutingAndCarMode()
@@ -1119,157 +1071,11 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    private fun setupAudioFx(sessionId: Int, isSecondary: Boolean = false) {
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return
-        try {
-            if (isSecondary) {
-                secondaryEqualizer?.release()
-                secondaryBassBoost?.release()
-                secondaryVirtualizer?.release()
-                loudnessEffect?.release(true)
-                reverbEffect?.release(true)
-                dynamicsEffect?.release(true)
-                secondaryEqualizer = null
-                secondaryBassBoost = null
-                secondaryVirtualizer = null
-            } else {
-                try {
-                    equalizer?.release()
-                    bassBoost?.release()
-                    virtualizer?.release()
-                    loudnessEffect?.release(false)
-                    reverbEffect?.release(false)
-                    dynamicsEffect?.release(false)
-                } catch (t: Throwable) {
-                    t.printStackTrace()
-                }
-                equalizer = null
-                bassBoost = null
-                virtualizer = null
-            }
-        } catch (t: Throwable) {
-            t.printStackTrace()
-        }
+    private fun setupAudioFx(sessionId: Int, isSecondary: Boolean = false) =
+        audioEffectsController.setupAudioFx(sessionId, isSecondary)
 
-        // Only attach Android AudioEffects when explicitly enabled by the user so that
-        // Exclusive Direct Output (Bit-Perfect DAC) remains uncompromised by default.
-        if (settingsManager.isEqEnabled) {
-            initEqualizer(sessionId, isSecondary, enabled = true)
-        }
-
-        if (settingsManager.isBassBoostEnabled) {
-            initBassBoost(sessionId, isSecondary, enabled = true)
-        }
-
-        if (settingsManager.isSpatialAudioEnabled) {
-            initVirtualizer(sessionId, isSecondary, enabled = true)
-        }
-
-        if (settingsManager.isLoudnessEnabled) {
-            try {
-                if (isSecondary) {
-                    loudnessEffect?.setup(sessionId, true, true, settingsManager.loudnessGain)
-                } else {
-                    loudnessEffect = LoudnessEffect().apply {
-                        setup(sessionId, false, true, settingsManager.loudnessGain)
-                    }
-                }
-            } catch (t: Throwable) { t.printStackTrace() }
-        }
-
-        val effectiveReverbPreset = if (settingsManager.isSpatialAudioEnabled) settingsManager.reverbPreset else 0
-        if (!settingsManager.isSpatialAudioEnabled && settingsManager.reverbPreset != 0) {
-            settingsManager.reverbPreset = 0
-        }
-        if (effectiveReverbPreset != 0) {
-            try {
-                if (isSecondary) {
-                    reverbEffect?.setup(sessionId, true, effectiveReverbPreset)
-                } else {
-                    reverbEffect = ReverbEffect().apply {
-                        setup(sessionId, false, effectiveReverbPreset)
-                    }
-                }
-            } catch (t: Throwable) { t.printStackTrace() }
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && settingsManager.dynamicsPreset != 0) {
-            try {
-                if (isSecondary) {
-                    dynamicsEffect?.setup(sessionId, true, settingsManager.dynamicsPreset)
-                } else {
-                    dynamicsEffect = DynamicsEffect().apply {
-                        setup(sessionId, false, settingsManager.dynamicsPreset)
-                    }
-                }
-            } catch (t: Throwable) {
-                t.printStackTrace()
-            }
-        }
-    }
-
-    private fun initEqualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Equalizer? {
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
-        return try {
-            val eq = Equalizer(0, sessionId).apply {
-                val storedBands = settingsManager.eqBandLevels.split(",").filter { it.isNotEmpty() }
-                if (storedBands.size == numberOfBands.toInt()) {
-                    for (i in 0 until numberOfBands) {
-                        try {
-                            setBandLevel(i.toShort(), storedBands[i].toShort())
-                        } catch (e: Throwable) { e.printStackTrace() }
-                    }
-                }
-                this.enabled = enabled
-            }
-            if (isSecondary) secondaryEqualizer = eq else equalizer = eq
-            eq
-        } catch (t: Throwable) {
-            t.printStackTrace()
-            null
-        }
-    }
-
-    private fun initBassBoost(sessionId: Int, isSecondary: Boolean, enabled: Boolean): BassBoost? {
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
-        return try {
-            val bb = BassBoost(0, sessionId).apply {
-                if (strengthSupported) setStrength(settingsManager.bassBoostLevel.toShort())
-                this.enabled = enabled
-            }
-            if (isSecondary) secondaryBassBoost = bb else bassBoost = bb
-            bb
-        } catch (t: Throwable) {
-            t.printStackTrace()
-            null
-        }
-    }
-
-    private fun initVirtualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Virtualizer? {
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
-        return try {
-            val virt = Virtualizer(0, sessionId).apply {
-                this.enabled = enabled
-                if (strengthSupported) {
-                    val strength = if (enabled) 800.toShort() else 0.toShort()
-                    setStrength(strength)
-                    currentSpatialStrength = strength
-                }
-            }
-            if (isSecondary) secondaryVirtualizer = virt else virtualizer = virt
-            virt
-        } catch (t: Throwable) {
-            t.printStackTrace()
-            null
-        }
-    }
-
-    fun ensureEqualizerForUi(): Equalizer? {
-        equalizer?.let { return it }
-        val sessionId = getAudioSessionId()
-        if (sessionId == 0) return null
-        return initEqualizer(sessionId, false, settingsManager.isEqEnabled)
-    }
+    fun ensureEqualizerForUi(): Equalizer? =
+        audioEffectsController.ensureEqualizerForUi()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -1320,10 +1126,7 @@ class MusicService : MediaLibraryService() {
                 if (pm.currentSong == null && !pm.stateRestored) {
                     pm.restorePlaybackState()
                 }
-                lastSongForRounded = null
-                lastSongForBlur = null
-                cachedRoundedArt = null
-                lastBlurredBitmap = null
+                notificationController.invalidateWidgetArtCache()
                 updateWidget()
             }
             else -> {
@@ -1392,1059 +1195,25 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    private fun <T> Deferred<T>.asListenableFuture(): ListenableFuture<T> {
-        val settable = SettableFuture.create<T>()
-        serviceScope.launch {
-            try {
-                settable.set(await())
-            } catch (e: Throwable) {
-                settable.setException(e)
-            }
-        }
-        return settable
+    private val androidAutoBrowseDelegate: AndroidAutoBrowseDelegate by lazy {
+        AndroidAutoBrowseDelegate(
+            context = applicationContext,
+            serviceScope = serviceScope,
+            connectedCarControllers = connectedCarControllers,
+            isAndroidAutoConnected = { isAndroidAutoConnected() },
+            getCurrentSong = { currentSong() },
+            isPlaying = { isPlaying() },
+            onApplySmartRoutingAndCarMode = { applySmartRoutingAndCarMode() },
+            onScheduleAutoResumeIfEligible = { reason -> scheduleAutoResumeIfEligible(reason) },
+            onShowNotification = { song, playing -> showNotification(song, playing) },
+            onUpdatePlaybackState = { updatePlaybackState() },
+            onBuildCustomLayout = { buildCustomLayout() },
+            onHandleMediaKeyEvent = { keyEvent -> handleMediaKeyEvent(keyEvent) },
+        )
     }
 
-    private fun createBrowsableItem(
-        mediaId: String,
-        title: String,
-        mediaType: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-        subtitle: String? = null,
-        artworkUri: Uri? = null,
-    ): MediaItem {
-        return MediaItem.Builder()
-            .setMediaId(mediaId)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .apply {
-                        if (!subtitle.isNullOrBlank()) setSubtitle(subtitle)
-                        if (artworkUri != null) setArtworkUri(artworkUri)
-                    }
-                    .setMediaType(mediaType)
-                    .setIsBrowsable(true)
-                    .setIsPlayable(false)
-                    .build()
-            )
-            .build()
-    }
-
-    private fun androidAutoArtworkUri(song: Song?): Uri? {
-        if (song == null) return null
-        ArtworkContentProvider.registerSong(song)
-        return ArtworkContentProvider.uriForSong(song.id)
-    }
-
-    private fun createPlayableItem(
-        song: Song,
-        mediaId: String = "song_${song.id}",
-        includeQualityBadge: Boolean = isAndroidAutoConnected(),
-    ): MediaItem {
-        val artworkUri = androidAutoArtworkUri(song)
-        val badge = if (includeQualityBadge) {
-            formatAndroidAutoQualityBadge(
-                isHiRes = song.isHiRes,
-                isHiFi = song.isHiFi,
-                format = song.format,
-                bitDepth = song.bitDepth,
-                sampleRate = song.sampleRate,
-                detailed = false,
-            )
-        } else {
-            null
-        }
-        val subtitle = formatAndroidAutoSubtitleWithBadge(song.artist, badge)
-        return MediaItem.Builder()
-            .setMediaId(mediaId)
-            .setUri(song.uri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(song.title)
-                    .setArtist(song.artist)
-                    .setSubtitle(subtitle)
-                    .setAlbumTitle(song.album)
-                    .apply {
-                        if (!song.genre.isNullOrBlank()) setGenre(song.genre)
-                        if (song.trackNumber > 0) setTrackNumber(song.trackNumber)
-                        if (song.discNumber > 0) setDiscNumber(song.discNumber)
-                        if (artworkUri != null) setArtworkUri(artworkUri)
-                        setUserRating(HeartRating(song.isFavorite))
-                    }
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                    .setIsBrowsable(false)
-                    .setIsPlayable(true)
-                    .build()
-            )
-            .build()
-    }
-
-    private suspend fun loadAndroidAutoSongs(): List<Song> = withContext(Dispatchers.IO) {
-        val providersManager = ProvidersManager.getInstance(applicationContext)
-        val activeRemote = providersManager.getActiveRemoteProvider()
-        if (activeRemote != null) {
-            val cachedRemote = RemoteLibraryRepository.getCachedRemoteSongs(applicationContext, activeRemote.id)
-            if (cachedRemote.isNotEmpty()) {
-                ArtworkContentProvider.registerSongs(cachedRemote)
-                return@withContext cachedRemote
-            }
-            val syncedRemote = withTimeoutOrNull(4000L) {
-                RemoteLibraryRepository.syncRemoteSongs(applicationContext, activeRemote).getOrDefault(emptyList())
-            } ?: emptyList()
-            ArtworkContentProvider.registerSongs(syncedRemote)
-            return@withContext syncedRemote
-        }
-        val provider = MusicProvider(applicationContext)
-        val hiddenFolders = settingsManager.hiddenFolders
-        val volumeFilter = providersManager.getActiveLocalVolume()
-        var songs = provider.getCachedSongs()
-        if (songs.isEmpty()) {
-            songs = provider.syncSongs()
-        }
-        val filtered = songs.filter {
-            !hiddenFolders.contains(it.folderName) &&
-                (volumeFilter == null || it.storageVolume == volumeFilter)
-        }
-        ArtworkContentProvider.registerSongs(filtered)
-        filtered
-    }
-
-    private fun <T> paginate(list: List<T>, page: Int, pageSize: Int): List<T> {
-        if (pageSize <= 0 || pageSize == Int.MAX_VALUE) return list
-        val safePage = page.coerceAtLeast(0)
-        val fromIndex = safePage * pageSize
-        if (fromIndex >= list.size) return emptyList()
-        val toIndex = (fromIndex + pageSize).coerceAtMost(list.size)
-        return list.subList(fromIndex, toIndex)
-    }
-
-    private fun handlePlayMediaId(mediaId: String) {
-        serviceScope.launch(Dispatchers.IO) {
-            val playbackManager = PlaybackManager.getInstance(applicationContext)
-            val db = MusicDatabase.getDatabase(applicationContext)
-            val allSongs = loadAndroidAutoSongs()
-
-            var targetSong: Song? = null
-            var queue: List<Song> = emptyList()
-            var playlistId: Long? = -100L
-            var playlistName: String? = null
-            var category: String = "ALL"
-            var shuffleMode: Boolean? = null
-
-            when {
-                mediaId.startsWith("song_favs_") -> {
-                    val songId = mediaId.substringAfter("song_favs_").toLongOrNull() ?: return@launch
-                    val favSongs = allSongs.filter { it.isFavorite }
-                    targetSong = favSongs.find { it.id == songId } ?: return@launch
-                    queue = favSongs
-                    playlistId = -200L
-                    category = "FAVORITES"
-                }
-                mediaId.startsWith("song_recents_") -> {
-                    val songId = mediaId.substringAfter("song_recents_").toLongOrNull() ?: return@launch
-                    val recents = (playbackManager.recentlyPlayed + allSongs.sortedByDescending { it.dateAdded }).distinctBy { it.id }.take(50)
-                    targetSong = recents.find { it.id == songId } ?: allSongs.find { it.id == songId } ?: return@launch
-                    queue = recents
-                    playlistId = -300L
-                    category = "RECENTS"
-                }
-                mediaId.startsWith("song_mostplayed_") -> {
-                    val songId = mediaId.substringAfter("song_mostplayed_").toLongOrNull() ?: return@launch
-                    val topIds = db.playbackStatsDao().getTopByCountFlow("SONG", 50).first()
-                        .mapNotNull { it.id.removePrefix("SONG_").toLongOrNull() }
-                    val topSongs = topIds.mapNotNull { id -> allSongs.find { it.id == id } }
-                    targetSong = topSongs.find { it.id == songId } ?: allSongs.find { it.id == songId } ?: return@launch
-                    queue = topSongs.ifEmpty { allSongs }
-                    playlistId = -301L
-                    category = "MOST_PLAYED"
-                }
-                mediaId.startsWith("song_folder_") -> {
-                    val body = mediaId.removePrefix("song_folder_")
-                    val encodedFolder = body.substringBeforeLast("_")
-                    val songId = body.substringAfterLast("_").toLongOrNull() ?: return@launch
-                    val folderName = Uri.decode(encodedFolder)
-                    val folderSongs = allSongs
-                        .filter { it.folderName.equals(folderName, ignoreCase = true) }
-                        .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                    targetSong = folderSongs.find { it.id == songId } ?: return@launch
-                    queue = folderSongs
-                    playlistId = folderName.hashCode().toLong()
-                    playlistName = folderName
-                    category = "FOLDERS"
-                }
-                mediaId.startsWith("song_remote_") -> {
-                    val body = mediaId.removePrefix("song_remote_")
-                    val encodedProviderId = body.substringBeforeLast("_")
-                    val songId = body.substringAfterLast("_").toLongOrNull() ?: return@launch
-                    val providerId = Uri.decode(encodedProviderId)
-                    val provider = ProvidersManager.getInstance(applicationContext).providers.value.firstOrNull { it.id == providerId }
-                    val remoteSongs = if (provider != null) {
-                        RemoteLibraryRepository.getCachedRemoteSongs(applicationContext, provider.id).ifEmpty {
-                            withTimeoutOrNull(4000L) {
-                                RemoteLibraryRepository.syncRemoteSongs(applicationContext, provider).getOrDefault(emptyList())
-                            } ?: emptyList()
-                        }
-                    } else emptyList()
-                    targetSong = remoteSongs.find { it.id == songId } ?: return@launch
-                    queue = remoteSongs
-                    playlistId = providerId.hashCode().toLong()
-                    playlistName = provider?.name
-                    category = "REMOTE"
-                }
-                mediaId.startsWith("song_album_") -> {
-                    val body = mediaId.removePrefix("song_album_")
-                    val encodedAlbum = body.substringBeforeLast("_")
-                    val songId = body.substringAfterLast("_").toLongOrNull() ?: return@launch
-                    val albumName = Uri.decode(encodedAlbum)
-                    val albumSongs = allSongs
-                        .filter { it.album.equals(albumName, ignoreCase = true) }
-                        .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                    targetSong = albumSongs.find { it.id == songId } ?: return@launch
-                    queue = albumSongs
-                    playlistId = targetSong.albumId
-                    playlistName = albumName
-                    category = "ALBUMS"
-                }
-                mediaId.startsWith("song_artist_") -> {
-                    val body = mediaId.removePrefix("song_artist_")
-                    val encodedArtist = body.substringBeforeLast("_")
-                    val songId = body.substringAfterLast("_").toLongOrNull() ?: return@launch
-                    val artistName = Uri.decode(encodedArtist)
-                    val artistSongs = allSongs
-                        .filter { it.artist.equals(artistName, ignoreCase = true) || (it.albumArtist?.equals(artistName, ignoreCase = true) == true) }
-                        .sortedWith(compareBy<Song>({ it.album.lowercase() }, { it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                    targetSong = artistSongs.find { it.id == songId } ?: return@launch
-                    queue = artistSongs
-                    playlistId = artistName.hashCode().toLong()
-                    playlistName = artistName
-                    category = "ARTISTS"
-                }
-                mediaId.startsWith("song_genre_") -> {
-                    val body = mediaId.removePrefix("song_genre_")
-                    val encodedGenre = body.substringBeforeLast("_")
-                    val songId = body.substringAfterLast("_").toLongOrNull() ?: return@launch
-                    val genreName = Uri.decode(encodedGenre)
-                    val genreSongs = allSongs
-                        .filter { it.genre?.equals(genreName, ignoreCase = true) == true }
-                        .sortedBy { it.title.lowercase() }
-                    targetSong = genreSongs.find { it.id == songId } ?: return@launch
-                    queue = genreSongs
-                    playlistId = genreName.hashCode().toLong()
-                    playlistName = genreName
-                    category = "GENRES"
-                }
-                mediaId.startsWith("song_playlist_") -> {
-                    val parts = mediaId.removePrefix("song_playlist_").split("_")
-                    if (parts.size < 2) return@launch
-                    val pId = parts[0].toLongOrNull() ?: return@launch
-                    val songId = parts[1].toLongOrNull() ?: return@launch
-                    val songIds = db.playlistDao().getSongIdsForPlaylist(pId)
-                    val playlistSongs = songIds.mapNotNull { id -> allSongs.find { it.id == id } }
-                    targetSong = playlistSongs.find { it.id == songId } ?: return@launch
-                    queue = playlistSongs
-                    playlistId = pId
-                    category = "PLAYLISTS"
-                }
-                else -> {
-                    val songId = extractSongIdFromMediaId(mediaId) ?: return@launch
-                    targetSong = allSongs.find { it.id == songId } ?: return@launch
-                    queue = allSongs
-                    playlistId = -100L
-                    category = "ALL"
-                    shuffleMode = playbackManager.isShuffle
-                }
-            }
-
-            val songToPlay = targetSong
-            withContext(Dispatchers.Main) {
-                playbackManager.play(
-                    song = songToPlay,
-                    playlist = queue,
-                    playlistId = playlistId,
-                    playlistName = playlistName,
-                    category = category,
-                    shuffleMode = shuffleMode,
-                )
-            }
-        }
-    }
-
-    private fun handleVoiceSearchPlayback(query: String) {
-        serviceScope.launch(Dispatchers.IO) {
-            val playbackManager = PlaybackManager.getInstance(applicationContext)
-            val allSongs = loadAndroidAutoSongs()
-            if (allSongs.isEmpty()) return@launch
-            val q = normalizeVoiceQuery(query)
-            if (q.isEmpty()) {
-                val song = allSongs.random()
-                withContext(Dispatchers.Main) {
-                    playbackManager.play(song, allSongs, -100L, category = "ALL")
-                }
-                return@launch
-            }
-            val db = MusicDatabase.getDatabase(applicationContext)
-            val matchedPlaylist = db.playlistDao().getAllPlaylists()
-                .firstOrNull { CharsetUtils.normalizeForSearch(it.name).contains(q) }
-            if (matchedPlaylist != null) {
-                val plSongs = db.playlistDao().getSongIdsForPlaylist(matchedPlaylist.id)
-                    .mapNotNull { id -> allSongs.find { it.id == id } }
-                if (plSongs.isNotEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        playbackManager.play(plSongs.first(), plSongs, matchedPlaylist.id, playlistName = matchedPlaylist.name, category = "PLAYLISTS")
-                    }
-                    return@launch
-                }
-            }
-
-            val directSongMatches = allSongs.filter { CharsetUtils.normalizeForSearch(it.title).contains(q) }
-            val albumMatches = allSongs.filter { CharsetUtils.normalizeForSearch(it.album).contains(q) }
-            val artistMatches = allSongs.filter {
-                CharsetUtils.normalizeForSearch(it.artist).contains(q) ||
-                    (it.albumArtist?.let { aa -> CharsetUtils.normalizeForSearch(aa).contains(q) } == true)
-            }
-            val genreMatches = allSongs.filter { it.genre?.let { g -> CharsetUtils.normalizeForSearch(g).contains(q) } == true }
-            val folderMatches = allSongs.filter { CharsetUtils.normalizeForSearch(it.folderName).contains(q) }
-
-            withContext(Dispatchers.Main) {
-                when {
-                    directSongMatches.isNotEmpty() -> {
-                        val target = directSongMatches.first()
-                        playbackManager.play(target, directSongMatches + allSongs.filterNot { it in directSongMatches }, -100L, category = "ALL")
-                    }
-                    albumMatches.isNotEmpty() -> {
-                        val sorted = albumMatches.sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }))
-                        playbackManager.play(sorted.first(), sorted, sorted.first().albumId, playlistName = sorted.first().album, category = "ALBUMS")
-                    }
-                    artistMatches.isNotEmpty() -> {
-                        playbackManager.play(artistMatches.first(), artistMatches, artistMatches.first().artist.hashCode().toLong(), playlistName = artistMatches.first().artist, category = "ARTISTS")
-                    }
-                    genreMatches.isNotEmpty() -> {
-                        playbackManager.play(genreMatches.first(), genreMatches, (genreMatches.first().genre ?: q).hashCode().toLong(), playlistName = genreMatches.first().genre, category = "GENRES")
-                    }
-                    folderMatches.isNotEmpty() -> {
-                        playbackManager.play(folderMatches.first(), folderMatches, folderMatches.first().folderName.hashCode().toLong(), playlistName = folderMatches.first().folderName, category = "FOLDERS")
-                    }
-                    else -> {
-                        val song = allSongs.first()
-                        playbackManager.play(song, allSongs, -100L, category = "ALL")
-                    }
-                }
-            }
-        }
-    }
-
-    private val librarySessionCallback = object : MediaLibrarySession.Callback {
-        private fun buildLibraryRootParams(requestParams: LibraryParams?): LibraryParams {
-            val extras = Bundle(requestParams?.extras ?: Bundle.EMPTY).apply {
-                putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
-                putBoolean("android.media.browse.CONTENT_STYLE_SUPPORTED", true)
-                putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 1)
-                putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
-            }
-            return LibraryParams.Builder()
-                .setExtras(extras)
-                .setRecent(requestParams?.isRecent == true)
-                .setOffline(requestParams?.isOffline == true)
-                .setSuggested(requestParams?.isSuggested == true)
-                .build()
-        }
-
-        private fun createStaticBrowseItemOrNull(mediaId: String): MediaItem? = when (mediaId) {
-            "root" -> createBrowsableItem("root", getString(R.string.app_name), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "recent_root" -> createBrowsableItem("recent_root", getString(R.string.auto_recents), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "recents" -> createBrowsableItem("recents", getString(R.string.auto_recents), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "all_songs" -> createBrowsableItem("all_songs", getString(R.string.tab_songs), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "library" -> createBrowsableItem("library", getString(R.string.auto_library), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "albums" -> createBrowsableItem("albums", getString(R.string.tab_albums_real), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
-            "artists" -> createBrowsableItem("artists", getString(R.string.tab_artists), MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS)
-            "genres" -> createBrowsableItem("genres", getString(R.string.tab_genres), MediaMetadata.MEDIA_TYPE_FOLDER_GENRES)
-            "folders" -> createBrowsableItem("folders", getString(R.string.auto_folders), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "most_played" -> createBrowsableItem("most_played", getString(R.string.auto_most_played), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "favorites" -> createBrowsableItem("favorites", getString(R.string.tab_favorites), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            "playlists" -> createBrowsableItem("playlists", getString(R.string.playlists), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
-            "remote_servers" -> createBrowsableItem("remote_servers", getString(R.string.auto_remote_servers), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-            else -> null
-        }
-
-        override fun onGetLibraryRoot(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            params: LibraryParams?
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            val isRecent = params?.isRecent == true
-            val rootItem = if (isRecent) {
-                createBrowsableItem(
-                    mediaId = "recent_root",
-                    title = getString(R.string.auto_recents),
-                    mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                )
-            } else {
-                createBrowsableItem(
-                    mediaId = "root",
-                    title = getString(R.string.app_name),
-                    mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                )
-            }
-            return Futures.immediateFuture(LibraryResult.ofItem(rootItem, buildLibraryRootParams(params)))
-        }
-
-        override fun onGetItem(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            mediaId: String
-        ): ListenableFuture<LibraryResult<MediaItem>> {
-            createStaticBrowseItemOrNull(mediaId)?.let { staticItem ->
-                return Futures.immediateFuture(LibraryResult.ofItem(staticItem, null))
-            }
-            val isAaBrowser = isAndroidAutoConnected() || isAndroidAutoPackage(browser.packageName)
-            return serviceScope.async(Dispatchers.IO) {
-                val allSongs = loadAndroidAutoSongs()
-                val db = MusicDatabase.getDatabase(applicationContext)
-                val item = when {
-                    mediaId.startsWith("folder_") -> {
-                        val name = Uri.decode(mediaId.removePrefix("folder_"))
-                        val firstSong = allSongs.firstOrNull { it.folderName.equals(name, ignoreCase = true) }
-                        createBrowsableItem(
-                            mediaId = mediaId,
-                            title = name,
-                            mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                            artworkUri = androidAutoArtworkUri(firstSong),
-                        )
-                    }
-                    mediaId.startsWith("remote_") -> {
-                        val providerId = Uri.decode(mediaId.removePrefix("remote_"))
-                        val provider = ProvidersManager.getInstance(applicationContext).providers.value.firstOrNull { it.id == providerId }
-                        val firstRemote = if (provider != null) {
-                            RemoteLibraryRepository.getCachedRemoteSongs(applicationContext, provider.id).firstOrNull()
-                        } else null
-                        createBrowsableItem(
-                            mediaId = mediaId,
-                            title = provider?.name ?: providerId,
-                            mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                            artworkUri = androidAutoArtworkUri(firstRemote),
-                        )
-                    }
-                    mediaId.startsWith("album_") -> {
-                        val name = Uri.decode(mediaId.removePrefix("album_"))
-                        val firstSong = allSongs.firstOrNull { it.album.equals(name, ignoreCase = true) }
-                        createBrowsableItem(
-                            mediaId = mediaId,
-                            title = name,
-                            mediaType = MediaMetadata.MEDIA_TYPE_ALBUM,
-                            subtitle = firstSong?.artist,
-                            artworkUri = androidAutoArtworkUri(firstSong),
-                        )
-                    }
-                    mediaId.startsWith("artist_") -> {
-                        val name = Uri.decode(mediaId.removePrefix("artist_"))
-                        val firstSong = allSongs.firstOrNull { it.artist.equals(name, ignoreCase = true) }
-                        createBrowsableItem(
-                            mediaId = mediaId,
-                            title = name,
-                            mediaType = MediaMetadata.MEDIA_TYPE_ARTIST,
-                            artworkUri = androidAutoArtworkUri(firstSong),
-                        )
-                    }
-                    mediaId.startsWith("genre_") -> {
-                        val name = Uri.decode(mediaId.removePrefix("genre_"))
-                        val firstSong = allSongs.firstOrNull { it.genre?.equals(name, ignoreCase = true) == true }
-                        createBrowsableItem(
-                            mediaId = mediaId,
-                            title = name,
-                            mediaType = MediaMetadata.MEDIA_TYPE_GENRE,
-                            artworkUri = androidAutoArtworkUri(firstSong),
-                        )
-                    }
-                    mediaId.startsWith("playlist_") -> {
-                        val id = mediaId.removePrefix("playlist_").toLongOrNull()
-                        val pl = id?.let { db.playlistDao().getAllPlaylists().find { p -> p.id == it } }
-                        pl?.let {
-                            val firstPlSongId = db.playlistDao().getSongIdsForPlaylist(it.id).firstOrNull()
-                            val firstPlSong = firstPlSongId?.let { sId -> allSongs.find { s -> s.id == sId } }
-                            createBrowsableItem(
-                                mediaId = mediaId,
-                                title = it.name,
-                                mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                                artworkUri = androidAutoArtworkUri(firstPlSong),
-                            )
-                        }
-                    }
-                    else -> {
-                        val songId = extractSongIdFromMediaId(mediaId)
-                        songId?.let { id -> allSongs.find { it.id == id } }?.let { createPlayableItem(it, mediaId, isAaBrowser) }
-                    }
-                }
-                if (item != null) {
-                    LibraryResult.ofItem(item, null)
-                } else {
-                    LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-                }
-            }.asListenableFuture()
-        }
-
-        override fun onGetChildren(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            parentId: String,
-            page: Int,
-            pageSize: Int,
-            params: LibraryParams?
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            if (parentId == "root") {
-                val rootTabs = listOf(
-                    createBrowsableItem("recents", getString(R.string.auto_recents), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-                    createBrowsableItem("all_songs", getString(R.string.tab_songs), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-                    createBrowsableItem("library", getString(R.string.auto_library), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
-                    createBrowsableItem("playlists", getString(R.string.playlists), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
-                )
-                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(paginate(rootTabs, page, pageSize)), params))
-            }
-            if (parentId == "library") {
-                val libraryFolders = buildList {
-                    add(createBrowsableItem("albums", getString(R.string.tab_albums_real), MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS))
-                    add(createBrowsableItem("artists", getString(R.string.tab_artists), MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS))
-                    add(createBrowsableItem("genres", getString(R.string.tab_genres), MediaMetadata.MEDIA_TYPE_FOLDER_GENRES))
-                    add(createBrowsableItem("folders", getString(R.string.auto_folders), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED))
-                    add(createBrowsableItem("most_played", getString(R.string.auto_most_played), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED))
-                    if (ProvidersManager.getInstance(applicationContext).providers.value.isNotEmpty()) {
-                        add(createBrowsableItem("remote_servers", getString(R.string.auto_remote_servers), MediaMetadata.MEDIA_TYPE_FOLDER_MIXED))
-                    }
-                }
-                return Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.copyOf(paginate(libraryFolders, page, pageSize)), params))
-            }
-
-            val isAaBrowser = isAndroidAutoConnected() || isAndroidAutoPackage(browser.packageName)
-            return serviceScope.async(Dispatchers.IO) {
-                val mediaItems = mutableListOf<MediaItem>()
-                val db = MusicDatabase.getDatabase(applicationContext)
-
-                try {
-                    val allSongs = loadAndroidAutoSongs()
-                    when {
-                        parentId == "recent_root" -> {
-                            val pm = PlaybackManager.getInstance(applicationContext)
-                            val saved = pm.playbackStateSaver.restore()?.savedSong
-                            val recentCandidates = (listOfNotNull(pm.currentSong, saved) + pm.recentlyPlayed + allSongs.sortedByDescending { it.dateAdded })
-                                .distinctBy { it.id }
-                                .take(10)
-                            for (song in recentCandidates) {
-                                mediaItems.add(createPlayableItem(song, "song_recents_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "recents" -> {
-                            val pm = PlaybackManager.getInstance(applicationContext)
-                            val recents = (pm.recentlyPlayed + allSongs.sortedByDescending { it.dateAdded })
-                                .distinctBy { it.id }
-                                .take(50)
-                            for (song in recents) {
-                                mediaItems.add(createPlayableItem(song, "song_recents_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "most_played" -> {
-                            val topIds = db.playbackStatsDao().getTopByCountFlow("SONG", 50).first()
-                                .mapNotNull { it.id.removePrefix("SONG_").toLongOrNull() }
-                            val topSongs = topIds.mapNotNull { id -> allSongs.find { it.id == id } }
-                            for (song in topSongs) {
-                                mediaItems.add(createPlayableItem(song, "song_mostplayed_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "folders" -> {
-                            val groupedFolders = allSongs
-                                .filter { it.folderName.isNotBlank() }
-                                .groupBy { it.folderName.trim() }
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((folderName, folderSongs) in groupedFolders) {
-                                val first = folderSongs.firstOrNull()
-                                mediaItems.add(
-                                    createBrowsableItem(
-                                        mediaId = "folder_${Uri.encode(folderName)}",
-                                        title = folderName,
-                                        mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                                        subtitle = getString(R.string.songs_count_format, folderSongs.size),
-                                        artworkUri = androidAutoArtworkUri(first),
-                                    )
-                                )
-                            }
-                        }
-                        parentId.startsWith("folder_") -> {
-                            val folderName = Uri.decode(parentId.removePrefix("folder_"))
-                            val enc = Uri.encode(folderName)
-                            val folderSongs = allSongs
-                                .filter { it.folderName.trim().equals(folderName, ignoreCase = true) }
-                                .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                            for (song in folderSongs) {
-                                mediaItems.add(createPlayableItem(song, "song_folder_${enc}_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "remote_servers" -> {
-                            val providers = ProvidersManager.getInstance(applicationContext).providers.value
-                            for (provider in providers) {
-                                val cachedRemote = RemoteLibraryRepository.getCachedRemoteSongs(applicationContext, provider.id)
-                                ArtworkContentProvider.registerSongs(cachedRemote)
-                                mediaItems.add(
-                                    createBrowsableItem(
-                                        mediaId = "remote_${Uri.encode(provider.id)}",
-                                        title = provider.name,
-                                        mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                                        subtitle = provider.type.name,
-                                        artworkUri = androidAutoArtworkUri(cachedRemote.firstOrNull()),
-                                    )
-                                )
-                            }
-                        }
-                        parentId.startsWith("remote_") -> {
-                            val providerId = Uri.decode(parentId.removePrefix("remote_"))
-                            val enc = Uri.encode(providerId)
-                            val provider = ProvidersManager.getInstance(applicationContext).providers.value.firstOrNull { it.id == providerId }
-                            if (provider != null) {
-                                val remoteSongs = RemoteLibraryRepository.getCachedRemoteSongs(applicationContext, provider.id)
-                                    .ifEmpty {
-                                        RemoteLibraryRepository.syncRemoteSongs(applicationContext, provider).getOrDefault(emptyList())
-                                    }
-                                    .sortedWith(compareBy<Song>({ it.album.lowercase() }, { it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                                ArtworkContentProvider.registerSongs(remoteSongs)
-                                for (song in remoteSongs) {
-                                    mediaItems.add(createPlayableItem(song, "song_remote_${enc}_${song.id}", isAaBrowser))
-                                }
-                            }
-                        }
-                        parentId == "all_songs" -> {
-                            for (song in allSongs) {
-                                mediaItems.add(createPlayableItem(song, "song_allsongs_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "albums" -> {
-                            val groupedAlbums = allSongs
-                                .filter { it.album.isNotBlank() }
-                                .groupBy { it.album.trim() }
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((albumName, albumSongs) in groupedAlbums) {
-                                val first = albumSongs.firstOrNull()
-                                mediaItems.add(
-                                    createBrowsableItem(
-                                        mediaId = "album_${Uri.encode(albumName)}",
-                                        title = albumName,
-                                        mediaType = MediaMetadata.MEDIA_TYPE_ALBUM,
-                                        subtitle = first?.artist,
-                                        artworkUri = androidAutoArtworkUri(first),
-                                    )
-                                )
-                            }
-                        }
-                        parentId.startsWith("album_") -> {
-                            val albumName = Uri.decode(parentId.removePrefix("album_"))
-                            val enc = Uri.encode(albumName)
-                            val albumSongs = allSongs
-                                .filter { it.album.trim().equals(albumName, ignoreCase = true) }
-                                .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                            for (song in albumSongs) {
-                                mediaItems.add(createPlayableItem(song, "song_album_${enc}_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "artists" -> {
-                            val groupedArtists = allSongs
-                                .filter { it.artist.isNotBlank() }
-                                .groupBy { it.artist.trim() }
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((artistName, artistSongs) in groupedArtists) {
-                                val first = artistSongs.firstOrNull()
-                                mediaItems.add(
-                                    createBrowsableItem(
-                                        mediaId = "artist_${Uri.encode(artistName)}",
-                                        title = artistName,
-                                        mediaType = MediaMetadata.MEDIA_TYPE_ARTIST,
-                                        subtitle = getString(R.string.songs_count_format, artistSongs.size),
-                                        artworkUri = androidAutoArtworkUri(first),
-                                    )
-                                )
-                            }
-                        }
-                        parentId.startsWith("artist_") -> {
-                            val artistName = Uri.decode(parentId.removePrefix("artist_"))
-                            val enc = Uri.encode(artistName)
-                            val artistSongs = allSongs
-                                .filter { it.artist.trim().equals(artistName, ignoreCase = true) }
-                                .sortedWith(compareBy<Song>({ it.album.lowercase() }, { it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
-                            for (song in artistSongs) {
-                                mediaItems.add(createPlayableItem(song, "song_artist_${enc}_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "genres" -> {
-                            val groupedGenres = allSongs
-                                .mapNotNull { s -> s.genre?.trim()?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }?.let { it to s } }
-                                .groupBy({ it.first }, { it.second })
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((genreName, genreSongs) in groupedGenres) {
-                                val first = genreSongs.firstOrNull()
-                                mediaItems.add(
-                                    createBrowsableItem(
-                                        mediaId = "genre_${Uri.encode(genreName)}",
-                                        title = genreName,
-                                        mediaType = MediaMetadata.MEDIA_TYPE_GENRE,
-                                        subtitle = getString(R.string.songs_count_format, genreSongs.size),
-                                        artworkUri = androidAutoArtworkUri(first),
-                                    )
-                                )
-                            }
-                        }
-                        parentId.startsWith("genre_") -> {
-                            val genreName = Uri.decode(parentId.removePrefix("genre_"))
-                            val enc = Uri.encode(genreName)
-                            val genreSongs = allSongs
-                                .filter { it.genre?.trim()?.equals(genreName, ignoreCase = true) == true }
-                                .sortedBy { it.title.lowercase() }
-                            for (song in genreSongs) {
-                                mediaItems.add(createPlayableItem(song, "song_genre_${enc}_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "favorites" -> {
-                            val songs = allSongs.filter { it.isFavorite }
-                            for (song in songs) {
-                                mediaItems.add(createPlayableItem(song, "song_favs_${song.id}", isAaBrowser))
-                            }
-                        }
-                        parentId == "playlists" -> {
-                            val favSong = allSongs.firstOrNull { it.isFavorite }
-                            mediaItems.add(
-                                createBrowsableItem(
-                                    mediaId = "favorites",
-                                    title = getString(R.string.tab_favorites),
-                                    mediaType = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-                                    artworkUri = androidAutoArtworkUri(favSong),
-                                )
-                            )
-                            val playlists = db.playlistDao().getAllPlaylists()
-                            for (playlist in playlists) {
-                                val firstPlSongId = db.playlistDao().getSongIdsForPlaylist(playlist.id).firstOrNull()
-                                val firstPlSong = firstPlSongId?.let { id -> allSongs.find { it.id == id } }
-                                mediaItems.add(
-                                    createBrowsableItem(
-                                        mediaId = "playlist_${playlist.id}",
-                                        title = playlist.name,
-                                        mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST,
-                                        artworkUri = androidAutoArtworkUri(firstPlSong),
-                                    )
-                                )
-                            }
-                        }
-                        parentId.startsWith("playlist_") -> {
-                            val playlistId = parentId.removePrefix("playlist_").toLongOrNull()
-                            if (playlistId != null) {
-                                val songIds = db.playlistDao().getSongIdsForPlaylist(playlistId)
-                                val playlistSongs = songIds.mapNotNull { id -> allSongs.find { it.id == id } }
-                                for (song in playlistSongs) {
-                                    mediaItems.add(createPlayableItem(song, "song_playlist_${playlistId}_${song.id}", isAaBrowser))
-                                }
-                            }
-                        }
-                    }
-                } catch (e: Throwable) {
-                    e.printStackTrace()
-                }
-                val paged = paginate(mediaItems, page, pageSize)
-                LibraryResult.ofItemList(ImmutableList.copyOf(paged), params)
-            }.asListenableFuture()
-        }
-
-        override fun onSearch(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            query: String,
-            params: LibraryParams?
-        ): ListenableFuture<LibraryResult<Void>> {
-            val isAaBrowser = isAndroidAutoConnected() || isAndroidAutoPackage(browser.packageName)
-            val cacheKey = "$isAaBrowser:$query"
-            return serviceScope.async(Dispatchers.IO) {
-                val results = buildSearchResults(query, isAaBrowser)
-                synchronized(autoSearchCache) {
-                    if (autoSearchCache.size > 16) {
-                        autoSearchCache.remove(autoSearchCache.keys.first())
-                    }
-                    autoSearchCache[cacheKey] = results
-                }
-                session.notifySearchResultChanged(browser, query, results.size, params)
-                LibraryResult.ofVoid(params)
-            }.asListenableFuture()
-        }
-
-        override fun onGetSearchResult(
-            session: MediaLibrarySession,
-            browser: MediaSession.ControllerInfo,
-            query: String,
-            page: Int,
-            pageSize: Int,
-            params: LibraryParams?
-        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
-            val isAaBrowser = isAndroidAutoConnected() || isAndroidAutoPackage(browser.packageName)
-            val cacheKey = "$isAaBrowser:$query"
-            return serviceScope.async(Dispatchers.IO) {
-                val cached = synchronized(autoSearchCache) { autoSearchCache[cacheKey] }
-                val allResults = cached ?: buildSearchResults(query, isAaBrowser)
-                val paged = paginate(allResults, page, pageSize)
-                LibraryResult.ofItemList(ImmutableList.copyOf(paged), params)
-            }.asListenableFuture()
-        }
-
-        private suspend fun buildSearchResults(query: String, includeQualityBadge: Boolean): List<MediaItem> {
-            val allSongs = loadAndroidAutoSongs()
-            val q = normalizeVoiceQuery(query)
-            if (q.isEmpty()) return emptyList()
-            val out = mutableListOf<MediaItem>()
-
-            allSongs.filter {
-                CharsetUtils.normalizeForSearch(it.title).contains(q) ||
-                    CharsetUtils.normalizeForSearch(it.artist).contains(q) ||
-                    (it.albumArtist?.let { aa -> CharsetUtils.normalizeForSearch(aa).contains(q) } == true) ||
-                    CharsetUtils.normalizeForSearch(it.album).contains(q) ||
-                    (it.genre?.let { g -> CharsetUtils.normalizeForSearch(g).contains(q) } == true) ||
-                    CharsetUtils.normalizeForSearch(it.folderName).contains(q)
-            }.take(50).forEach { song ->
-                out.add(createPlayableItem(song, "song_search_${song.id}", includeQualityBadge))
-            }
-
-            allSongs.map { it.album.trim() }
-                .distinctBy { it.lowercase() }
-                .filter { it.isNotBlank() && CharsetUtils.normalizeForSearch(it).contains(q) }
-                .take(15)
-                .forEach { albumName ->
-                    val first = allSongs.firstOrNull { it.album.trim().equals(albumName, ignoreCase = true) }
-                    out.add(
-                        createBrowsableItem(
-                            mediaId = "album_${Uri.encode(albumName)}",
-                            title = albumName,
-                            mediaType = MediaMetadata.MEDIA_TYPE_ALBUM,
-                            subtitle = first?.artist,
-                            artworkUri = androidAutoArtworkUri(first),
-                        )
-                    )
-                }
-
-            allSongs.map { it.artist.trim() }
-                .distinctBy { it.lowercase() }
-                .filter { it.isNotBlank() && CharsetUtils.normalizeForSearch(it).contains(q) }
-                .take(15)
-                .forEach { artistName ->
-                    val first = allSongs.firstOrNull { it.artist.trim().equals(artistName, ignoreCase = true) }
-                    out.add(
-                        createBrowsableItem(
-                            mediaId = "artist_${Uri.encode(artistName)}",
-                            title = artistName,
-                            mediaType = MediaMetadata.MEDIA_TYPE_ARTIST,
-                            artworkUri = androidAutoArtworkUri(first),
-                        )
-                    )
-                }
-            return out
-        }
-
-        override fun onSetMediaItems(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>,
-            startIndex: Int,
-            startPositionMs: Long
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            val targetItem = mediaItems.getOrNull(startIndex) ?: mediaItems.firstOrNull()
-            val searchQuery = targetItem?.requestMetadata?.searchQuery
-            if (!searchQuery.isNullOrBlank()) {
-                handleVoiceSearchPlayback(searchQuery)
-            } else if (targetItem != null && targetItem.mediaId.isNotBlank()) {
-                handlePlayMediaId(targetItem.mediaId)
-            }
-            return Futures.immediateFuture(
-                MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
-            )
-        }
-
-        override fun onAddMediaItems(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaItems: MutableList<MediaItem>
-        ): ListenableFuture<MutableList<MediaItem>> {
-            val targetItem = mediaItems.firstOrNull()
-            val searchQuery = targetItem?.requestMetadata?.searchQuery
-            if (!searchQuery.isNullOrBlank()) {
-                handleVoiceSearchPlayback(searchQuery)
-            } else if (targetItem != null && targetItem.mediaId.isNotBlank()) {
-                handlePlayMediaId(targetItem.mediaId)
-            }
-            return Futures.immediateFuture(mediaItems)
-        }
-
-        override fun onPlaybackResumption(
-            mediaSession: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            isForPlayback: Boolean,
-        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            return serviceScope.async(Dispatchers.IO) {
-                val pm = PlaybackManager.getInstance(applicationContext)
-                val allSongs = loadAndroidAutoSongs()
-                if (!pm.stateRestored && pm.currentSong == null) {
-                    withContext(Dispatchers.Main) {
-                        pm.restorePlaybackState(allSongs)
-                    }
-                }
-                val saved = pm.playbackStateSaver.restore()
-                val queue = if (pm.activePlaylist.isNotEmpty()) {
-                    pm.activePlaylist
-                } else {
-                    val savedIds = saved?.queueIds.orEmpty()
-                    val resolved = savedIds.mapNotNull { id -> allSongs.find { it.id == id } }
-                    if (resolved.isNotEmpty()) resolved else listOfNotNull(pm.currentSong ?: saved?.savedSong ?: allSongs.firstOrNull())
-                }
-                val targetSong = pm.currentSong ?: saved?.savedSong ?: queue.firstOrNull()
-                val startIdx = if (targetSong != null) queue.indexOfFirst { it.id == targetSong.id }.coerceAtLeast(0) else 0
-                val startPos = saved?.playbackPositionMs?.coerceAtLeast(0L) ?: 0L
-                val isAaController = isAndroidAutoConnected() || isAndroidAutoPackage(controller.packageName)
-                val items = queue.map { createPlayableItem(it, includeQualityBadge = isAaController) }
-                if (isForPlayback && targetSong != null) {
-                    withContext(Dispatchers.Main) {
-                        pm.play(targetSong, queue, saved?.playlistId, playlistName = saved?.playlistName, category = saved?.playlistCategory)
-                    }
-                }
-                MediaSession.MediaItemsWithStartPosition(items, startIdx, startPos)
-            }.asListenableFuture()
-        }
-
-        override fun onSetRating(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            rating: Rating,
-        ): ListenableFuture<SessionResult> {
-            return handleRatingChange(mediaId = null, rating = rating)
-        }
-
-        override fun onSetRating(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            mediaId: String,
-            rating: Rating,
-        ): ListenableFuture<SessionResult> {
-            return handleRatingChange(mediaId = mediaId, rating = rating)
-        }
-
-        private fun handleRatingChange(mediaId: String?, rating: Rating): ListenableFuture<SessionResult> {
-            val heart = (rating as? HeartRating)?.isHeart ?: return Futures.immediateFuture(
-                SessionResult(SessionError.ERROR_NOT_SUPPORTED)
-            )
-            return serviceScope.async {
-                val pm = PlaybackManager.getInstance(applicationContext)
-                val targetId = mediaId?.let { extractSongIdFromMediaId(it) }
-                val allSongs = loadAndroidAutoSongs()
-                val targetSong = if (targetId != null) {
-                    allSongs.find { it.id == targetId } ?: pm.currentSong
-                } else {
-                    pm.currentSong
-                }
-                if (targetSong != null && targetSong.isFavorite != heart) {
-                    withContext(Dispatchers.Main) {
-                        pm.toggleFavorite(targetSong) { updated ->
-                            MusicProvider(applicationContext).updateSongInCache(updated)
-                            showNotification(updated, isPlaying())
-                            updatePlaybackState()
-                        }
-                    }
-                }
-                SessionResult(SessionResult.RESULT_SUCCESS)
-            }.asListenableFuture()
-        }
-
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: SessionCommand,
-            args: Bundle
-        ): ListenableFuture<SessionResult> {
-            val pm = PlaybackManager.getInstance(applicationContext)
-            when (customCommand.customAction) {
-                ACTION_SHUFFLE -> {
-                    pm.toggleShuffle()
-                    currentSong()?.let { showNotification(it, isPlaying()) }
-                    updatePlaybackState()
-                }
-                ACTION_FAVORITE -> {
-                    pm.toggleFavorite(onFavoriteToggled = { updatedSong ->
-                        val provider = MusicProvider(applicationContext)
-                        provider.updateSongInCache(updatedSong)
-                        showNotification(updatedSong, isPlaying())
-                        updatePlaybackState()
-                    })
-                }
-            }
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-        }
-
-        override fun onMediaButtonEvent(
-            session: MediaSession,
-            controllerInfo: MediaSession.ControllerInfo,
-            intent: Intent
-        ): Boolean {
-            val keyEvent = androidx.core.content.IntentCompat.getParcelableExtra(
-                intent,
-                Intent.EXTRA_KEY_EVENT,
-                KeyEvent::class.java
-            )
-            if (keyEvent != null && handleMediaKeyEvent(keyEvent)) {
-                return true
-            }
-            return super.onMediaButtonEvent(session, controllerInfo, intent)
-        }
-
-        override fun onConnect(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo
-        ): MediaSession.ConnectionResult {
-            val isSystemOrAuto = session.isMediaNotificationController(controller) ||
-                session.isAutoCompanionController(controller) ||
-                session.isAutomotiveController(controller) ||
-                isAndroidAutoPackage(controller.packageName)
-            if (!isAllowedController(
-                    ownPackage = packageName,
-                    callerPackage = controller.packageName,
-                    isTrusted = controller.isTrusted,
-                    isSystemOrAutoController = isSystemOrAuto,
-                )
-            ) {
-                Log.w("MusicService", "Rejected unauthorized MediaSession controller: ${controller.packageName} (uid=${controller.uid})")
-                return MediaSession.ConnectionResult.reject()
-            }
-            if (isAndroidAutoPackage(controller.packageName)) {
-                val controllerKey = "${controller.packageName}:${controller.uid}:${controller.hashCode()}"
-                if (connectedCarControllers.add(controllerKey)) {
-                    Handler(Looper.getMainLooper()).post {
-                        applySmartRoutingAndCarMode()
-                        if (settingsManager.isAutoResumeAndroidAutoEnabled) {
-                            scheduleAutoResumeIfEligible("Android Auto connected")
-                        }
-                    }
-                }
-            }
-            val sessionCommands = buildAndroidAutoSessionCommands()
-            val customLayout = buildCustomLayout()
-            val playerCommands = buildAndroidAutoPlayerCommands()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
-                .setAvailableSessionCommands(sessionCommands)
-                .setAvailablePlayerCommands(playerCommands)
-                .setCustomLayout(customLayout)
-                .setMediaButtonPreferences(customLayout)
-                .build()
-        }
-
-        override fun onDisconnected(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo
-        ) {
-            if (isAndroidAutoPackage(controller.packageName)) {
-                val controllerKey = "${controller.packageName}:${controller.uid}:${controller.hashCode()}"
-                if (connectedCarControllers.remove(controllerKey)) {
-                    Handler(Looper.getMainLooper()).post { applySmartRoutingAndCarMode() }
-                }
-            }
-            super.onDisconnected(session, controller)
-        }
-    }
+    private val librarySessionCallback: MediaLibrarySession.Callback
+        get() = androidAutoBrowseDelegate.sessionCallback
 
     fun handleMediaKeyEvent(keyEvent: KeyEvent): Boolean {
         val pm = PlaybackManager.getInstance(applicationContext)
@@ -3446,52 +2215,8 @@ class MusicService : MediaLibraryService() {
         return -1
     }
 
-    private fun bitmapToSafeByteArray(bitmap: Bitmap?): ByteArray? {
-        if (bitmap == null) return null
-        return try {
-            val maxDim = 1024
-            val scaled = if (bitmap.width > maxDim || bitmap.height > maxDim) {
-                val ratio = bitmap.width.toFloat() / bitmap.height.toFloat()
-                val targetW = if (ratio >= 1f) maxDim else (maxDim * ratio).toInt().coerceAtLeast(1)
-                val targetH = if (ratio >= 1f) (maxDim / ratio).toInt().coerceAtLeast(1) else maxDim
-                Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
-            } else {
-                bitmap
-            }
-
-            // Adaptive compression: start at 88% quality, reduce quality if necessary to guarantee
-            // staying within safe Binder parcel limits (< 256 KB)
-            var quality = 88
-            var bytes: ByteArray
-            while (true) {
-                val stream = java.io.ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, quality, stream)
-                bytes = stream.toByteArray()
-                if (bytes.size <= 256 * 1024 || quality <= 50) {
-                    break
-                }
-                quality -= 8
-            }
-
-            if (bytes.size > 256 * 1024) {
-                val fallbackDim = 720
-                val fallbackBmp = Bitmap.createScaledBitmap(scaled, fallbackDim, fallbackDim, true)
-                val stream = java.io.ByteArrayOutputStream()
-                fallbackBmp.compress(Bitmap.CompressFormat.JPEG, 80, stream)
-                bytes = stream.toByteArray()
-                if (fallbackBmp != scaled) {
-                    fallbackBmp.recycle()
-                }
-            }
-
-            if (scaled != bitmap) {
-                scaled.recycle()
-            }
-            bytes
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun bitmapToSafeByteArray(bitmap: Bitmap?): ByteArray? =
+        notificationController.bitmapToSafeByteArray(bitmap)
 
     private fun updateMetadata(song: Song, art: android.graphics.Bitmap? = null) {
         ensureMediaSession()
@@ -3514,182 +2239,15 @@ class MusicService : MediaLibraryService() {
         currentSong()?.let { broadcastMediaMetadata(it, isPlaying()) }
     }
 
-    private fun broadcastMediaMetadata(song: Song?, isPlaying: Boolean) {
-        if (song == null) return
-        runSafeUnit("MusicService", "broadcastMediaMetadata") {
-            val dur = if (song.duration > 0) song.duration else duration().toLong().coerceAtLeast(0L)
-            val pos = currentPosition().toLong().coerceAtLeast(0L)
-            val metaIntent = Intent("com.android.music.metachanged").apply {
-                putExtra("id", song.id)
-                putExtra("artist", song.artist)
-                putExtra("album", song.album)
-                putExtra("track", song.title)
-                putExtra("song", song.title)
-                putExtra("playing", isPlaying)
-                putExtra("isPlaying", isPlaying)
-                putExtra("duration", dur)
-                putExtra("position", pos)
-                putExtra("package", packageName)
-                putExtra("scrobbling_source", packageName)
-            }
-            sendBroadcast(metaIntent)
-
-            val stateIntent = Intent("com.android.music.playstatechanged").apply {
-                putExtra("id", song.id)
-                putExtra("artist", song.artist)
-                putExtra("album", song.album)
-                putExtra("track", song.title)
-                putExtra("song", song.title)
-                putExtra("playing", isPlaying)
-                putExtra("isPlaying", isPlaying)
-                putExtra("duration", dur)
-                putExtra("position", pos)
-                putExtra("package", packageName)
-                putExtra("scrobbling_source", packageName)
-            }
-            sendBroadcast(stateIntent)
-        }
-    }
+    private fun broadcastMediaMetadata(song: Song?, isPlaying: Boolean) =
+        notificationController.broadcastMediaMetadata(song, isPlaying)
 
     fun currentSong(): Song? {
         return activeSong ?: PlaybackManager.getInstance(this).currentSong
     }
 
-    private fun showNotification(song: Song, isPlaying: Boolean, art: android.graphics.Bitmap? = null, keepForeground: Boolean = false) {
-        if (!isPlaying && !keepForeground && isNotificationDismissed) {
-            return
-        }
-        ArtworkContentProvider.registerSong(song)
-
-        if (art != null) {
-            val maxNotificationDim = 1024
-            val scaled = if (art.width > maxNotificationDim || art.height > maxNotificationDim) {
-                val ratio = art.width.toFloat() / art.height.toFloat()
-                val targetW = if (ratio >= 1f) maxNotificationDim else (maxNotificationDim * ratio).toInt().coerceAtLeast(1)
-                val targetH = if (ratio >= 1f) (maxNotificationDim / ratio).toInt().coerceAtLeast(1) else maxNotificationDim
-                try {
-                    Bitmap.createScaledBitmap(art, targetW, targetH, true)
-                } catch (_: Exception) {
-                    art
-                }
-            } else {
-                art
-            }
-            currentNotificationArt = scaled
-            currentNotificationArtSongId = song.id
-        }
-
-        val effectiveArt = if (currentNotificationArtSongId == song.id) currentNotificationArt else art
-
-        val newArtBytes = if (effectiveArt != null) bitmapToSafeByteArray(effectiveArt) else null
-        if (musicPlayerAdapter?.currentArtworkData?.contentEquals(newArtBytes) != true) {
-            musicPlayerAdapter?.currentArtworkData = newArtBytes
-            musicPlayerAdapter?.notifyStateChanged()
-        }
-
-        val channelId = "music_playback_channel"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                channelId, "Music Playback", NotificationManager.IMPORTANCE_LOW
-            )
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this, 0, intent, PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val playPauseAction = if (isPlaying) {
-            NotificationCompat.Action(
-                android.R.drawable.ic_media_pause, "Pause",
-                getServicePendingIntent(ACTION_PAUSE)
-            )
-        } else {
-            NotificationCompat.Action(
-                android.R.drawable.ic_media_play, "Play",
-                getServicePendingIntent(ACTION_PLAY)
-            )
-        }
-
-        val pm = PlaybackManager.getInstance(this)
-        val isShuffleOn = pm.isShuffle
-        val isFav = song.isFavorite
-
-        val shuffleAction = NotificationCompat.Action(
-            if (isShuffleOn) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle,
-            "Shuffle",
-            getServicePendingIntent(ACTION_SHUFFLE)
-        )
-
-        val favoriteAction = NotificationCompat.Action(
-            if (isFav) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
-            "Favorite",
-            getServicePendingIntent(ACTION_FAVORITE)
-        )
-
-        val builder = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setLargeIcon(effectiveArt)
-            .setContentTitle(song.title)
-            .setContentText(song.artist)
-            .setOngoing(isPlaying || keepForeground)
-            .setContentIntent(pendingIntent)
-            .setDeleteIntent(getServicePendingIntent(ACTION_DISMISS))
-            .setSilent(true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(android.R.drawable.ic_media_previous, "Previous", getServicePendingIntent(ACTION_PREVIOUS))
-            .addAction(playPauseAction)
-            .addAction(android.R.drawable.ic_media_next, "Next", getServicePendingIntent(ACTION_NEXT))
-            .addAction(shuffleAction)
-            .addAction(favoriteAction)
-
-        ensureMediaSession()
-        mediaSession?.let { session ->
-            builder.setStyle(
-                MediaStyleNotificationHelper.MediaStyle(session)
-                    .setShowActionsInCompactView(0, 1, 2)
-            )
-        }
-
-        val notification = builder.build()
-
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-            } else {
-                startForeground(1, notification)
-            }
-        } catch (e: Exception) {
-            Log.w("MusicService", "startForeground failed: ${e.message}")
-            val notificationManager = getSystemService(NotificationManager::class.java)
-            notificationManager.notify(1, notification)
-        }
-    }
-
-    private fun getServicePendingIntent(action: String): PendingIntent {
-        val intent = Intent(this, MusicService::class.java).apply {
-            this.action = action
-        }
-        val useForegroundService = action != ACTION_DISMISS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-        return if (useForegroundService) {
-            PendingIntent.getForegroundService(
-                this,
-                action.hashCode(),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        } else {
-            PendingIntent.getService(
-                this,
-                action.hashCode(),
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-    }
+    private fun showNotification(song: Song, isPlaying: Boolean, art: android.graphics.Bitmap? = null, keepForeground: Boolean = false) =
+        notificationController.showNotification(song, isPlaying, art, keepForeground)
 
     override fun onDestroy() {
         activeSong = null
@@ -3706,8 +2264,6 @@ class MusicService : MediaLibraryService() {
         bluetoothAudioInspector = null
         nothingGlyphController?.release()
         nothingGlyphController = null
-        effectTransitionJob?.cancel()
-        spatialRampJob?.cancel()
         pauseTimeoutJob?.cancel()
         runSafeUnit("MusicService", "stopPlayersOnDestroy") {
             PlaybackManager.getInstance(applicationContext).savePlaybackState(wasPlaying = false)
@@ -3716,19 +2272,7 @@ class MusicService : MediaLibraryService() {
             exoPlayer?.stop()
             secondaryPlayer?.stop()
         }
-        try {
-            equalizer?.release()
-            bassBoost?.release()
-            virtualizer?.release()
-            loudnessEffect?.releaseAll()
-            reverbEffect?.releaseAll()
-            dynamicsEffect?.releaseAll()
-            secondaryEqualizer?.release()
-            secondaryBassBoost?.release()
-            secondaryVirtualizer?.release()
-        } catch (t: Throwable) {
-            t.printStackTrace()
-        }
+        audioEffectsController.releaseAll()
         releasePrimaryPlayer()
         releaseSecondaryPlayer()
         mediaSession?.let {
@@ -3749,172 +2293,23 @@ class MusicService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    /**
-     * Safely executes an effect modification (such as disabling an effect)
-     * with a micro-fade (ramp-down -> action -> buffer settle -> ramp-up).
-     * This eliminates DC offset bursts, filter transient pops, and residual buffer clicks
-     * that occur when detaching or disabling DSP effects in direct hardware / AAudio exclusive mode.
-     */
-    internal fun executeEffectTransition(isDisabling: Boolean, action: () -> Unit) {
-        if (!isPlaying() || isCrossfading) {
-            // If not actively playing audio to the DAC or already in a crossfade volume ramp,
-            // execute immediately without interfering with volume.
-            action()
-            return
-        }
+    internal fun executeEffectTransition(isDisabling: Boolean, action: () -> Unit) =
+        audioEffectsController.executeEffectTransition(isDisabling, action)
 
-        if (!isDisabling) {
-            // Enabling an effect is smooth as internal filter states start from zero
-            action()
-            return
-        }
+    fun setEqEnabled(enabled: Boolean) = audioEffectsController.setEqEnabled(enabled)
 
-        effectTransitionJob?.cancel()
-        effectTransitionJob = serviceScope.launch {
-            val baseVol = currentTargetVolume()
-            try {
-                // Micro fade-out: smoothly attenuate to 0 over ~18ms (3 steps x 6ms)
-                val steps = 3
-                val stepDelay = 6L
-                for (step in (steps - 1) downTo 0) {
-                    val scale = step.toFloat() / steps
-                    exoPlayer?.volume = baseVol * scale
-                    secondaryPlayer?.volume = baseVol * scale
-                    delay(stepDelay)
-                }
-                exoPlayer?.volume = 0f
-                secondaryPlayer?.volume = 0f
+    fun setEqBandLevel(band: Short, level: Short) = audioEffectsController.setEqBandLevel(band, level)
 
-                // Perform the DSP teardown / disable while DAC output is completely muted
-                action()
+    fun useEqPreset(presetIndex: Short) = audioEffectsController.useEqPreset(presetIndex)
 
-                // Settle window (15ms) to allow hardware DMA / AAudio ringbuffers to clear
-                delay(15L)
+    fun setBassBoostEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) =
+        audioEffectsController.setBassBoostEnabled(enabled, onBeforeDisable)
 
-                // Micro fade-in: smoothly ramp back up to target volume over ~18ms
-                for (step in 1..steps) {
-                    val scale = step.toFloat() / steps
-                    val curVol = currentTargetVolume()
-                    exoPlayer?.volume = curVol * scale
-                    secondaryPlayer?.volume = curVol * scale
-                    delay(stepDelay)
-                }
-            } finally {
-                if (!isCrossfading) {
-                    val curVol = currentTargetVolume()
-                    exoPlayer?.volume = curVol
-                    secondaryPlayer?.volume = curVol
-                }
-            }
-        }
-    }
+    fun setBassBoostStrength(strength: Short) = audioEffectsController.setBassBoostStrength(strength)
 
-    fun setEqEnabled(enabled: Boolean) {
-        if (!enabled) {
-            executeEffectTransition(true) {
-                equalizer?.enabled = false
-                secondaryEqualizer?.enabled = false
-            }
-        } else {
-            effectTransitionJob?.cancel()
-            val sessionId = getAudioSessionId()
-            if (equalizer == null && sessionId != 0) {
-                initEqualizer(sessionId, false, true)
-            } else {
-                equalizer?.enabled = true
-            }
-            secondaryEqualizer?.enabled = true
-        }
-    }
+    fun setReverbPreset(preset: Int) = audioEffectsController.setReverbPreset(preset)
 
-    fun setEqBandLevel(band: Short, level: Short) {
-        try {
-            ensureEqualizerForUi()?.setBandLevel(band, level)
-            secondaryEqualizer?.setBandLevel(band, level)
-        } catch (e: Exception) { e.printStackTrace() }
-    }
-
-    fun useEqPreset(presetIndex: Short) {
-        try {
-            ensureEqualizerForUi()?.usePreset(presetIndex)
-            secondaryEqualizer?.usePreset(presetIndex)
-        } catch (e: Exception) { e.printStackTrace() }
-    }
-
-    fun setBassBoostEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) {
-        if (!enabled) {
-            executeEffectTransition(true) {
-                onBeforeDisable?.invoke()
-                bassBoost?.enabled = false
-                secondaryBassBoost?.enabled = false
-            }
-        } else {
-            effectTransitionJob?.cancel()
-            val sessionId = getAudioSessionId()
-            if (bassBoost == null && sessionId != 0) {
-                initBassBoost(sessionId, false, true)
-            } else {
-                bassBoost?.enabled = true
-                if (bassBoost?.strengthSupported == true) {
-                    bassBoost?.setStrength(settingsManager.bassBoostLevel.toShort())
-                }
-            }
-            secondaryBassBoost?.enabled = true
-            if (secondaryBassBoost?.strengthSupported == true) {
-                secondaryBassBoost?.setStrength(settingsManager.bassBoostLevel.toShort())
-            }
-        }
-    }
-
-    fun setBassBoostStrength(strength: Short) {
-        if (bassBoost?.strengthSupported == true) {
-            bassBoost?.setStrength(strength)
-        }
-        if (secondaryBassBoost?.strengthSupported == true) {
-            secondaryBassBoost?.setStrength(strength)
-        }
-    }
-
-    fun setReverbPreset(preset: Int) {
-        if (preset != 0 && !settingsManager.isSpatialAudioEnabled) {
-            setSpatialAudioEnabled(true)
-        }
-        if (preset == 0) {
-            executeEffectTransition(true) {
-                reverbEffect?.setPreset(0)
-            }
-        } else {
-            effectTransitionJob?.cancel()
-            val sessionId = getAudioSessionId()
-            if (reverbEffect == null && sessionId != 0) {
-                reverbEffect = ReverbEffect().apply {
-                    setup(sessionId, false, preset)
-                }
-            } else {
-                reverbEffect?.setPreset(preset)
-            }
-        }
-    }
-
-    fun setDynamicsPreset(preset: Int) {
-        if (preset == 0) {
-            executeEffectTransition(true) {
-                dynamicsEffect?.setPreset(0)
-            }
-        } else {
-            effectTransitionJob?.cancel()
-            val sessionId = getAudioSessionId()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                if (dynamicsEffect == null && sessionId != 0) {
-                    dynamicsEffect = DynamicsEffect().apply {
-                        setup(sessionId, false, preset)
-                    }
-                } else {
-                    dynamicsEffect?.setPreset(preset)
-                }
-            }
-        }
-    }
+    fun setDynamicsPreset(preset: Int) = audioEffectsController.setDynamicsPreset(preset)
 
     fun applyBalance(balance: Float) {
         val bypassChanged = primaryBalanceProcessor.setBalance(balance)
@@ -3927,247 +2322,20 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    fun setLoudnessEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) {
-        if (!enabled) {
-            executeEffectTransition(true) {
-                onBeforeDisable?.invoke()
-                loudnessEffect?.setEnabled(false)
-            }
-        } else {
-            effectTransitionJob?.cancel()
-            val sessionId = getAudioSessionId()
-            if (loudnessEffect == null && sessionId != 0) {
-                loudnessEffect = LoudnessEffect().apply {
-                    setup(sessionId, false, true, settingsManager.loudnessGain)
-                }
-            } else {
-                loudnessEffect?.setEnabled(true)
-            }
-        }
-    }
+    fun setLoudnessEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) =
+        audioEffectsController.setLoudnessEnabled(enabled, onBeforeDisable)
 
-    fun setLoudnessGain(gain: Int) {
-        loudnessEffect?.setTargetGain(gain)
-    }
+    fun setLoudnessGain(gain: Int) = audioEffectsController.setLoudnessGain(gain)
 
-    fun setSpatialAudioEnabled(enabled: Boolean) {
-        val attrs = buildMedia3AudioAttributes(spatialEnabled = enabled)
-        runCatching {
-            exoPlayer?.setAudioAttributes(attrs, false)
-            secondaryPlayer?.setAudioAttributes(attrs, false)
-        }
-        spatialRampJob?.cancel()
-        spatialRampJob = serviceScope.launch {
-            if (!enabled) {
-                // When disabling spatial audio, Reverb must also be turned off immediately
-                // inside executeEffectTransition to avoid DSP feedback loop / loud pops on Android 11 / MIUI 12.5 HALs.
-                settingsManager.reverbPreset = 0
-                executeEffectTransition(true) {
-                    reverbEffect?.setPreset(0)
-                    if (virtualizer?.strengthSupported == true) {
-                        virtualizer?.setStrength(0.toShort())
-                    }
-                    if (secondaryVirtualizer?.strengthSupported == true) {
-                        secondaryVirtualizer?.setStrength(0.toShort())
-                    }
-                    virtualizer?.enabled = false
-                    secondaryVirtualizer?.enabled = false
-                }
-                currentSpatialStrength = 0.toShort()
-            } else {
-                val sessionId = getAudioSessionId()
-                if (virtualizer == null && sessionId != 0) {
-                    initVirtualizer(sessionId, false, true)
-                }
-                val target = 800.toShort()
-                val start = currentSpatialStrength
-                val steps = 15
+    fun setSpatialAudioEnabled(enabled: Boolean) = audioEffectsController.setSpatialAudioEnabled(enabled)
 
-                virtualizer?.enabled = true
-                secondaryVirtualizer?.enabled = true
+    private fun startWidgetUpdateTimer() = notificationController.startWidgetUpdateTimer()
 
-                for (i in 0..steps) {
-                    val progress = i.toFloat() / steps
-                    val eased = 1f - (1f - progress) * (1f - progress)
-                    val value = (start + (target - start) * eased)
-                        .toInt().coerceIn(0, 1000).toShort()
-                    if (virtualizer?.strengthSupported == true) {
-                        virtualizer?.setStrength(value)
-                    }
-                    if (secondaryVirtualizer?.strengthSupported == true) {
-                        secondaryVirtualizer?.setStrength(value)
-                    }
-                    delay(10)
-                }
+    private fun stopWidgetUpdateTimer() = notificationController.stopWidgetUpdateTimer()
 
-                currentSpatialStrength = target
-            }
-        }
-    }
+    private fun updateWidget() = notificationController.updateWidget()
 
-    private fun startWidgetUpdateTimer() {
-        widgetUpdateJob?.cancel()
-        val powerManager = getSystemService(POWER_SERVICE) as android.os.PowerManager
-        widgetUpdateJob = serviceScope.launch {
-            while (isActive) {
-                if (isPlaying() && powerManager.isInteractive) {
-                    updateWidget()
-                }
-                delay(1000)
-            }
-        }
-    }
+    private fun getOutputIconRes(): Int = audioRoutingController.getOutputIconRes()
 
-    private fun stopWidgetUpdateTimer() {
-        widgetUpdateJob?.cancel()
-    }
-
-    private fun updateWidget() {
-        val pm = PlaybackManager.getInstance(applicationContext)
-        if (pm.currentSong == null && !pm.stateRestored) {
-            pm.restorePlaybackState()
-        }
-        val song = currentSong()
-        val isPlaying = isPlaying()
-
-        serviceScope.launch {
-            val appWidgetManager = AppWidgetManager.getInstance(applicationContext)
-            val componentName = ComponentName(applicationContext, MusicWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-
-            if (appWidgetIds.isEmpty()) return@launch
-
-            // Fetch and process art only if song changed or cache is missing
-            if (song != null && (lastSongForRounded != song || cachedRoundedArt == null)) {
-                val art = fetchAlbumArt(song)
-                if (art != null) {
-                    lastSongForRounded = song
-                    lastSongForBlur = song
-                    withContext(Dispatchers.IO) {
-                        cachedRoundedArt = when {
-                            settingsManager.widgetCircularCover && settingsManager.widgetVinylCover ->
-                                MusicWidgetProvider.getVinylRecordBitmap(art)
-                            settingsManager.widgetCircularCover ->
-                                MusicWidgetProvider.getCircularBitmap(art)
-                            else ->
-                                MusicWidgetProvider.getSquareScaledBitmap(art)
-                        }
-                        val blurRadius = (settingsManager.widgetBackgroundBlur * 0.5f).toInt().coerceIn(3, 50)
-                        lastBlurredBitmap = MusicWidgetProvider.getBlurredBitmap(
-                            applicationContext,
-                            art,
-                            blurRadius,
-                            28,
-                            settingsManager.widgetBackgroundDarkness
-                        )
-                    }
-                } else {
-                    lastSongForRounded = null
-                    lastSongForBlur = null
-                    cachedRoundedArt = null
-                    lastBlurredBitmap = null
-                }
-            } else if (song == null) {
-                lastSongForRounded = null
-                lastSongForBlur = null
-                cachedRoundedArt = null
-                lastBlurredBitmap = null
-            }
-
-            for (appWidgetId in appWidgetIds) {
-                val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-                val layoutResId = MusicWidgetProvider.getWidgetLayoutResId(applicationContext, options)
-                val views = RemoteViews(packageName, layoutResId)
-                MusicWidgetProvider.applyWidgetStyling(applicationContext, views, settingsManager)
-                MusicWidgetProvider.applyWidgetResponsiveLayout(applicationContext, views, options)
-
-                if (song != null) {
-                    views.setTextViewText(R.id.widget_title, song.title)
-                    views.setTextViewText(R.id.widget_artist, song.artist)
-
-                    views.setImageViewResource(R.id.widget_play_pause,
-                        if (isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
-
-                    // Audio Output
-                    views.setImageViewResource(R.id.widget_output_icon, getOutputIconRes())
-                    views.setTextViewText(R.id.widget_output_text, getOutputName())
-
-                    if (cachedRoundedArt != null) {
-                        views.setImageViewBitmap(R.id.widget_cover, cachedRoundedArt)
-                    } else {
-                        views.setImageViewResource(R.id.widget_cover, R.drawable.ic_music_placeholder)
-                    }
-
-                    if (settingsManager.widgetUseSolidBackground) {
-                        val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                        val solidColor = if (isNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-                        views.setImageViewBitmap(R.id.widget_blur_bg, MusicWidgetProvider.getSolidColorBitmap(solidColor))
-                        views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
-                    } else if (lastBlurredBitmap != null) {
-                        views.setImageViewBitmap(R.id.widget_blur_bg, lastBlurredBitmap)
-                        views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
-                    } else {
-                        views.setViewVisibility(R.id.widget_blur_bg, View.GONE)
-                    }
-                } else {
-                    views.setTextViewText(R.id.widget_title, getString(R.string.no_song_playing))
-                    views.setTextViewText(R.id.widget_artist, "")
-
-                    views.setImageViewResource(R.id.widget_cover, R.drawable.ic_music_placeholder)
-                    if (settingsManager.widgetUseSolidBackground) {
-                        val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                        val solidColor = if (isNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-                        views.setImageViewBitmap(R.id.widget_blur_bg, MusicWidgetProvider.getSolidColorBitmap(solidColor))
-                        views.setViewVisibility(R.id.widget_blur_bg, View.VISIBLE)
-                    } else {
-                        views.setViewVisibility(R.id.widget_blur_bg, View.GONE)
-                    }
-                }
-
-                // Button Intents
-                views.setOnClickPendingIntent(R.id.widget_play_pause, getWidgetServicePendingIntent(if (isPlaying) ACTION_PAUSE else ACTION_PLAY))
-                views.setOnClickPendingIntent(R.id.widget_prev, getWidgetServicePendingIntent(ACTION_PREVIOUS))
-                views.setOnClickPendingIntent(R.id.widget_next, getWidgetServicePendingIntent(ACTION_NEXT))
-
-                // Open App
-                val intent = Intent(applicationContext, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                val pendingIntent = PendingIntent.getActivity(applicationContext, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-                views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
-
-                appWidgetManager.updateAppWidget(appWidgetId, views)
-            }
-        }
-    }
-
-    private fun getWidgetServicePendingIntent(action: String): PendingIntent {
-        return MusicWidgetProvider.getServicePendingIntent(this, action)
-    }
-
-    private fun getOutputIconRes(): Int {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> return R.drawable.ic_bluetooth
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> return R.drawable.ic_headphones
-                }
-            }
-        }
-        return R.drawable.ic_speaker
-    }
-
-    private fun getOutputName(): String {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            for (device in devices) {
-                when (device.type) {
-                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> return getString(R.string.output_bluetooth)
-                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> return getString(R.string.output_headphones)
-                }
-            }
-        }
-        return getString(R.string.output_speaker)
-    }
+    private fun getOutputName(): String = audioRoutingController.getOutputName()
 }
