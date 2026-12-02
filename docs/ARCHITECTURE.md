@@ -78,7 +78,8 @@ dev.azagra.music/
 │   ├── OutputConfigurationUtils.kt
 │   ├── ParametricEqPresets.kt
 │   └── ReverbEffect.kt
-├── core/                           # Cross-cutting error-handling, app icon & changelog utilities
+├── core/                           # Lightweight DI container, error-handling, app icon & changelog utilities
+│   ├── AppContainer.kt
 │   ├── AppIconManager.kt
 │   ├── ChangelogManager.kt
 │   └── SafeExecution.kt
@@ -98,12 +99,13 @@ dev.azagra.music/
 │   ├── PlaylistBackupManager.kt
 │   ├── PlaylistCoverManager.kt
 │   └── SongResolver.kt
-├── playback/                       # MusicService delegates, queue, state persistence & player adapter
+├── playback/                       # MusicService delegates, reactive UI state, queue, persistence & adapter
 │   ├── AndroidAutoBrowseDelegate.kt
 │   ├── AudioRoutingController.kt
 │   ├── MusicAudioPlayerAdapter.kt
 │   ├── PlaybackNotificationController.kt
 │   ├── PlaybackStateSaver.kt
+│   ├── PlaybackUiState.kt
 │   └── QueueManager.kt
 ├── providers/                      # Self-hosted streaming clients, shared OkHttp pool, SimpleCache & scrobbling
 │   ├── AmpacheClient.kt

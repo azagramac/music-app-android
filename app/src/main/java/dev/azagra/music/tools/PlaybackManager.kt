@@ -3,6 +3,7 @@ package dev.azagra.music.tools
 import dev.azagra.music.library.MetadataManager
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.playback.PlaybackStateSaver
+import dev.azagra.music.playback.PlaybackUiState
 import dev.azagra.music.playback.SavedPlaybackState
 import android.content.*
 import dev.azagra.music.core.runSafeUnit
@@ -26,11 +27,15 @@ import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.ui.graphics.vector.ImageVector
 import android.media.audiofx.Visualizer
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.*
 import java.util.Calendar
 import kotlin.math.abs
@@ -393,6 +398,64 @@ class PlaybackManager private constructor(private val context: Context) {
 
     // Audio Output Monitoring
     var currentOutputName by mutableStateOf(context.getString(R.string.output_speaker))
+
+    private fun buildUiState(): PlaybackUiState {
+        val range = eqBandsRange
+        return PlaybackUiState(
+            currentSong = currentSong,
+            isPlaying = isPlaying,
+            activePlaylist = activePlaylist,
+            activePlaylistId = activePlaylistId,
+            activePlaylistName = activePlaylistName,
+            activeCategory = activeCategory,
+            isShuffle = isShuffle,
+            repeatMode = repeatMode,
+            isCrossfade = isCrossfade,
+            isAutomix = isAutomix,
+            isQueueFinished = isQueueFinished,
+            isTransitioning = isTransitioning,
+            currentLyrics = currentLyrics,
+            stateRestored = stateRestored,
+            isEqEnabled = isEqEnabled,
+            eqBandsCount = eqBandsCount,
+            eqMinBandLevel = range?.getOrNull(0) ?: -1500,
+            eqMaxBandLevel = range?.getOrNull(1) ?: 1500,
+            hasEqBandRange = range != null && range.size >= 2,
+            eqBandLevels = eqBandLevels,
+            activeEqPresetName = activeEqPresetName,
+            isBassBoostEnabled = isBassBoostEnabled,
+            isSpatialAudioEnabled = isSpatialAudioEnabled,
+            reverbPreset = reverbPreset,
+            dynamicsPreset = dynamicsPreset,
+            isLoudnessEnabled = isLoudnessEnabled,
+            loudnessGain = loudnessGain,
+            isFloatEqEnabled = isFloatEqEnabled,
+            floatEqPresetId = floatEqPresetId,
+            floatEqGains = floatEqGains,
+            isFloatEqAutoPreamp = isFloatEqAutoPreamp,
+            crossfeedMode = crossfeedMode,
+            isDitherEnabled = isDitherEnabled,
+            isHiResDspActive = isHiResDspActive,
+            outputConfiguration = outputConfiguration,
+            isDirectOutputActive = isDirectOutputActive,
+            bluetoothCodecInfo = bluetoothCodecInfo,
+            isCarModeActive = isCarModeActive,
+            preferredAudioDeviceId = preferredAudioDeviceId,
+            currentOutputName = currentOutputName,
+            playbackSpeed = playbackSpeed,
+            playbackPitch = playbackPitch,
+            isTuning432 = isTuning432,
+            balance = balance,
+            sleepTimerMinutes = sleepTimerMinutes,
+            sleepTimerRemainingMs = sleepTimerRemainingMs,
+            sleepTimerEndOfTrack = sleepTimerEndOfTrack,
+        )
+    }
+
+    val uiState: StateFlow<PlaybackUiState> by lazy {
+        snapshotFlow { buildUiState() }
+            .stateIn(managerScope, SharingStarted.Eagerly, buildUiState())
+    }
     var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
     var currentVolumePercent by mutableStateOf(0f)
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager

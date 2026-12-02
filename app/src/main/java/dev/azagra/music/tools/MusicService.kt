@@ -1238,6 +1238,7 @@ class MusicService : MediaLibraryService() {
 
     private fun initEqualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Equalizer? {
         if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+        if (!isSecondary && useSoftwareGraphicEqFallback) return null
         return try {
             val eq = Equalizer(0, sessionId).apply {
                 val storedBands = settingsManager.eqBandLevels.split(",").filter { it.isNotEmpty() }
@@ -1259,7 +1260,7 @@ class MusicService : MediaLibraryService() {
             }
             eq
         } catch (t: Throwable) {
-            Log.e("MusicService", "Failed to initialize Equalizer for sessionId=$sessionId; falling back to 64-bit DSP", t)
+            Log.w("MusicService", "Equalizer unavailable on sessionId=$sessionId (${t.message}); using 64-bit DSP fallback")
             if (!isSecondary) {
                 failedEqualizerSessionId = sessionId
                 useSoftwareGraphicEqFallback = true
@@ -1272,6 +1273,7 @@ class MusicService : MediaLibraryService() {
 
     private fun initBassBoost(sessionId: Int, isSecondary: Boolean, enabled: Boolean): BassBoost? {
         if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+        if (!isSecondary && useSoftwareGraphicEqFallback) return null
         return try {
             val bb = BassBoost(0, sessionId).apply {
                 if (strengthSupported) setStrength(settingsManager.bassBoostLevel.toShort())
@@ -1280,7 +1282,11 @@ class MusicService : MediaLibraryService() {
             if (isSecondary) secondaryBassBoost = bb else bassBoost = bb
             bb
         } catch (t: Throwable) {
-            t.printStackTrace()
+            Log.w("MusicService", "Failed to initialize BassBoost for sessionId=$sessionId; using 64-bit DSP fallback (${t.message})")
+            if (!isSecondary) {
+                useSoftwareGraphicEqFallback = true
+                updateHiResDspSettings()
+            }
             null
         }
     }
@@ -1306,6 +1312,7 @@ class MusicService : MediaLibraryService() {
 
     fun ensureEqualizerForUi(): Equalizer? {
         equalizer?.let { return it }
+        if (useSoftwareGraphicEqFallback) return null
         if (!settingsManager.isEqEnabled && lastEngineFloatEnabled) return null
         val sessionId = getAudioSessionId()
         if (sessionId == 0 || failedEqualizerSessionId == sessionId) return null

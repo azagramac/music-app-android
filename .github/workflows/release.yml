@@ -1,4 +1,4 @@
-name: Build APK
+name: 🎵 Build APK
 
 permissions:
   contents: write
@@ -15,37 +15,46 @@ on:
         type: string
         default: ''
 
+env:
+  GRADLE_OPTS: "-Dorg.gradle.console=plain -Dorg.gradle.warning.mode=summary"
+
 jobs:
   release:
-    name: build apk
+    name: 🎵 Build & Release APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - name: Checkout repository
+      - name: 📥 Checkout repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Setup Java 21
+      - name: ☕ Setup Java 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Gradle
+      - name: 🐘 Setup Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: ${{ github.ref_name != 'main' && github.ref_name != 'master' }}
 
-      - name: Setup Android SDK
+      - name: 🤖 Setup Android SDK
         run: |
           set -euo pipefail
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
           if [ -x "${SDKMANAGER}" ]; then
+            echo "::group::📦 Accepting licenses"
             yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
+            echo "::endgroup::"
+            echo "::group::📦 Installing platform and build-tools"
             "${SDKMANAGER}" "platforms;android-37.1" "build-tools;37.0.0" || true
+            echo "::endgroup::"
           fi
 
-      - name: Get signing keystore
+      - name: 🔑 Get signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -54,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${STORE_PASSWORD}" ] || [ -z "${KEY_PASSWORD}" ]; then
-            echo "::error::Missing required signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD)."
+            echo "::error title=Signing::Missing required signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD)."
             exit 1
           fi
 
@@ -62,7 +71,7 @@ jobs:
           echo "${KEYSTORE_BASE64}" | tr -d '\r\n ' | base64 --decode > "${JKS}"
           chmod 600 "${JKS}"
           if [ ! -s "${JKS}" ]; then
-            echo "::error::Decoded release.jks is empty."
+            echo "::error title=Signing::Decoded release.jks is empty."
             exit 1
           fi
 
@@ -72,8 +81,9 @@ jobs:
             if [ -n "${DETECTED_ALIAS}" ]; then
               echo "::add-mask::${DETECTED_ALIAS}"
               EFFECTIVE_ALIAS="${DETECTED_ALIAS}"
+              echo "::notice title=Signing::Configured alias is not valid, using the alias detected in the keystore."
             else
-              echo "::error::No matching key alias found in release.jks."
+              echo "::error title=Signing::No matching key alias found in release.jks."
               exit 1
             fi
           fi
@@ -85,26 +95,9 @@ jobs:
           keyPassword=${KEY_PASSWORD}
           EOF
 
-      - name: Android Lint - Static Code Analysis
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          set -euo pipefail
-          chmod +x gradlew
-          ./gradlew :app:lintRelease --no-daemon
+          echo "✅ Keystore ready"
 
-      - name: Upload Android Lint Reports
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: android-lint-reports
-          path: |
-            app/build/reports/lint-results-release.html
-            app/build/reports/lint-results-release.xml
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Resolve version and release tag
+      - name: 🏷️ Resolve version and release tag
         id: meta
         env:
           INPUT_TAG: ${{ inputs.release_tag }}
@@ -112,7 +105,7 @@ jobs:
           set -euo pipefail
           BASE_VERSION=$(grep -m1 'versionName' app/build.gradle.kts | sed 's/.*"\([^"]*\)"[^"]*$/\1/')
           if [ -z "${BASE_VERSION}" ]; then
-            echo "::error::Unable to read versionName from app/build.gradle.kts"
+            echo "::error title=Version::Unable to read versionName from app/build.gradle.kts"
             exit 1
           fi
 
@@ -157,14 +150,89 @@ jobs:
           echo "release_name=${RELEASE_NAME}" >> "${GITHUB_OUTPUT}"
           echo "apk_filename=${APK_FILENAME}" >> "${GITHUB_OUTPUT}"
 
-      - name: Build APK
+          CHANNEL="🚀 Stable"
+          [ "${IS_PRERELEASE}" = "true" ] && CHANNEL="🧪 Pre-release"
+          echo "::notice title=Release::${CHANNEL} · ${TAG} · ${APK_FILENAME}"
+
+      - name: 🔍 Android Lint - Static Code Analysis
+        id: lint
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:lintRelease --no-daemon --console=plain
+
+      - name: 📊 Lint report summary
+        if: always()
+        shell: python3 {0}
+        run: |
+          import os, collections, xml.etree.ElementTree as ET
+
+          path = "app/build/reports/lint-results-release.xml"
+          out = open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8")
+          w = lambda s="": out.write(s + "\n")
+
+          w("## 🔍 Android Lint")
+          if not os.path.exists(path):
+              w("> ⚠️ No XML report was generated (lint did not run).")
+              raise SystemExit
+
+          issues = ET.parse(path).getroot().findall("issue")
+          icons = {"Fatal": "💀", "Error": "❌", "Warning": "⚠️", "Informational": "ℹ️"}
+          sev = collections.Counter(i.get("severity") for i in issues)
+
+          w("")
+          w("| Severity | Count |")
+          w("| :--- | ---: |")
+          for s in ("Fatal", "Error", "Warning", "Informational"):
+              w(f"| {icons[s]} {s} | **{sev.get(s, 0)}** |")
+          w("")
+
+          if not issues:
+              w("✅ **No issues found.**")
+              raise SystemExit
+
+          by_id = collections.Counter((i.get("id"), i.get("severity")) for i in issues)
+          w("<details><summary>📋 Top rules (15)</summary>")
+          w("")
+          w("| Rule | Severity | Count |")
+          w("| :--- | :--- | ---: |")
+          for (rid, s), n in by_id.most_common(15):
+              w(f"| `{rid}` | {icons.get(s, '')} {s} | {n} |")
+          w("")
+          w("</details>")
+          w("")
+
+          shown = 0
+          for i in issues:
+              if i.get("severity") in ("Fatal", "Error") and shown < 10:
+                  loc = i.find("location")
+                  f = os.path.relpath(loc.get("file")) if loc is not None and loc.get("file") else ""
+                  line = loc.get("line", "1") if loc is not None else "1"
+                  msg = (i.get("message") or "").replace("\n", " ")
+                  print(f"::error file={f},line={line},title=Lint {i.get('id')}::{msg}")
+                  shown += 1
+
+      - name: 📤 Upload Android Lint Reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-reports
+          path: |
+            app/build/reports/lint-results-release.html
+            app/build/reports/lint-results-release.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: 🔨 Build APK
+        id: build
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -PappVersionName="${VERSION}"
+          ./gradlew assembleRelease --no-daemon --console=plain --stacktrace \
+            -PappVersionName="${VERSION}"
 
-      - name: Verify APK signature
+      - name: 🔏 Verify APK signature & inspect
         id: asset
         env:
           APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
@@ -172,7 +240,7 @@ jobs:
           set -euo pipefail
           SRC_APK="app/build/outputs/apk/release/Music-release.apk"
           if [ ! -f "${SRC_APK}" ]; then
-            echo "::error::Expected release APK not found at ${SRC_APK}"
+            echo "::error title=APK::Expected release APK not found at ${SRC_APK}"
             exit 1
           fi
 
@@ -181,49 +249,48 @@ jobs:
           cp "${SRC_APK}" "${OUT_APK}"
 
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" | sort -V | tail -n 1 || true)
+          AAPT2=$(find "${ANDROID_HOME}/build-tools" -name "aapt2" | sort -V | tail -n 1 || true)
           if [ -z "${APKSIGNER}" ]; then
-            echo "::error::apksigner not found under ANDROID_HOME/build-tools"
+            echo "::error title=APK::apksigner not found under ANDROID_HOME/build-tools"
             exit 1
           fi
-          "${APKSIGNER}" verify --print-certs "${OUT_APK}"
+
+          echo "::group::🔏 apksigner verify"
+          CERTS=$("${APKSIGNER}" verify --verbose --print-certs "${OUT_APK}")
+          echo "${CERTS}"
+          echo "::endgroup::"
+          CERT_SHA=$(echo "${CERTS}" | grep -m1 "certificate SHA-256 digest" | awk '{print $NF}' || true)
+
+          PKG="N/A"; VCODE="N/A"; MINSDK="N/A"; TARGETSDK="N/A"
+          if [ -n "${AAPT2}" ]; then
+            echo "::group::📦 aapt2 badging"
+            BADGING=$("${AAPT2}" dump badging "${OUT_APK}" || true)
+            echo "${BADGING}" | head -n 20
+            echo "::endgroup::"
+            PKG=$(echo "${BADGING}" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -n1)
+            VCODE=$(echo "${BADGING}" | sed -n "s/^package:.*versionCode='\([^']*\)'.*/\1/p" | head -n1)
+            MINSDK=$(echo "${BADGING}" | sed -n "s/^sdkVersion:'\([^']*\)'.*/\1/p" | head -n1)
+            TARGETSDK=$(echo "${BADGING}" | sed -n "s/^targetSdkVersion:'\([^']*\)'.*/\1/p" | head -n1)
+          fi
 
           (cd dist && sha256sum "$(basename "${OUT_APK}")" > "$(basename "${OUT_APK}").sha256")
           APK_NAME=$(basename "${OUT_APK}")
           APK_SIZE=$(du -h "${OUT_APK}" | cut -f1)
           APK_SHA256=$(cut -d' ' -f1 "${OUT_APK}.sha256")
 
-          echo "apk_file=${OUT_APK}" >> "${GITHUB_OUTPUT}"
-          echo "apk_name=${APK_NAME}" >> "${GITHUB_OUTPUT}"
-          echo "apk_size=${APK_SIZE}" >> "${GITHUB_OUTPUT}"
-          echo "apk_sha256=${APK_SHA256}" >> "${GITHUB_OUTPUT}"
-
-      - name: Generate release summary
-        if: always()
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
-          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
-          APK_NAME: ${{ steps.asset.outputs.apk_name }}
-          APK_SIZE: ${{ steps.asset.outputs.apk_size }}
-          APK_SHA256: ${{ steps.asset.outputs.apk_sha256 }}
-        run: |
-          CHANNEL="Latest (Stable)"
-          if [ "${IS_PRERELEASE:-false}" = "true" ]; then
-            CHANNEL="Pre-release (Testing)"
-          fi
           {
-            echo "### Music Release Summary (\`${RELEASE_TAG:-N/A}\`)"
-            echo "| Field | Value |"
-            echo "| :--- | :--- |"
-            echo "| **Channel** | \`${CHANNEL}\` |"
-            echo "| **Version** | \`v${VERSION:-N/A}\` |"
-            echo "| **ABI** | \`arm64-v8a\` |"
-            echo "| **APK** | \`${APK_NAME:-N/A}\` |"
-            echo "| **Size** | \`${APK_SIZE:-N/A}\` |"
-            echo "| **SHA-256** | \`${APK_SHA256:-N/A}\` |"
-          } >> "${GITHUB_STEP_SUMMARY}"
+            echo "apk_file=${OUT_APK}"
+            echo "apk_name=${APK_NAME}"
+            echo "apk_size=${APK_SIZE}"
+            echo "apk_sha256=${APK_SHA256}"
+            echo "pkg=${PKG}"
+            echo "version_code=${VCODE:-N/A}"
+            echo "min_sdk=${MINSDK:-N/A}"
+            echo "target_sdk=${TARGETSDK:-N/A}"
+            echo "cert_sha=${CERT_SHA:-N/A}"
+          } >> "${GITHUB_OUTPUT}"
 
-      - name: Generate release notes from commits
+      - name: 📝 Generate release notes from commits
         env:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
           IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
@@ -254,7 +321,12 @@ jobs:
             fi
           } > "${NOTES_FILE}"
 
-      - name: Publish GitHub Release
+          echo "::group::📝 Release notes"
+          cat "${NOTES_FILE}"
+          echo ""
+          echo "::endgroup::"
+
+      - name: 🚀 Publish GitHub Release
         id: gh_release
         uses: softprops/action-gh-release@v3
         with:
@@ -268,7 +340,8 @@ jobs:
             dist/*.apk
             dist/*.apk.sha256
 
-      - name: Send release APK to Telegram
+      - name: 📨 Send release APK to Telegram
+        id: telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -322,12 +395,90 @@ jobs:
             -F "caption=<${CAPTION_FILE}")
           rm -f "${CAPTION_FILE}"
           if [ "${HTTP_CODE}" -lt 200 ] || [ "${HTTP_CODE}" -ge 300 ]; then
-            echo "::warning::Telegram upload failed with HTTP status ${HTTP_CODE}: $(cat "${RESP_FILE}" 2>/dev/null || true)"
+            echo "::warning title=Telegram::Upload failed with HTTP status ${HTTP_CODE}: $(cat "${RESP_FILE}" 2>/dev/null || true)"
             rm -f "${RESP_FILE}"
             exit 1
           fi
           rm -f "${RESP_FILE}"
+          echo "✅ APK sent to Telegram"
 
-      - name: Clean up sensitive keystore & workspace artifacts
+      - name: 📋 Generate release summary
+        if: always()
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.is_prerelease }}
+          APK_NAME: ${{ steps.asset.outputs.apk_name }}
+          APK_SIZE: ${{ steps.asset.outputs.apk_size }}
+          APK_SHA256: ${{ steps.asset.outputs.apk_sha256 }}
+          PKG: ${{ steps.asset.outputs.pkg }}
+          VERSION_CODE: ${{ steps.asset.outputs.version_code }}
+          MIN_SDK: ${{ steps.asset.outputs.min_sdk }}
+          TARGET_SDK: ${{ steps.asset.outputs.target_sdk }}
+          CERT_SHA: ${{ steps.asset.outputs.cert_sha }}
+          RELEASE_URL: ${{ steps.gh_release.outputs.url }}
+          O_LINT: ${{ steps.lint.outcome }}
+          O_BUILD: ${{ steps.build.outcome }}
+          O_VERIFY: ${{ steps.asset.outcome }}
+          O_RELEASE: ${{ steps.gh_release.outcome }}
+          O_TELEGRAM: ${{ steps.telegram.outcome }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          icon() {
+            case "$1" in
+              success)   echo "✅ Success" ;;
+              failure)   echo "❌ Failed" ;;
+              skipped)   echo "⏭️ Skipped" ;;
+              cancelled) echo "🚫 Cancelled" ;;
+              *)         echo "➖ N/A" ;;
+            esac
+          }
+
+          CHANNEL="🚀 Latest (Stable)"
+          if [ "${IS_PRERELEASE:-false}" = "true" ]; then
+            CHANNEL="🧪 Pre-release (Testing)"
+          fi
+
+          HEAD="✅"
+          [ "${JOB_STATUS}" != "success" ] && HEAD="❌"
+
+          {
+            echo "# ${HEAD} Music \`${RELEASE_TAG:-N/A}\`"
+            echo ""
+            echo "## 🧭 Pipeline"
+            echo "| Step | Status |"
+            echo "| :--- | :--- |"
+            echo "| 🔍 Android Lint | $(icon "${O_LINT}") |"
+            echo "| 🔨 Build APK | $(icon "${O_BUILD}") |"
+            echo "| 🔏 Signature verified | $(icon "${O_VERIFY}") |"
+            echo "| 🚀 GitHub Release | $(icon "${O_RELEASE}") |"
+            echo "| 📨 Telegram | $(icon "${O_TELEGRAM}") |"
+            echo ""
+            echo "## 📦 Artifact"
+            echo "| Field | Value |"
+            echo "| :--- | :--- |"
+            echo "| 📡 **Channel** | ${CHANNEL} |"
+            echo "| 🏷️ **Version** | \`v${VERSION:-N/A}\` (code \`${VERSION_CODE:-N/A}\`) |"
+            echo "| 🆔 **Package** | \`${PKG:-N/A}\` |"
+            echo "| 🧬 **ABI** | \`arm64-v8a\` |"
+            echo "| 📱 **minSdk / targetSdk** | \`${MIN_SDK:-N/A}\` / \`${TARGET_SDK:-N/A}\` |"
+            echo "| 📄 **APK** | \`${APK_NAME:-N/A}\` |"
+            echo "| 📏 **Size** | \`${APK_SIZE:-N/A}\` |"
+            echo "| 🔒 **APK SHA-256** | \`${APK_SHA256:-N/A}\` |"
+            echo "| 🔏 **Certificate SHA-256** | \`${CERT_SHA:-N/A}\` |"
+            if [ -n "${RELEASE_URL:-}" ]; then
+              echo "| 🔗 **Release** | [View on GitHub](${RELEASE_URL}) |"
+            fi
+            echo ""
+            if [ -f dist/RELEASE_NOTES.md ]; then
+              echo "<details><summary>📝 Release notes</summary>"
+              echo ""
+              cat dist/RELEASE_NOTES.md
+              echo ""
+              echo "</details>"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: 🧹 Clean up sensitive keystore & workspace artifacts
         if: always()
         run: rm -rf dist keystore.properties "${RUNNER_TEMP}"/*.jks
