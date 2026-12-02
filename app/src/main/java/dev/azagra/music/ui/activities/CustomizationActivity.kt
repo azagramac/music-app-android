@@ -172,7 +172,7 @@ fun CustomizationScreen(
     var isSectionCustomizationEnabled by remember { mutableStateOf(settingsManager.isSectionCustomizationEnabled) }
     var hiddenSectionTabs by remember { mutableStateOf(settingsManager.hiddenSectionTabs) }
     var isCrossfadeCustomDuration by remember { mutableStateOf(settingsManager.isCrossfadeCustomDuration) }
-    var crossfadeDurationSeconds by remember { mutableStateOf(settingsManager.crossfadeDurationSeconds) }
+    var crossfadeDurationSeconds by remember { mutableIntStateOf(settingsManager.crossfadeDurationSeconds) }
     var seamlessLooping by remember { mutableStateOf(settingsManager.seamlessLooping) }
     var isScrollToTopEnabled by remember { mutableStateOf(settingsManager.isScrollToTopEnabled) }
     var useQuickPlayer by remember { mutableStateOf(settingsManager.useQuickPlayer) }

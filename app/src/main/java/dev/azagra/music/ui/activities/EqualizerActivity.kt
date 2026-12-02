@@ -867,7 +867,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             targetValue = if (isSpatialOn) 1f else 0.5f,
                             label = "reverbAlpha"
                         )
-                        var currentReverb by remember { mutableStateOf(if (isSpatialOn) playbackManager.reverbPreset else 0) }
+                        var currentReverb by remember { mutableIntStateOf(if (isSpatialOn) playbackManager.reverbPreset else 0) }
 
                         LaunchedEffect(playbackManager.reverbPreset, isSpatialOn) {
                             currentReverb = if (isSpatialOn) playbackManager.reverbPreset else 0
@@ -1039,7 +1039,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                         hasSong = currentSong != null
                     ) {
                         // Channel Balance
-                        var balanceValue by remember { mutableStateOf(playbackManager.balance) }
+                        var balanceValue by remember { mutableFloatStateOf(playbackManager.balance) }
 
                         LaunchedEffect(playbackManager.balance) {
                             balanceValue = playbackManager.balance
@@ -1108,7 +1108,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                         )
 
                         // Pitch & 432Hz
-                        var pitchValue by remember { mutableStateOf(playbackManager.playbackPitch) }
+                        var pitchValue by remember { mutableFloatStateOf(playbackManager.playbackPitch) }
 
                         LaunchedEffect(playbackManager.playbackPitch) {
                             pitchValue = playbackManager.playbackPitch
@@ -1207,7 +1207,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                         ) {
                             val dynamicsNames = listOf("None", "Light", "Medium", "Strong", "Night")
                             val dynamicsValues = listOf(0, 1, 2, 3, 4)
-                            var currentDynamics by remember { mutableStateOf(playbackManager.dynamicsPreset) }
+                            var currentDynamics by remember { mutableIntStateOf(playbackManager.dynamicsPreset) }
 
                             LaunchedEffect(playbackManager.dynamicsPreset) {
                                 currentDynamics = playbackManager.dynamicsPreset
@@ -1285,7 +1285,7 @@ fun VolumeBoostDialog(
 
     var boostEnabled by remember { mutableStateOf(initialEnabled) }
     var boostGain by remember {
-        mutableStateOf(if (initialGain > 0) initialGain else 1000)
+        mutableIntStateOf(if (initialGain > 0) initialGain else 1000)
     }
 
     val warningLevel = when {

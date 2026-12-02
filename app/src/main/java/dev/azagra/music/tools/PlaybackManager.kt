@@ -15,6 +15,8 @@ import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import dev.azagra.music.R
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import android.media.AudioDeviceInfo
@@ -86,7 +88,7 @@ class PlaybackManager private constructor(private val context: Context) {
     var isShuffle by mutableStateOf(settings.isShuffle)
     var isCrossfade by mutableStateOf(settings.isCrossfade)
     var isAutomix by mutableStateOf(settings.isAutomix)
-    var repeatMode by mutableStateOf(settings.repeatMode) // 0: Off, 1: One, 2: All
+    var repeatMode by mutableIntStateOf(settings.repeatMode) // 0: Off, 1: One, 2: All
     var isQueueFinished by mutableStateOf(false) // true when last song ended naturally
     var isTransitioning by mutableStateOf(false) 
     
@@ -115,7 +117,7 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isFloatEqAutoPreamp by mutableStateOf(settings.isFloatEqAutoPreamp)
         private set
-    var crossfeedMode by mutableStateOf(settings.crossfeedMode)
+    var crossfeedMode by mutableIntStateOf(settings.crossfeedMode)
         private set
     var isDitherEnabled by mutableStateOf(settings.isDitherEnabled)
         private set
@@ -125,7 +127,7 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isRemoteRawLosslessEnabled by mutableStateOf(settings.isRemoteRawLosslessEnabled)
         private set
-    var preferredAudioDeviceId by mutableStateOf(settings.preferredAudioDeviceId)
+    var preferredAudioDeviceId by mutableIntStateOf(settings.preferredAudioDeviceId)
         private set
     var isCarModeActive by mutableStateOf(false)
         private set
@@ -295,21 +297,21 @@ class PlaybackManager private constructor(private val context: Context) {
         preloadSurroundingArtwork()
     }
 
-    var playbackSpeed by mutableStateOf(settings.playbackSpeed)
+    var playbackSpeed by mutableFloatStateOf(settings.playbackSpeed)
         private set
-    var playbackPitch by mutableStateOf(settings.playbackPitch)
+    var playbackPitch by mutableFloatStateOf(settings.playbackPitch)
         private set
     var isTuning432 by mutableStateOf(settings.isTuning432)
         private set
-    var reverbPreset by mutableStateOf(if (settings.isSpatialAudioEnabled) settings.reverbPreset else 0)
+    var reverbPreset by mutableIntStateOf(if (settings.isSpatialAudioEnabled) settings.reverbPreset else 0)
         private set
-    var balance by mutableStateOf(settings.balance)
+    var balance by mutableFloatStateOf(settings.balance)
         private set
-    var dynamicsPreset by mutableStateOf(settings.dynamicsPreset)
+    var dynamicsPreset by mutableIntStateOf(settings.dynamicsPreset)
         private set
     var isLoudnessEnabled by mutableStateOf(settings.isLoudnessEnabled)
         private set
-    var loudnessGain by mutableStateOf(settings.loudnessGain)
+    var loudnessGain by mutableIntStateOf(settings.loudnessGain)
         private set
     var eqBandLevels by mutableStateOf(
         settings.eqBandLevels.split(",")
@@ -325,7 +327,7 @@ class PlaybackManager private constructor(private val context: Context) {
     private var statsJob: Job? = null
     private var pendingStatsTimeMs: Long = 0
     
-    var sleepTimerMinutes by mutableStateOf(0) // 0 means off
+    var sleepTimerMinutes by mutableIntStateOf(0) // 0 means off
     var sleepTimerRemainingMs by mutableLongStateOf(0L)
         private set
     var sleepTimerEndOfTrack by mutableStateOf(false)
@@ -338,9 +340,9 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isAutoResumeAndroidAutoEnabled by mutableStateOf(settings.isAutoResumeAndroidAutoEnabled)
         private set
-    var autoResumeDelaySeconds by mutableStateOf(settings.autoResumeDelaySeconds)
+    var autoResumeDelaySeconds by mutableIntStateOf(settings.autoResumeDelaySeconds)
         private set
-    var remoteAudioCacheSizeMb by mutableStateOf(settings.remoteAudioCacheSizeMb)
+    var remoteAudioCacheSizeMb by mutableIntStateOf(settings.remoteAudioCacheSizeMb)
         private set
     var isSubsonicSyncEnabled by mutableStateOf(settings.isSubsonicSyncEnabled)
         private set
@@ -354,7 +356,7 @@ class PlaybackManager private constructor(private val context: Context) {
         private set
     var isNothingGlyphEnabled by mutableStateOf(settings.isNothingGlyphEnabled)
         private set
-    var nothingGlyphMode by mutableStateOf(settings.nothingGlyphMode)
+    var nothingGlyphMode by mutableIntStateOf(settings.nothingGlyphMode)
         private set
 
     // Visualizer
@@ -457,7 +459,7 @@ class PlaybackManager private constructor(private val context: Context) {
             .stateIn(managerScope, SharingStarted.Eagerly, buildUiState())
     }
     var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
-    var currentVolumePercent by mutableStateOf(0f)
+    var currentVolumePercent by mutableFloatStateOf(0f)
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
     private val volumeReceiver = object : BroadcastReceiver() {

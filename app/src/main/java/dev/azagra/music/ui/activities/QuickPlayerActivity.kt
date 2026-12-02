@@ -228,9 +228,9 @@ private fun QuickPlayerDialogScreen(
 ) {
     val context = LocalContext.current
     val isPlaying = playbackManager.isPlaying
-    var currentProgress by remember { mutableStateOf(playbackManager.getProgress()) }
+    var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragProgress by remember { mutableStateOf(0f) }
+    var dragProgress by remember { mutableFloatStateOf(0f) }
 
     // Live progress synchronization
     LaunchedEffect(isPlaying) {

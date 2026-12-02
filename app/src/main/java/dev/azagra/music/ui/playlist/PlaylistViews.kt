@@ -113,18 +113,18 @@ fun PlaylistPreviewCovers(
                     Column(modifier = Modifier.fillMaxSize()) {
                         Row(modifier = Modifier.weight(1f)) {
                             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                if (gridCovers.size > 0) SongCoverImage(gridCovers[0], null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 0 })
+                                if (gridCovers.size > 0) SongCoverImage(coverUrl = gridCovers[0], modifier = Modifier.fillMaxSize(), contentDescription = null, shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 0 })
                             }
                             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                if (gridCovers.size > 1) SongCoverImage(gridCovers[1], null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 1 })
+                                if (gridCovers.size > 1) SongCoverImage(coverUrl = gridCovers[1], modifier = Modifier.fillMaxSize(), contentDescription = null, shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 1 })
                             }
                         }
                         Row(modifier = Modifier.weight(1f)) {
                             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                if (gridCovers.size > 2) SongCoverImage(gridCovers[2], null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 2 })
+                                if (gridCovers.size > 2) SongCoverImage(coverUrl = gridCovers[2], modifier = Modifier.fillMaxSize(), contentDescription = null, shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 2 })
                             }
                             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                if (gridCovers.size > 3) SongCoverImage(gridCovers[3], null, Modifier.fillMaxSize(), shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 3 })
+                                if (gridCovers.size > 3) SongCoverImage(coverUrl = gridCovers[3], modifier = Modifier.fillMaxSize(), contentDescription = null, shape = RoundedCornerShape(0.dp), onError = { failedIndices = failedIndices + 3 })
                             }
                         }
                     }
@@ -364,13 +364,13 @@ private fun PlaylistCard(
     viewModel: MusicViewModel,
     playbackManager: PlaybackManager,
     hasBlurBackground: Boolean,
-    isDarkTheme: Boolean = false,
-    useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
     onPlaylistClick: (Playlist) -> Unit,
     onPlayPlaylist: (Playlist) -> Unit,
     onLongClick: (Playlist) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isDarkTheme: Boolean = false,
+    useCustomControlsColor: Boolean = false,
+    controlsColorPalette: Int = 0
 ) {
     val playlistSongs = remember(playlist.id, viewModel.playlistMappings, viewModel.allSongs) {
         viewModel.getSongsForPlaylistSync(playlist.id)

@@ -411,7 +411,7 @@ class MainActivity : AppCompatActivity() {
             val currentSong = playbackManager.currentSong
             val isPlaying = playbackManager.isPlaying
             var isPlayerExpanded by rememberSaveable { mutableStateOf(pendingExpandPlayer.value) }
-            var playbackProgress by remember { mutableStateOf(playbackManager.getProgress()) }
+            var playbackProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
 
             LaunchedEffect(pendingExpandPlayer.value) {
                 if (pendingExpandPlayer.value) {
@@ -1163,7 +1163,7 @@ fun MainScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
     ) {
-        val scrollToCurrentTrigger = remember { mutableStateOf(0) }
+        val scrollToCurrentTrigger = remember { mutableIntStateOf(0) }
 
         if (hasBlurBackgroundMini && currentSong != null && !isPlayerExpanded) {
             Crossfade(
@@ -3427,14 +3427,6 @@ fun UnifiedHeaderPill(
     showSectionMenuSheet: () -> Unit,
     showSearchScreen: () -> Unit,
     playbackManager: PlaybackManager,
-    song: Song? = null,
-    hasBlurBackground: Boolean = false,
-    isDarkTheme: Boolean = false,
-    useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
-    showSearchText: Boolean = true,
-    sTabHome: String = "",
-    sTabResume: String = sTabHome,
     sTabMixes: String,
     sTabAll: String,
     sTabFavorites: String,
@@ -3443,7 +3435,15 @@ fun UnifiedHeaderPill(
     sTabGenres: String,
     sTabPlaylists: String,
     sTabFolders: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    song: Song? = null,
+    hasBlurBackground: Boolean = false,
+    isDarkTheme: Boolean = false,
+    useCustomControlsColor: Boolean = false,
+    controlsColorPalette: Int = 0,
+    showSearchText: Boolean = true,
+    sTabHome: String = "",
+    sTabResume: String = sTabHome
 ) {
     val context = LocalContext.current
     val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)

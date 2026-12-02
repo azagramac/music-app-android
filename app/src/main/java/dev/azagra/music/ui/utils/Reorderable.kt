@@ -36,7 +36,7 @@ class ReorderableState(
 ) {
     var draggedIndex by mutableStateOf<Int?>(null)
         private set
-    var dragOffset by mutableStateOf(0f)
+    var dragOffset by mutableFloatStateOf(0f)
         private set
 
     fun onDragStart(offset: Offset) {

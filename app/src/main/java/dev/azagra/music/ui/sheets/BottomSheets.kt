@@ -44,8 +44,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -1353,8 +1353,8 @@ fun PlayerOptionsBottomSheet(
                 )
             }
 
-            var sliderValue by remember { mutableStateOf(playbackManager.currentVolumePercent) }
-            var lastNonZeroVolume by remember { mutableStateOf(if (playbackManager.currentVolumePercent > 0f) playbackManager.currentVolumePercent else 0.5f) }
+            var sliderValue by remember { mutableFloatStateOf(playbackManager.currentVolumePercent) }
+            var lastNonZeroVolume by remember { mutableFloatStateOf(if (playbackManager.currentVolumePercent > 0f) playbackManager.currentVolumePercent else 0.5f) }
 
             LaunchedEffect(playbackManager.currentVolumePercent) {
                 sliderValue = playbackManager.currentVolumePercent
@@ -1363,7 +1363,7 @@ fun PlayerOptionsBottomSheet(
                 }
             }
 
-            var speedValue by remember { mutableStateOf(playbackManager.playbackSpeed) }
+            var speedValue by remember { mutableFloatStateOf(playbackManager.playbackSpeed) }
             LaunchedEffect(playbackManager.playbackSpeed) {
                 speedValue = playbackManager.playbackSpeed
             }
@@ -1889,7 +1889,7 @@ fun EditSongBottomSheet(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             isSheet = true
         ) {
-            val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+            val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
             val isSmallHeight = screenHeight < 680.dp
             val coverSize = if (isSmallHeight) 110.dp else 160.dp
 
@@ -2079,7 +2079,7 @@ fun CustomSleepTimerDialog(
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val blurColors = rememberBlurSheetColors(currentSong)
     var selectedMinutes by remember {
-        mutableStateOf(if (currentMinutes > 0) currentMinutes else 30)
+        mutableIntStateOf(if (currentMinutes > 0) currentMinutes else 30)
     }
     var endOfTrackSelected by remember { mutableStateOf(playbackManager.sleepTimerEndOfTrack) }
 
@@ -2607,7 +2607,7 @@ fun CustomRepeatDialog(
     onDismiss: () -> Unit
 ) {
     val blurColors = rememberBlurSheetColors(currentSong)
-    var selectedMode by remember { mutableStateOf(playbackManager.repeatMode) }
+    var selectedMode by remember { mutableIntStateOf(playbackManager.repeatMode) }
 
     Dialog(
         onDismissRequest = onDismiss,

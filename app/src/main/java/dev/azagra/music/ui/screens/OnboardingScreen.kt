@@ -1093,17 +1093,16 @@ fun FeaturesStep(onFinish: () -> Unit) {
                         pageSpacing = 16.dp
                     ) { page ->
                         val item = features[page]
-                        val pageOffset = (
-                                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                ).coerceIn(-1f, 1f)
-                        
-                        val scale = 1f - (Math.abs(pageOffset) * 0.15f)
-                        val alpha = 1f - (Math.abs(pageOffset) * 0.7f)
 
                         Card(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer {
+                                    val pageOffset = (
+                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                        ).coerceIn(-1f, 1f)
+                                    val scale = 1f - (Math.abs(pageOffset) * 0.15f)
+                                    val alpha = 1f - (Math.abs(pageOffset) * 0.7f)
                                     scaleX = scale
                                     scaleY = scale
                                     this.alpha = alpha

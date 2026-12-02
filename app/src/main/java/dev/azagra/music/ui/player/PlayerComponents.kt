@@ -173,23 +173,23 @@ fun AlbumStackedCarousel(
         pageSpacing = (-240).dp
     ) { page ->
         val album = albums[page]
-        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-        val absPageOffset = abs(pageOffset)
-
-        val scale = 1f - (absPageOffset * 0.1f).coerceIn(0f, 0.4f)
-        val alpha = if (pageOffset > 3f || pageOffset < -1f) 0f else (1f - (absPageOffset * 0.3f)).coerceIn(0f, 1f)
-        val translationY = if (pageOffset > 0) {
-            (pageOffset * 60.dp.value)
-        } else {
-            -(pageOffset * 300.dp.value)
+        val zIndex by remember(page) {
+            derivedStateOf { 100f - abs(pagerState.currentPage - page).toFloat() }
         }
-
-        val zIndex = 100f - absPageOffset
         val isPlaying = album.id == activePlaylistId
 
         Box(
             modifier = Modifier
                 .graphicsLayer {
+                    val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                    val absPageOffset = abs(pageOffset)
+                    val scale = 1f - (absPageOffset * 0.1f).coerceIn(0f, 0.4f)
+                    val alpha = if (pageOffset > 3f || pageOffset < -1f) 0f else (1f - (absPageOffset * 0.3f)).coerceIn(0f, 1f)
+                    val translationY = if (pageOffset > 0) {
+                        (pageOffset * 60.dp.value)
+                    } else {
+                        -(pageOffset * 300.dp.value)
+                    }
                     scaleX = scale
                     scaleY = scale
                     this.alpha = alpha
@@ -2718,9 +2718,9 @@ fun PlayerActionButton(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     useBlurControls: Boolean = false,
-    containerColor: Color = Color.Transparent,
-    modifier: Modifier = Modifier
+    containerColor: Color = Color.Transparent
 ) {
     Surface(
         onClick = onClick,
@@ -3133,13 +3133,13 @@ fun MiniPlayerMinimized(
     coverScale: Float,
     coverSpin: Boolean,
     coverVinylEffect: Boolean,
+    onRestore: () -> Unit,
+    modifier: Modifier = Modifier,
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
     isPlaying: Boolean = false,
-    onRestore: () -> Unit,
     onExpandPlayer: (() -> Unit)? = null,
-    onCoverPositioned: ((Rect) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onCoverPositioned: ((Rect) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val vibrator = remember(context) { context.getSystemService(Vibrator::class.java) }

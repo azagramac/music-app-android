@@ -107,8 +107,8 @@ import kotlinx.coroutines.launch
 fun AppBlurBackdrop(
     hasBlurBackground: Boolean,
     isDarkTheme: Boolean,
-    currentSong: Song? = null,
     modifier: Modifier = Modifier,
+    currentSong: Song? = null,
     shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape,
     isSheet: Boolean = false,
     content: @Composable BoxScope.() -> Unit
@@ -325,13 +325,13 @@ private fun PlayingSongDiamondsIndicator(
 fun SongItem(
     song: Song,
     currentlyPlaying: Boolean,
+    modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
     isFirst: Boolean = false,
     isLast: Boolean = false,
     hasBlurBackground: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
-    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onOptionsClick: (() -> Unit)? = null,
     onFavoriteClick: ((Song) -> Unit)? = null
@@ -545,12 +545,12 @@ fun SongGridItem(
     currentlyPlaying: Boolean,
     isPlaying: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     hasBlurBackground: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
     onOptionsClick: (() -> Unit)? = null,
-    onFavoriteClick: ((Song) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onFavoriteClick: ((Song) -> Unit)? = null
 ) {
     val activePrimary = dev.azagra.music.ui.theme.getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
     val cardShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
@@ -743,6 +743,7 @@ fun AlbumsListHeader(
     viewStyle: Int,
     onToggleViewStyle: () -> Unit,
     isAlbumView: Boolean,
+    modifier: Modifier = Modifier,
     onToggleAlbumView: (() -> Unit)? = null,
     title: String? = null,
     icon: ImageVector? = null,
@@ -751,8 +752,7 @@ fun AlbumsListHeader(
     isSortActive: Boolean = false,
     onSortClick: (() -> Unit)? = null,
     useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
-    modifier: Modifier = Modifier
+    controlsColorPalette: Int = 0
 ) {
     val context = LocalContext.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
@@ -1430,8 +1430,8 @@ fun OptionButton(
 fun ScrollToCurrentButton(
     listState: LazyListState,
     targetIndex: Int,
-    label: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String? = null
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isExpanded by remember { mutableStateOf(false) }
@@ -1682,8 +1682,8 @@ fun BouncySwitch(
 @Composable
 fun SongCoverImage(
     coverUrl: Any?,
-    contentDescription: String? = null,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
     shape: androidx.compose.ui.graphics.Shape = MaterialTheme.shapes.medium,
     contentScale: ContentScale = ContentScale.Crop,
     backgroundColor: Color = MaterialTheme.colorScheme.secondaryContainer,

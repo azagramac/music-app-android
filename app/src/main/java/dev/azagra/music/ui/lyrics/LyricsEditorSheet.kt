@@ -32,7 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import android.view.WindowManager
@@ -466,7 +467,7 @@ fun LyricsEditorSheet(
 
                 // Content for Tab 0: Text / LRC
                 if (selectedTab == 0) {
-                    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+                    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
                     val isSmallHeight = screenHeight < 680.dp
 
                     Column(

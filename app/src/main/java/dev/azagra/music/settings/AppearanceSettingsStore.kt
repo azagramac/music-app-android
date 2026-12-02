@@ -3,6 +3,7 @@ package dev.azagra.music.settings
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.text.font.FontFamily
 import dev.azagra.music.core.runSafeOrDefault
@@ -45,7 +46,7 @@ class AppearanceSettingsStore(
 
     // ─── Theme & Colors ───
 
-    private val _themeMode = mutableStateOf(prefs.getInt("theme_mode", 0))
+    private val _themeMode = mutableIntStateOf(prefs.getInt("theme_mode", 0))
     var themeMode: Int
         get() = _themeMode.value
         set(value) {
@@ -238,7 +239,7 @@ class AppearanceSettingsStore(
             prefs.edit().putBoolean("show_cover_lyrics", value).apply()
         }
 
-    private val _lyricsTextAlignment = mutableStateOf(prefs.getInt("lyrics_text_alignment", 0))
+    private val _lyricsTextAlignment = mutableIntStateOf(prefs.getInt("lyrics_text_alignment", 0))
     var lyricsTextAlignment: Int
         get() = _lyricsTextAlignment.value
         set(value) {
@@ -262,7 +263,7 @@ class AppearanceSettingsStore(
         get() = prefs.getInt("swipe_up_action", 0)
         set(value) = prefs.edit().putInt("swipe_up_action", value).apply()
 
-    private val _coverShape = mutableStateOf(prefs.getInt("cover_shape", 0))
+    private val _coverShape = mutableIntStateOf(prefs.getInt("cover_shape", 0))
     var coverShape: Int
         get() = _coverShape.value
         set(value) {
@@ -270,7 +271,7 @@ class AppearanceSettingsStore(
             prefs.edit().putInt("cover_shape", value).apply()
         }
 
-    private val _coverScale = mutableStateOf(prefs.getFloat("cover_scale", 1.0f))
+    private val _coverScale = mutableFloatStateOf(prefs.getFloat("cover_scale", 1.0f))
     var coverScale: Float
         get() = _coverScale.value
         set(value) {
@@ -294,7 +295,7 @@ class AppearanceSettingsStore(
             prefs.edit().putBoolean("cover_vinyl_effect", value).apply()
         }
 
-    private val _controlsIconStyle = mutableStateOf(prefs.getInt("controls_icon_style", 0))
+    private val _controlsIconStyle = mutableIntStateOf(prefs.getInt("controls_icon_style", 0))
     var controlsIconStyle: Int
         get() = _controlsIconStyle.value
         set(value) {
@@ -318,7 +319,7 @@ class AppearanceSettingsStore(
             prefs.edit().putBoolean("use_custom_controls_color", value).apply()
         }
 
-    private val _controlsColorPalette = mutableStateOf(prefs.getInt("controls_color_palette", 0))
+    private val _controlsColorPalette = mutableIntStateOf(prefs.getInt("controls_color_palette", 0))
     var controlsColorPalette: Int
         get() = _controlsColorPalette.value
         set(value) {
@@ -326,7 +327,7 @@ class AppearanceSettingsStore(
             prefs.edit().putInt("controls_color_palette", value).apply()
         }
 
-    private val _progressBarStyle = mutableStateOf(prefs.getInt("progress_bar_style", 0))
+    private val _progressBarStyle = mutableIntStateOf(prefs.getInt("progress_bar_style", 0))
     var progressBarStyle: Int
         get() = _progressBarStyle.value
         set(value) {

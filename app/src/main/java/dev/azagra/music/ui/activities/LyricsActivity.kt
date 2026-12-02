@@ -117,7 +117,7 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
     
     val isPlaying = playbackManager.isPlaying
     
-    var currentProgress by remember { mutableStateOf(playbackManager.getProgress()) }
+    var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
     val currentPositionMs = (song.duration * currentProgress).toLong()
     
     var userOffsetMs by remember(song.id) { mutableLongStateOf(0L) }

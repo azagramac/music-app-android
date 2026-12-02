@@ -22,6 +22,12 @@
   </p>
 
   <p align="center">
+    <a href="https://ko-fi.com/Q5Q4MFTH6">
+      <img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-72a4f2?style=for-the-badge&logo=kofi&logoColor=white" alt="Buy me a coffee on Ko-fi">
+    </a>
+  </p>
+
+  <p align="center">
     <b>Music</b> (<i>Música</i> in Spanish) is an open-source, offline-first audiophile music player for Android (<code>GPL-3.0</code>) built with <b>Jetpack Compose</b>, <b>Material 3 Expressive</b>, <b>Media3 ExoPlayer 1.11.1</b>, bundled <b>FFmpeg</b>, and a <b>64-bit Float DSP</b> pipeline.<br>
     Maintained by <a href="https://github.com/azagramac"><b>@azagramac</b></a> on the UI foundation of <b>Lune (v1.5.7)</b> and audiophile routing concepts from <b>Twelve (LineageOS 24.0)</b>.
   </p>

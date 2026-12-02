@@ -67,13 +67,13 @@ fun AddSongsToPlaylistDialog(
         visibleSongs.groupingBy { it.album }.eachCount()
     }
 
-    var scopeMode by remember { mutableStateOf(0) } // 0 = Folders, 1 = Albums
+    var scopeMode by remember { mutableIntStateOf(0) } // 0 = Folders, 1 = Albums
     var searchQuery by remember { mutableStateOf("") }
     var selectedFolder by remember { mutableStateOf<String?>(null) }
     var selectedAlbums by remember { mutableStateOf<Set<String>>(emptySet()) }
     var sortOption by remember { mutableStateOf("ALPHABETICAL") }
     var isSortAscending by remember { mutableStateOf(true) }
-    val selectedIds = remember { mutableStateOf(initialSelectedIds.toMutableSet()) }
+    val selectedIds = remember { mutableStateOf<Set<Long>>(initialSelectedIds.toSet()) }
 
     val songsInScope = remember(scopeMode, selectedFolder, selectedAlbums, visibleSongs) {
         when {
