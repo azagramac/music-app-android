@@ -14,7 +14,6 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="com.nothing.ketchum.permission.ENABLE" />
 
     <application
         android:name=".MusicApplication"
@@ -30,10 +29,6 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Music">
-
-        <meta-data
-            android:name="NothingKey"
-            android:value="test" />
 
         <activity
             android:name=".ui.activities.MainActivity"

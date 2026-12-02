@@ -1,5 +1,0 @@
-- Added optional AES-256-GCM + PBKDF2-SHA256 credential encryption vault in Privacy Settings with master password verification and Android Keystore biometric unlock.
-- Excluded sensitive server and scrobbling SharedPreferences from Android cloud backup and device transfer rules.
-- Added CleartextGuardInterceptor blocking public cleartext HTTP while keeping local LAN/VPN NAS servers supported with UI warnings and explicit confirmation for Subsonic legacy auth.
-- Hardened exported MediaSession (onConnect controller validation) and ArtworkContentProvider caller access, plus fail-fast release signing.
-- Replaced Monero (XMR) donation option with Tron (TRX) across all languages.

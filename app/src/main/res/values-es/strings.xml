@@ -236,7 +236,7 @@
     <string name="amoled_pitch_black">Pantalla AMOLED (Negro puro)</string>
     <string name="amoled_pitch_black_desc">Usa fondo negro puro en el modo oscuro</string>
     <string name="media_player">Reproductor multimedia</string>
-    <string name="haptic_vibration">Vibración óptica</string>
+    <string name="haptic_vibration">Vibración háptica</string>
     <string name="haptic_vibration_desc">Vibración ligera al usar los controles del reproductor</string>
     <string name="song_info">Información de Canción</string>
     <string name="song_info_desc">Muestra el formato y la tasa de bits en el reproductor y la lista</string>
@@ -704,7 +704,7 @@
 
     <!-- Acerca de: Autor y Créditos -->
     <string name="author_name">joselazagra</string>
-    <string name="author_fork_desc">Basado en el Fork original de Lune, mantenido y desarrollador por (@azagramac) • Enfocado en audio de alta fidelidad, privacidad y desarrollo Android open-source</string>
+    <string name="author_fork_desc">Basado en el Fork original de Lune, mantenido y desarrollado por (@azagramac) • Enfocado en audio de alta fidelidad, privacidad y desarrollo Android open-source</string>
     <string name="credits_mrdemonc_desc">Agradecimiento especial al desarrollador original de Lune, reproductor y base de código sobre la que nace este fork</string>
     <string name="credits_twelve_title">Twelve (LineageOS 24.0)</string>
     <string name="credits_twelve_desc">Elementos del motor de audio, proveedores remotos (Subsonic, Jellyfin, Ampache) y mejoras de reproducción adaptadas de Twelve de LineageOS</string>

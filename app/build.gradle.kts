@@ -57,6 +57,19 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+            isDefault = true
+            buildConfigField("boolean", "HAS_NOTHING_GLYPH", "true")
+        }
+        create("foss") {
+            dimension = "distribution"
+            buildConfigField("boolean", "HAS_NOTHING_GLYPH", "false")
+        }
+    }
+
     val debugStorePath = keystoreProperties.getProperty("debugStoreFile")
     val debugStorePassword = keystoreProperties.getProperty("debugStorePassword")
     val debugKeyAlias = keystoreProperties.getProperty("debugKeyAlias")
@@ -152,7 +165,7 @@ dependencies {
     implementation(libs.androidx.media3.database)
     implementation(libs.androidx.media3.session)
     implementation(libs.nextlib.media3ext)
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
+    add("fullImplementation", fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))
     implementation(libs.okhttp)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -181,7 +194,7 @@ dependencies {
 }
 
 val copyChangelogs = tasks.register("copyChangelogs") {
-    val changelogDir = rootProject.file("fastlane/metadata/android/en-US/changelog")
+    val changelogDir = rootProject.file("fastlane/metadata/android/en-US/changelogs")
     val assetsChangelogDir = layout.projectDirectory.dir("src/main/assets/changelogs").asFile
 
     inputs.dir(changelogDir)
@@ -213,16 +226,20 @@ tasks.named("preBuild") {
     dependsOn(copyChangelogs)
 }
 
+val requireReleaseSigning = (findProperty("requireReleaseSigning") as String?)
+    ?.equals("true", ignoreCase = true) == true
+
 gradle.taskGraph.whenReady {
     val wantsReleaseBuild = allTasks.any { task ->
         task.project == project &&
-            (task.name.equals("assembleRelease", ignoreCase = true) ||
-                task.name.equals("bundleRelease", ignoreCase = true) ||
-                task.name.equals("packageRelease", ignoreCase = true))
+            task.name.endsWith("Release", ignoreCase = true) &&
+            (task.name.startsWith("assemble") ||
+                task.name.startsWith("bundle") ||
+                task.name.startsWith("package"))
     }
-    if (wantsReleaseBuild && !isSigningConfigured) {
+    if (requireReleaseSigning && wantsReleaseBuild && !isSigningConfigured) {
         throw GradleException(
-            "Release signing is not configured. Provide keystore.properties with valid storeFile, storePassword, keyAlias, and keyPassword."
+            "Release signing is required (-PrequireReleaseSigning=true) but not configured. Provide keystore.properties with valid storeFile, storePassword, keyAlias, and keyPassword."
         )
     }
 }

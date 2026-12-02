@@ -1273,7 +1273,7 @@ fun SettingsScreen(
         val hasExportDestination = !autoSyncBackupUri.isNullOrBlank()
         val hiddenCount = settingsManager.hiddenSongIds.size
 
-        listOf(
+        listOfNotNull(
             // ── 1. TEMA Y APARIENCIA ──
             SearchableSetting(
                 id = "theme_mode",
@@ -1633,15 +1633,17 @@ fun SettingsScreen(
                 keywords = listOf("scrobble", "lastfm", "last.fm", "listenbrainz", "subsonic", "navidrome", "star"),
                 onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
             ),
-            SearchableSetting(
-                id = "nothing_glyph_interface",
-                title = resources.getString(R.string.nothing_glyph_title),
-                description = resources.getString(R.string.nothing_glyph_desc),
-                section = audioSettingsSectionTitle,
-                icon = Icons.Default.AutoAwesome,
-                keywords = listOf("nothing", "glyph", "led", "phone 2", "c1", "progreso"),
-                onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
-            ),
+            if (BuildConfig.HAS_NOTHING_GLYPH) {
+                SearchableSetting(
+                    id = "nothing_glyph_interface",
+                    title = resources.getString(R.string.nothing_glyph_title),
+                    description = resources.getString(R.string.nothing_glyph_desc),
+                    section = audioSettingsSectionTitle,
+                    icon = Icons.Default.AutoAwesome,
+                    keywords = listOf("nothing", "glyph", "led", "phone 2", "c1", "progreso"),
+                    onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
+                )
+            } else null,
             SearchableSetting(
                 id = "fullscreen_mode",
                 title = resources.getString(R.string.fullscreen_mode_title),

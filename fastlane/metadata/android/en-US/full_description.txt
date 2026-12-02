@@ -32,5 +32,6 @@ Privacy & Security First
 - Zero analytics SDKs, zero telemetry, zero crash reporters, and zero ads
 - Optional AES-256-GCM encrypted Credential Vault with transparent Android Keystore unlock and biometric/password gate for sensitive actions
 - Automatic blocking of unencrypted public HTTP connections while keeping local LAN/VPN NAS servers supported
-- 100% offline local library and habit engine; optional Nothing Phone Glyph Interface support (auto-suppressed on Android Auto)
+- 100% offline local library and habit engine; optional Nothing Phone Glyph Interface support in the full flavor (auto-suppressed on Android Auto)
+- Built on the Material 3 UI foundation of Lune (v1.5.7) and audiophile routing concepts from Twelve (LineageOS 24.0)
 - Licensed under GPL-3.0

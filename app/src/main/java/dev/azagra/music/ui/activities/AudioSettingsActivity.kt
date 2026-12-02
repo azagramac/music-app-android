@@ -1,5 +1,6 @@
 package dev.azagra.music.ui.activities
 
+import dev.azagra.music.BuildConfig
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -1011,27 +1012,29 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     onClick = { showScrobbleDialog = true }
                 )
 
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.nothing_glyph_title),
-                    supportingText = stringResource(R.string.nothing_glyph_desc),
-                    icon = Icons.Default.AutoAwesome,
-                    position = SectionPosition.MIDDLE,
-                    onClick = { showGlyphModeDialog = true },
-                    trailingContent = {
-                        val enabled = playbackManager.isNothingGlyphEnabled
-                        BouncySwitch(
-                            checked = enabled,
-                            onCheckedChange = { playbackManager.updateNothingGlyphEnabled(it) },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-                )
+                if (BuildConfig.HAS_NOTHING_GLYPH) {
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.nothing_glyph_title),
+                        supportingText = stringResource(R.string.nothing_glyph_desc),
+                        icon = Icons.Default.AutoAwesome,
+                        position = SectionPosition.MIDDLE,
+                        onClick = { showGlyphModeDialog = true },
+                        trailingContent = {
+                            val enabled = playbackManager.isNothingGlyphEnabled
+                            BouncySwitch(
+                                checked = enabled,
+                                onCheckedChange = { playbackManager.updateNothingGlyphEnabled(it) },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+                }
 
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.crossfade_time),
