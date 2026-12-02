@@ -129,6 +129,7 @@ class MusicService : MediaLibraryService() {
     @Volatile private var currentAudioTrackConfig: AudioSink.AudioTrackConfig? = null
     @Volatile private var currentAudioDeviceInfo: AudioDeviceInfo? = null
     @Volatile private var currentDirectOutputActive: Boolean = false
+    @Volatile private var lastKnownAudioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
     @Volatile private var lastEngineFloatEnabled: Boolean = false
     @Volatile private var lastEngineDirectEnabled: Boolean = false
     @Volatile private var triedPathFallbackForActiveSong: Boolean = false
@@ -431,11 +432,14 @@ class MusicService : MediaLibraryService() {
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (exoPlayer !== player) return
-                if (isPlayerPrepared && audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
+                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
+                    lastKnownAudioSessionId = audioSessionId
                     setupAudioFx(audioSessionId, false)
                     openExternalAudioEffectSession(audioSessionId)
-                    if (pendingStartPlayOnReady) {
-                        PlaybackManager.getInstance(applicationContext).startVisualizer()
+                    val pm = PlaybackManager.getInstance(applicationContext)
+                    pm.refreshEqState()
+                    if (isPlayerPrepared && pendingStartPlayOnReady) {
+                        pm.startVisualizer()
                     }
                 }
             }
@@ -1908,7 +1912,10 @@ class MusicService : MediaLibraryService() {
     } catch (_: Throwable) { 0 }
 
     fun getAudioSessionId(): Int = try {
-        exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 } ?: 0
+        exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 }
+            ?: lastKnownAudioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 }
+            ?: primaryRenderersFactory?.getActiveAudioSessionId()?.takeIf { it != 0 }
+            ?: 0
     } catch (_: Throwable) { 0 }
 
     fun setLooping(looping: Boolean) {

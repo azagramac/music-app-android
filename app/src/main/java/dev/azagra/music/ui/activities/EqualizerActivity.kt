@@ -623,6 +623,20 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
+
+                                Spacer(modifier = Modifier.width(6.dp))
+
+                                BouncySwitch(
+                                    checked = isEnabled,
+                                    onCheckedChange = { playbackManager.toggleEq() },
+                                    thumbContent = {
+                                        Icon(
+                                            imageVector = if (isEnabled) Icons.Default.Check else Icons.Default.Close,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(SwitchDefaults.IconSize)
+                                        )
+                                    }
+                                )
                             }
                         }
 

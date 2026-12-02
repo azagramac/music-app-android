@@ -138,10 +138,15 @@ internal class AudioEffectsController(
         }
     }
 
-    private fun initEqualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Equalizer? {
-        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+    private fun initEqualizer(
+        sessionId: Int,
+        isSecondary: Boolean,
+        enabled: Boolean,
+        allowGlobalSession: Boolean = false,
+    ): Equalizer? {
+        if ((!allowGlobalSession && sessionId == 0) || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
         val settingsManager = getSettings()
-        return runSafeOrNull("AudioEffectsController", "initEqualizer") {
+        return runSafeOrNull("AudioEffectsController", "initEqualizer(session=$sessionId)") {
             val eq = Equalizer(0, sessionId).apply {
                 val storedBands = settingsManager.eqBandLevels.split(",").filter { it.isNotEmpty() }
                 if (storedBands.size == numberOfBands.toInt()) {
@@ -189,9 +194,14 @@ internal class AudioEffectsController(
 
     fun ensureEqualizerForUi(): Equalizer? {
         equalizer?.let { return it }
+        val enabled = getSettings().isEqEnabled
         val sessionId = getAudioSessionId()
-        if (sessionId == 0) return null
-        return initEqualizer(sessionId, false, getSettings().isEqEnabled)
+        if (sessionId != 0) {
+            initEqualizer(sessionId, false, enabled)?.let { return it }
+        }
+        // Fallback for devices/HALs (e.g. 32-bit float / direct sessions) where attaching
+        // Equalizer to the track session fails or sessionId is not yet published.
+        return initEqualizer(0, false, enabled, allowGlobalSession = true)
     }
 
     fun executeEffectTransition(isDisabling: Boolean, action: () -> Unit) {
@@ -244,12 +254,8 @@ internal class AudioEffectsController(
             }
         } else {
             effectTransitionJob?.cancel()
-            val sessionId = getAudioSessionId()
-            if (equalizer == null && sessionId != 0) {
-                initEqualizer(sessionId, false, true)
-            } else {
-                equalizer?.enabled = true
-            }
+            val eq = ensureEqualizerForUi()
+            eq?.enabled = true
             secondaryEqualizer?.enabled = true
         }
     }

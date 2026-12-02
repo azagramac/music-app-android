@@ -1,4 +1,4 @@
-name: Build package APK
+name: Build APK
 
 permissions:
   contents: write
@@ -10,14 +10,14 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional release tag override (defaults to v<versionName>)'
+        description: 'Optional release tag override'
         required: false
         type: string
         default: ''
 
 jobs:
   release:
-    name: build package APK
+    name: build apk
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -36,7 +36,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Setup Android SDK licenses & platform 37.1
+      - name: Setup Android SDK
         run: |
           set -euo pipefail
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
@@ -45,7 +45,7 @@ jobs:
             "${SDKMANAGER}" "platforms;android-37.1" "build-tools;37.0.0" || true
           fi
 
-      - name: Prepare release signing keystore
+      - name: Get signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -157,14 +157,14 @@ jobs:
           echo "release_name=${RELEASE_NAME}" >> "${GITHUB_OUTPUT}"
           echo "apk_filename=${APK_FILENAME}" >> "${GITHUB_OUTPUT}"
 
-      - name: Build signed release APK
+      - name: Build APK
         env:
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon -PappVersionName="${VERSION}"
 
-      - name: Verify APK signature & prepare release artifacts
+      - name: Verify APK signature
         id: asset
         env:
           APK_FILENAME: ${{ steps.meta.outputs.apk_filename }}
@@ -268,7 +268,7 @@ jobs:
             dist/*.apk
             dist/*.apk.sha256
 
-      - name: Send signed release APK to Telegram
+      - name: Send release APK to Telegram
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
