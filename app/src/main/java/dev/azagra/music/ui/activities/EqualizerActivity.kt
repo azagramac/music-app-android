@@ -538,14 +538,13 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             stringResource(R.string.band_brilliance)
                         )
 
-                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, isEnabled) {
+                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying) {
                             playbackManager.refreshEqState()
-                            if (playbackManager.currentSong != null || playbackManager.isPlaying) {
-                                var attempts = 0
-                                while ((playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) && attempts < 15) {
+                            if (playbackManager.isPlaying) {
+                                while (playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) {
                                     delay(200)
                                     playbackManager.refreshEqState()
-                                    attempts++
+                                    if (playbackManager.eqBandsCount > 0 && playbackManager.eqBandsRange != null) break
                                 }
                             }
                         }
@@ -564,7 +563,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     color = if (isEnabled) textColor else textSecondaryColor
                                 )
                                 Text(
-                                    text = if (isEnabled) stringResource(R.string.cd_activate_eq) else stringResource(R.string.disabled),
+                                    text = if (isEnabled) stringResource(R.string.cd_activate_eq) else stringResource(R.string.option_repeat_off),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = textSecondaryColor
                                 )
@@ -623,20 +622,6 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-
-                                Spacer(modifier = Modifier.width(6.dp))
-
-                                BouncySwitch(
-                                    checked = isEnabled,
-                                    onCheckedChange = { playbackManager.toggleEq() },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (isEnabled) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
                             }
                         }
 
@@ -800,12 +785,13 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     stringResource(R.string.bass_label),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = textColor
+                                    color = if (isEnabled) textColor else textSecondaryColor
                                 )
                             }
                             BouncySwitch(
                                 checked = playbackManager.isBassBoostEnabled,
                                 onCheckedChange = { playbackManager.toggleBassBoost() },
+                                enabled = isEnabled,
                                 thumbContent = {
                                     Icon(
                                         imageVector = if (playbackManager.isBassBoostEnabled) Icons.Default.Check else Icons.Default.Close,

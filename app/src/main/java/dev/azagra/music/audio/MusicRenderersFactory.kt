@@ -55,8 +55,6 @@ class MusicRenderersFactory(
         audioSink?.setPreferredDevice(device)
     }
 
-    fun getActiveAudioSessionId(): Int = audioSink?.getActiveAudioSessionId() ?: 0
-
     override fun buildAudioRenderers(
         context: Context,
         extensionRendererMode: Int,

@@ -3,7 +3,6 @@ package dev.azagra.music.tools
 
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.playback.AndroidAutoBrowseDelegate
-import dev.azagra.music.playback.AudioEffectsController
 import dev.azagra.music.playback.AudioRoutingController
 import dev.azagra.music.playback.PlaybackNotificationController
 
@@ -129,7 +128,6 @@ class MusicService : MediaLibraryService() {
     @Volatile private var currentAudioTrackConfig: AudioSink.AudioTrackConfig? = null
     @Volatile private var currentAudioDeviceInfo: AudioDeviceInfo? = null
     @Volatile private var currentDirectOutputActive: Boolean = false
-    @Volatile private var lastKnownAudioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
     @Volatile private var lastEngineFloatEnabled: Boolean = false
     @Volatile private var lastEngineDirectEnabled: Boolean = false
     @Volatile private var triedPathFallbackForActiveSong: Boolean = false
@@ -158,26 +156,21 @@ class MusicService : MediaLibraryService() {
         )
     }
 
-    private val audioEffectsController: AudioEffectsController by lazy {
-        AudioEffectsController(
-            serviceScope = serviceScope,
-            getSettings = { settingsManager },
-            getPrimaryPlayer = { exoPlayer },
-            getSecondaryPlayer = { secondaryPlayer },
-            isPlaying = { isPlaying() },
-            isCrossfading = { isCrossfading },
-            currentTargetVolume = { currentTargetVolume() },
-            getAudioSessionId = { getAudioSessionId() },
-            buildMedia3AudioAttributes = { spatial -> buildMedia3AudioAttributes(spatial) },
-        )
-    }
+    internal var equalizer: Equalizer? = null
+    internal var bassBoost: BassBoost? = null
+    internal var virtualizer: Virtualizer? = null
 
-    internal val equalizer: Equalizer? get() = audioEffectsController.equalizer
-    internal val bassBoost: BassBoost? get() = audioEffectsController.bassBoost
-    internal val virtualizer: Virtualizer? get() = audioEffectsController.virtualizer
-    internal val loudnessEffect: LoudnessEffect? get() = audioEffectsController.loudnessEffect
-    internal val reverbEffect: ReverbEffect? get() = audioEffectsController.reverbEffect
-    internal val dynamicsEffect: DynamicsEffect? get() = audioEffectsController.dynamicsEffect
+    internal var loudnessEffect: LoudnessEffect? = null
+    internal var reverbEffect: ReverbEffect? = null
+    internal var dynamicsEffect: DynamicsEffect? = null
+
+    private var secondaryEqualizer: Equalizer? = null
+    private var secondaryBassBoost: BassBoost? = null
+    private var secondaryVirtualizer: Virtualizer? = null
+
+    private var effectTransitionJob: Job? = null
+    private var spatialRampJob: Job? = null
+    private var currentSpatialStrength: Short = 0
 
     private lateinit var settingsManager: SettingsManager
     private lateinit var audioManager: AudioManager
@@ -432,14 +425,11 @@ class MusicService : MediaLibraryService() {
 
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 if (exoPlayer !== player) return
-                if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
-                    lastKnownAudioSessionId = audioSessionId
+                if (isPlayerPrepared && audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
                     setupAudioFx(audioSessionId, false)
                     openExternalAudioEffectSession(audioSessionId)
-                    val pm = PlaybackManager.getInstance(applicationContext)
-                    pm.refreshEqState()
-                    if (isPlayerPrepared && pendingStartPlayOnReady) {
-                        pm.startVisualizer()
+                    if (pendingStartPlayOnReady) {
+                        PlaybackManager.getInstance(applicationContext).startVisualizer()
                     }
                 }
             }
@@ -1075,11 +1065,157 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    private fun setupAudioFx(sessionId: Int, isSecondary: Boolean = false) =
-        audioEffectsController.setupAudioFx(sessionId, isSecondary)
+    private fun setupAudioFx(sessionId: Int, isSecondary: Boolean = false) {
+        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return
+        try {
+            if (isSecondary) {
+                secondaryEqualizer?.release()
+                secondaryBassBoost?.release()
+                secondaryVirtualizer?.release()
+                loudnessEffect?.release(true)
+                reverbEffect?.release(true)
+                dynamicsEffect?.release(true)
+                secondaryEqualizer = null
+                secondaryBassBoost = null
+                secondaryVirtualizer = null
+            } else {
+                try {
+                    equalizer?.release()
+                    bassBoost?.release()
+                    virtualizer?.release()
+                    loudnessEffect?.release(false)
+                    reverbEffect?.release(false)
+                    dynamicsEffect?.release(false)
+                } catch (t: Throwable) {
+                    t.printStackTrace()
+                }
+                equalizer = null
+                bassBoost = null
+                virtualizer = null
+            }
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
 
-    fun ensureEqualizerForUi(): Equalizer? =
-        audioEffectsController.ensureEqualizerForUi()
+        // Only attach Android AudioEffects when explicitly enabled by the user so that
+        // Exclusive Direct Output (Bit-Perfect DAC) remains uncompromised by default.
+        if (settingsManager.isEqEnabled) {
+            initEqualizer(sessionId, isSecondary, enabled = true)
+        }
+
+        if (settingsManager.isBassBoostEnabled) {
+            initBassBoost(sessionId, isSecondary, enabled = true)
+        }
+
+        if (settingsManager.isSpatialAudioEnabled) {
+            initVirtualizer(sessionId, isSecondary, enabled = true)
+        }
+
+        if (settingsManager.isLoudnessEnabled) {
+            try {
+                if (isSecondary) {
+                    loudnessEffect?.setup(sessionId, true, true, settingsManager.loudnessGain)
+                } else {
+                    loudnessEffect = LoudnessEffect().apply {
+                        setup(sessionId, false, true, settingsManager.loudnessGain)
+                    }
+                }
+            } catch (t: Throwable) { t.printStackTrace() }
+        }
+
+        val effectiveReverbPreset = if (settingsManager.isSpatialAudioEnabled) settingsManager.reverbPreset else 0
+        if (!settingsManager.isSpatialAudioEnabled && settingsManager.reverbPreset != 0) {
+            settingsManager.reverbPreset = 0
+        }
+        if (effectiveReverbPreset != 0) {
+            try {
+                if (isSecondary) {
+                    reverbEffect?.setup(sessionId, true, effectiveReverbPreset)
+                } else {
+                    reverbEffect = ReverbEffect().apply {
+                        setup(sessionId, false, effectiveReverbPreset)
+                    }
+                }
+            } catch (t: Throwable) { t.printStackTrace() }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && settingsManager.dynamicsPreset != 0) {
+            try {
+                if (isSecondary) {
+                    dynamicsEffect?.setup(sessionId, true, settingsManager.dynamicsPreset)
+                } else {
+                    dynamicsEffect = DynamicsEffect().apply {
+                        setup(sessionId, false, settingsManager.dynamicsPreset)
+                    }
+                }
+            } catch (t: Throwable) {
+                t.printStackTrace()
+            }
+        }
+    }
+
+    private fun initEqualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Equalizer? {
+        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+        return try {
+            val eq = Equalizer(0, sessionId).apply {
+                val storedBands = settingsManager.eqBandLevels.split(",").filter { it.isNotEmpty() }
+                if (storedBands.size == numberOfBands.toInt()) {
+                    for (i in 0 until numberOfBands) {
+                        try {
+                            setBandLevel(i.toShort(), storedBands[i].toShort())
+                        } catch (e: Throwable) { e.printStackTrace() }
+                    }
+                }
+                this.enabled = enabled
+            }
+            if (isSecondary) secondaryEqualizer = eq else equalizer = eq
+            eq
+        } catch (t: Throwable) {
+            t.printStackTrace()
+            null
+        }
+    }
+
+    private fun initBassBoost(sessionId: Int, isSecondary: Boolean, enabled: Boolean): BassBoost? {
+        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+        return try {
+            val bb = BassBoost(0, sessionId).apply {
+                if (strengthSupported) setStrength(settingsManager.bassBoostLevel.toShort())
+                this.enabled = enabled
+            }
+            if (isSecondary) secondaryBassBoost = bb else bassBoost = bb
+            bb
+        } catch (t: Throwable) {
+            t.printStackTrace()
+            null
+        }
+    }
+
+    private fun initVirtualizer(sessionId: Int, isSecondary: Boolean, enabled: Boolean): Virtualizer? {
+        if (sessionId == 0 || sessionId == C.AUDIO_SESSION_ID_UNSET) return null
+        return try {
+            val virt = Virtualizer(0, sessionId).apply {
+                this.enabled = enabled
+                if (strengthSupported) {
+                    val strength = if (enabled) 800.toShort() else 0.toShort()
+                    setStrength(strength)
+                    currentSpatialStrength = strength
+                }
+            }
+            if (isSecondary) secondaryVirtualizer = virt else virtualizer = virt
+            virt
+        } catch (t: Throwable) {
+            t.printStackTrace()
+            null
+        }
+    }
+
+    fun ensureEqualizerForUi(): Equalizer? {
+        equalizer?.let { return it }
+        val sessionId = getAudioSessionId()
+        if (sessionId == 0) return null
+        return initEqualizer(sessionId, false, settingsManager.isEqEnabled)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -1914,10 +2050,9 @@ class MusicService : MediaLibraryService() {
     } catch (_: Throwable) { 0 }
 
     fun getAudioSessionId(): Int = try {
-        exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 }
-            ?: lastKnownAudioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 }
-            ?: primaryRenderersFactory?.getActiveAudioSessionId()?.takeIf { it != 0 }
-            ?: 0
+        if (isPlayerPrepared) {
+            exoPlayer?.audioSessionId?.takeIf { it != C.AUDIO_SESSION_ID_UNSET } ?: 0
+        } else 0
     } catch (_: Throwable) { 0 }
 
     fun setLooping(looping: Boolean) {
@@ -2279,7 +2414,21 @@ class MusicService : MediaLibraryService() {
             exoPlayer?.stop()
             secondaryPlayer?.stop()
         }
-        audioEffectsController.releaseAll()
+        effectTransitionJob?.cancel()
+        spatialRampJob?.cancel()
+        try {
+            equalizer?.release()
+            bassBoost?.release()
+            virtualizer?.release()
+            loudnessEffect?.releaseAll()
+            reverbEffect?.releaseAll()
+            dynamicsEffect?.releaseAll()
+            secondaryEqualizer?.release()
+            secondaryBassBoost?.release()
+            secondaryVirtualizer?.release()
+        } catch (t: Throwable) {
+            t.printStackTrace()
+        }
         releasePrimaryPlayer()
         releaseSecondaryPlayer()
         mediaSession?.let {
@@ -2300,23 +2449,166 @@ class MusicService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    internal fun executeEffectTransition(isDisabling: Boolean, action: () -> Unit) =
-        audioEffectsController.executeEffectTransition(isDisabling, action)
+    internal fun executeEffectTransition(isDisabling: Boolean, action: () -> Unit) {
+        if (!isPlaying() || isCrossfading) {
+            // If not actively playing audio to the DAC or already in a crossfade volume ramp,
+            // execute immediately without interfering with volume.
+            action()
+            return
+        }
 
-    fun setEqEnabled(enabled: Boolean) = audioEffectsController.setEqEnabled(enabled)
+        if (!isDisabling) {
+            // Enabling an effect is smooth as internal filter states start from zero
+            action()
+            return
+        }
 
-    fun setEqBandLevel(band: Short, level: Short) = audioEffectsController.setEqBandLevel(band, level)
+        effectTransitionJob?.cancel()
+        effectTransitionJob = serviceScope.launch {
+            val baseVol = currentTargetVolume()
+            try {
+                // Micro fade-out: smoothly attenuate to 0 over ~18ms (3 steps x 6ms)
+                val steps = 3
+                val stepDelay = 6L
+                for (step in (steps - 1) downTo 0) {
+                    val scale = step.toFloat() / steps
+                    exoPlayer?.volume = baseVol * scale
+                    secondaryPlayer?.volume = baseVol * scale
+                    delay(stepDelay)
+                }
+                exoPlayer?.volume = 0f
+                secondaryPlayer?.volume = 0f
 
-    fun useEqPreset(presetIndex: Short) = audioEffectsController.useEqPreset(presetIndex)
+                // Perform the DSP teardown / disable while DAC output is completely muted
+                action()
 
-    fun setBassBoostEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) =
-        audioEffectsController.setBassBoostEnabled(enabled, onBeforeDisable)
+                // Settle window (15ms) to allow hardware DMA / AAudio ringbuffers to clear
+                delay(15L)
 
-    fun setBassBoostStrength(strength: Short) = audioEffectsController.setBassBoostStrength(strength)
+                // Micro fade-in: smoothly ramp back up to target volume over ~18ms
+                for (step in 1..steps) {
+                    val scale = step.toFloat() / steps
+                    val curVol = currentTargetVolume()
+                    exoPlayer?.volume = curVol * scale
+                    secondaryPlayer?.volume = curVol * scale
+                    delay(stepDelay)
+                }
+            } finally {
+                if (!isCrossfading) {
+                    val curVol = currentTargetVolume()
+                    exoPlayer?.volume = curVol
+                    secondaryPlayer?.volume = curVol
+                }
+            }
+        }
+    }
 
-    fun setReverbPreset(preset: Int) = audioEffectsController.setReverbPreset(preset)
+    fun setEqEnabled(enabled: Boolean) {
+        if (!enabled) {
+            executeEffectTransition(true) {
+                equalizer?.enabled = false
+                secondaryEqualizer?.enabled = false
+            }
+        } else {
+            effectTransitionJob?.cancel()
+            val sessionId = getAudioSessionId()
+            if (equalizer == null && sessionId != 0) {
+                initEqualizer(sessionId, false, true)
+            } else {
+                equalizer?.enabled = true
+            }
+            secondaryEqualizer?.enabled = true
+        }
+    }
 
-    fun setDynamicsPreset(preset: Int) = audioEffectsController.setDynamicsPreset(preset)
+    fun setEqBandLevel(band: Short, level: Short) {
+        try {
+            ensureEqualizerForUi()?.setBandLevel(band, level)
+            secondaryEqualizer?.setBandLevel(band, level)
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    fun useEqPreset(presetIndex: Short) {
+        try {
+            ensureEqualizerForUi()?.usePreset(presetIndex)
+            secondaryEqualizer?.usePreset(presetIndex)
+        } catch (e: Exception) { e.printStackTrace() }
+    }
+
+    fun setBassBoostEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) {
+        if (!enabled) {
+            executeEffectTransition(true) {
+                onBeforeDisable?.invoke()
+                bassBoost?.enabled = false
+                secondaryBassBoost?.enabled = false
+            }
+        } else {
+            effectTransitionJob?.cancel()
+            val sessionId = getAudioSessionId()
+            if (bassBoost == null && sessionId != 0) {
+                initBassBoost(sessionId, false, true)
+            } else {
+                bassBoost?.enabled = true
+                if (bassBoost?.strengthSupported == true) {
+                    bassBoost?.setStrength(settingsManager.bassBoostLevel.toShort())
+                }
+            }
+            secondaryBassBoost?.enabled = true
+            if (secondaryBassBoost?.strengthSupported == true) {
+                secondaryBassBoost?.setStrength(settingsManager.bassBoostLevel.toShort())
+            }
+        }
+    }
+
+    fun setBassBoostStrength(strength: Short) {
+        if (bassBoost?.strengthSupported == true) {
+            bassBoost?.setStrength(strength)
+        }
+        if (secondaryBassBoost?.strengthSupported == true) {
+            secondaryBassBoost?.setStrength(strength)
+        }
+    }
+
+    fun setReverbPreset(preset: Int) {
+        if (preset != 0 && !settingsManager.isSpatialAudioEnabled) {
+            setSpatialAudioEnabled(true)
+        }
+        if (preset == 0) {
+            executeEffectTransition(true) {
+                reverbEffect?.setPreset(0)
+            }
+        } else {
+            effectTransitionJob?.cancel()
+            val sessionId = getAudioSessionId()
+            if (reverbEffect == null && sessionId != 0) {
+                reverbEffect = ReverbEffect().apply {
+                    setup(sessionId, false, preset)
+                }
+            } else {
+                reverbEffect?.setPreset(preset)
+            }
+        }
+    }
+
+    fun setDynamicsPreset(preset: Int) {
+        if (preset == 0) {
+            executeEffectTransition(true) {
+                dynamicsEffect?.setPreset(0)
+            }
+        } else {
+            effectTransitionJob?.cancel()
+            val sessionId = getAudioSessionId()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                if (dynamicsEffect == null && sessionId != 0) {
+                    dynamicsEffect = DynamicsEffect().apply {
+                        setup(sessionId, false, preset)
+                    }
+                } else {
+                    dynamicsEffect?.setPreset(preset)
+                }
+            }
+        }
+    }
 
     fun applyBalance(balance: Float) {
         val bypassChanged = primaryBalanceProcessor.setBalance(balance)
@@ -2329,12 +2621,83 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    fun setLoudnessEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) =
-        audioEffectsController.setLoudnessEnabled(enabled, onBeforeDisable)
+    fun setLoudnessEnabled(enabled: Boolean, onBeforeDisable: (() -> Unit)? = null) {
+        if (!enabled) {
+            executeEffectTransition(true) {
+                onBeforeDisable?.invoke()
+                loudnessEffect?.setEnabled(false)
+            }
+        } else {
+            effectTransitionJob?.cancel()
+            val sessionId = getAudioSessionId()
+            if (loudnessEffect == null && sessionId != 0) {
+                loudnessEffect = LoudnessEffect().apply {
+                    setup(sessionId, false, true, settingsManager.loudnessGain)
+                }
+            } else {
+                loudnessEffect?.setEnabled(true)
+            }
+        }
+    }
 
-    fun setLoudnessGain(gain: Int) = audioEffectsController.setLoudnessGain(gain)
+    fun setLoudnessGain(gain: Int) {
+        loudnessEffect?.setTargetGain(gain)
+    }
 
-    fun setSpatialAudioEnabled(enabled: Boolean) = audioEffectsController.setSpatialAudioEnabled(enabled)
+    fun setSpatialAudioEnabled(enabled: Boolean) {
+        val attrs = buildMedia3AudioAttributes(spatialEnabled = enabled)
+        runCatching {
+            exoPlayer?.setAudioAttributes(attrs, false)
+            secondaryPlayer?.setAudioAttributes(attrs, false)
+        }
+        spatialRampJob?.cancel()
+        spatialRampJob = serviceScope.launch {
+            if (!enabled) {
+                // When disabling spatial audio, Reverb must also be turned off immediately
+                // inside executeEffectTransition to avoid DSP feedback loop / loud pops on Android 11 / MIUI 12.5 HALs.
+                settingsManager.reverbPreset = 0
+                executeEffectTransition(true) {
+                    reverbEffect?.setPreset(0)
+                    if (virtualizer?.strengthSupported == true) {
+                        virtualizer?.setStrength(0.toShort())
+                    }
+                    if (secondaryVirtualizer?.strengthSupported == true) {
+                        secondaryVirtualizer?.setStrength(0.toShort())
+                    }
+                    virtualizer?.enabled = false
+                    secondaryVirtualizer?.enabled = false
+                }
+                currentSpatialStrength = 0.toShort()
+            } else {
+                val sessionId = getAudioSessionId()
+                if (virtualizer == null && sessionId != 0) {
+                    initVirtualizer(sessionId, false, true)
+                }
+                val target = 800.toShort()
+                val start = currentSpatialStrength
+                val steps = 15
+
+                virtualizer?.enabled = true
+                secondaryVirtualizer?.enabled = true
+
+                for (i in 0..steps) {
+                    val progress = i.toFloat() / steps
+                    val eased = 1f - (1f - progress) * (1f - progress)
+                    val value = (start + (target - start) * eased)
+                        .toInt().coerceIn(0, 1000).toShort()
+                    if (virtualizer?.strengthSupported == true) {
+                        virtualizer?.setStrength(value)
+                    }
+                    if (secondaryVirtualizer?.strengthSupported == true) {
+                        secondaryVirtualizer?.setStrength(value)
+                    }
+                    delay(10)
+                }
+
+                currentSpatialStrength = target
+            }
+        }
+    }
 
     private fun startWidgetUpdateTimer() = notificationController.startWidgetUpdateTimer()
 
