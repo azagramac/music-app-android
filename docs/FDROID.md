@@ -48,11 +48,12 @@ AutoName: Music
 
 RepoType: git
 Repo: https://github.com/azagramac/music-app-android.git
+Binaries: https://github.com/azagramac/music-app-android/releases/download/v%v/music-v%v-arm64-v8a-foss.apk
 
 Builds:
   - versionName: 2.1.1
     versionCode: 21
-    commit: v2.1.1
+    commit: eecf57e7fa5a0c3f29b06ba5e467c6a524d88160
     subdir: app
     gradle:
       - foss
