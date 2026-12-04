@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- Circular container (does NOT use @android:id/background so launchers don't clip to rect) -->
+    <FrameLayout
+        android:id="@+id/widget_circle_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_m3_circle_bg">
+
+        <!-- Curved wavy arc progress along the bottom rim -->
+        <ImageView
+            android:id="@+id/widget_progress_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+
+        <!-- Top Equalizer bars -->
+        <ImageView
+            android:id="@+id/widget_eq_icon"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="18dp"
+            android:contentDescription="@string/widget_cd_equalizer_status"
+            android:src="@drawable/ic_widget_eq_bars"
+            android:tint="@color/widget_m3_primary"
+            tools:ignore="UseAppTint" />
+
+        <!-- Center large circular Play/Pause -->
+        <ImageView
+            android:id="@+id/widget_play_pause"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_m3_play_circle"
+            android:contentDescription="@string/widget_cd_play_pause"
+            android:padding="16dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_play"
+            android:tint="@color/widget_m3_on_play_container"
+            tools:ignore="UseAppTint" />
+
+        <!-- Lower-left Previous button at the left end of the arc -->
+        <ImageView
+            android:id="@+id/widget_prev"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="bottom|start"
+            android:layout_marginStart="20dp"
+            android:layout_marginBottom="34dp"
+            android:contentDescription="@string/widget_cd_previous"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_prev"
+            android:tint="@color/widget_m3_on_surface"
+            tools:ignore="UseAppTint" />
+
+        <!-- Lower-right Next button at the right end of the arc -->
+        <ImageView
+            android:id="@+id/widget_next"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="34dp"
+            android:contentDescription="@string/widget_cd_next"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_next"
+            android:tint="@color/widget_m3_on_surface"
+            tools:ignore="UseAppTint" />
+    </FrameLayout>
+
+</FrameLayout>

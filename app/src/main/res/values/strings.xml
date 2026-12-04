@@ -830,4 +830,48 @@
     <string name="subsonic_legacy_auth_warning_title">Insecure Legacy Authentication</string>
     <string name="subsonic_legacy_auth_warning_msg">Legacy authentication sends your Subsonic password in plain text inside the URL query string (p=), where it can be recorded in proxy and server logs. Enable only if your server does not support token authentication.</string>
     <string name="subsonic_legacy_auth_enable_anyway">Enable anyway</string>
+
+    <!-- Material 3 Expressive Adaptive Widget -->
+    <string name="widget_tap_to_open">Tap to open</string>
+    <string name="widget_cd_equalizer_status">Playback status</string>
+    <string name="widget_cd_audio_output">Audio output</string>
+    <string name="widget_cd_play_pause">Play or pause</string>
+    <string name="widget_cd_previous">Previous track</string>
+    <string name="widget_cd_next">Next track</string>
+    <string name="widget_cd_add_to_playlist">Add to playlist</string>
+    <string name="widget_cd_favorite">Toggle favorite</string>
+    <string name="widget_style_section">Widget Style</string>
+    <string name="widget_style_expressive">Expressive (M3)</string>
+    <string name="widget_style_classic">Classic</string>
+    <string name="widget_small_shape_title">Compact Shape (2×2)</string>
+    <string name="widget_small_shape_circle">Circle</string>
+    <string name="widget_small_shape_rounded">Rounded</string>
+    <string name="widget_color_section">Color &amp; Theme</string>
+    <string name="widget_color_source_title">Color Source</string>
+    <string name="widget_color_source_system">System</string>
+    <string name="widget_color_source_app">Same as app</string>
+    <string name="widget_color_source_custom">Custom</string>
+    <string name="widget_theme_mode_title">Widget Theme</string>
+    <string name="widget_contrast_title">Contrast</string>
+    <string name="widget_contrast_normal">Normal</string>
+    <string name="widget_contrast_high">High</string>
+    <string name="widget_seed_color_title">Seed Color</string>
+    <string name="widget_opacity_title">Container Opacity</string>
+    <string name="widget_elements_section">Visible Controls</string>
+    <string name="widget_show_time_title">Show track time</string>
+    <string name="widget_show_time_desc">Display elapsed and total duration in wide and tall sizes</string>
+    <string name="widget_show_playlist_title">Show add to playlist</string>
+    <string name="widget_show_playlist_desc">Quick button to add the current song to a playlist</string>
+    <string name="widget_show_favorite_title">Show favorite button</string>
+    <string name="widget_show_favorite_desc">Toggle favorite directly from the widget</string>
+    <string name="widget_show_output_title">Show audio output button</string>
+    <string name="widget_show_output_desc">Quick shortcut to active audio output settings</string>
+    <string name="widget_play_morph_title">Morph play button when paused</string>
+    <string name="widget_play_morph_desc">Switch between circle while playing and rounded square when paused</string>
+    <string name="widget_overrides_title">Manual Role Overrides</string>
+    <string name="widget_overrides_reset">Auto</string>
+    <string name="widget_override_container">Container</string>
+    <string name="widget_override_play">Play button</string>
+    <string name="widget_override_output">Output</string>
+    <string name="widget_override_accent">Accent</string>
 </resources>

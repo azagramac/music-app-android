@@ -203,6 +203,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val ACTION_VIEW_PLAYLISTS = "dev.azagra.music.ACTION_VIEW_PLAYLISTS"
         const val EXTRA_EXPAND_PLAYER = "dev.azagra.music.EXTRA_EXPAND_PLAYER"
+        const val EXTRA_OPEN_ADD_TO_PLAYLIST = "dev.azagra.music.EXTRA_OPEN_ADD_TO_PLAYLIST"
+        internal val pendingOpenAddToPlaylist = mutableStateOf(false)
     }
 
     private var shortcutFolder = mutableStateOf<String?>(null)
@@ -219,6 +221,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (intent?.getBooleanExtra(EXTRA_EXPAND_PLAYER, false) == true) {
             pendingExpandPlayer.value = true
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_ADD_TO_PLAYLIST, false) == true) {
+            pendingOpenAddToPlaylist.value = true
         }
         if (intent?.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: intent.clipData?.let { if (it.itemCount > 0) it.getItemAt(0).uri else null }
@@ -757,6 +762,12 @@ fun MainScreen(
     var showSortSheet by remember { mutableStateOf(false) }
     var showSectionMenuSheet by remember { mutableStateOf(false) }
     var showMainAddToPlaylistDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(MainActivity.pendingOpenAddToPlaylist.value) {
+        if (MainActivity.pendingOpenAddToPlaylist.value) {
+            showMainAddToPlaylistDialog = true
+            MainActivity.pendingOpenAddToPlaylist.value = false
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }

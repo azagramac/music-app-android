@@ -71,6 +71,9 @@ import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.theme.MusicTheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import dev.azagra.music.ui.utils.bounceClick
+import dev.azagra.music.ui.widget.ExpressiveWidgetLivePreview
+import dev.azagra.music.ui.widget.ExpressiveWidgetSettingsPanel
+import dev.azagra.music.widget.WidgetVariant
 
 class WidgetCustomizationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -137,6 +140,9 @@ fun WidgetCustomizationScreen(
     }
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
 
+    var widgetStyle by remember { mutableIntStateOf(settingsManager.widgetStyle) }
+    var previewVariant by remember { mutableStateOf(WidgetVariant.WIDE) }
+    var previewRevision by remember { mutableIntStateOf(0) }
     var widgetUseSolidBackground by remember { mutableStateOf(settingsManager.widgetUseSolidBackground) }
     var widgetLightBackgroundColor by remember { mutableIntStateOf(settingsManager.widgetLightBackgroundColor) }
     var widgetDarkBackgroundColor by remember { mutableIntStateOf(settingsManager.widgetDarkBackgroundColor) }
@@ -277,7 +283,16 @@ fun WidgetCustomizationScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Simulated 1:1 Live Widget Preview
+                    if (widgetStyle == 0) {
+                        ExpressiveWidgetLivePreview(
+                            settingsManager = settingsManager,
+                            previewIsNight = previewIsNight,
+                            previewVariant = previewVariant,
+                            onVariantSelected = { previewVariant = it },
+                            revisionKey = previewRevision,
+                        )
+                    } else {
+                    // Simulated 1:1 Live Widget Preview (Classic)
                     val activeSolidColor = if (previewIsNight) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
                     val isLightPreview = widgetUseSolidBackground && MusicWidgetProvider.isColorLight(activeSolidColor)
 
@@ -497,13 +512,54 @@ fun WidgetCustomizationScreen(
                                 }
                             }
                         }
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // ================= SECTION 1: BACKGROUND CUSTOMIZATION =================
+            // ================= STYLE SELECTOR: EXPRESSIVE vs CLASSIC =================
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = widgetStyle == 0,
+                    onClick = {
+                        widgetStyle = 0
+                        settingsManager.widgetStyle = 0
+                        previewRevision++
+                        notifyWidgetUpdate()
+                    },
+                    label = { Text(stringResource(R.string.widget_style_expressive)) },
+                    modifier = Modifier.weight(1f),
+                )
+                FilterChip(
+                    selected = widgetStyle == 1,
+                    onClick = {
+                        widgetStyle = 1
+                        settingsManager.widgetStyle = 1
+                        previewRevision++
+                        notifyWidgetUpdate()
+                    },
+                    label = { Text(stringResource(R.string.widget_style_classic)) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (widgetStyle == 0) {
+                ExpressiveWidgetSettingsPanel(
+                    settingsManager = settingsManager,
+                    onSettingsChanged = {
+                        previewRevision++
+                        notifyWidgetUpdate()
+                    },
+                )
+            } else {
+            // ================= SECTION 1: BACKGROUND CUSTOMIZATION (CLASSIC) =================
             SettingsSection(title = stringResource(R.string.widget_background_section)) {
                 // Option 1: Solid Color Background Switch
                 SettingsPreferenceItem(
@@ -751,6 +807,7 @@ fun WidgetCustomizationScreen(
                         }
                     )
                 }
+            }
             }
             Spacer(modifier = Modifier.height(24.dp))
         }

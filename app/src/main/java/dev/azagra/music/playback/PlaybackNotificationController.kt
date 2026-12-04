@@ -292,7 +292,8 @@ internal class PlaybackNotificationController(
                 if (isPlaying() && powerManager.isInteractive) {
                     updateWidget()
                 }
-                delay(1000)
+                val intervalMs = if (getSettings().widgetStyle == 0) 3000L else 1000L
+                delay(intervalMs)
             }
         }
     }
@@ -323,6 +324,25 @@ internal class PlaybackNotificationController(
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
 
             if (appWidgetIds.isEmpty()) return@launch
+
+            if (settingsManager.widgetStyle == 0) {
+                val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
+                    song = song,
+                    isPlaying = playing,
+                    positionMs = pm.getCurrentPosition(),
+                    durationMs = pm.getDuration().takeIf { it > 0L } ?: (song?.duration ?: 0L),
+                    outputIconRes = getOutputIconRes(),
+                )
+                val expressiveViews = dev.azagra.music.widget.WidgetRenderer.buildExpressiveRemoteViews(
+                    context = appContext,
+                    snapshot = snapshot,
+                    settings = settingsManager,
+                )
+                for (appWidgetId in appWidgetIds) {
+                    appWidgetManager.updateAppWidget(appWidgetId, expressiveViews)
+                }
+                return@launch
+            }
 
             if (song != null && (lastSongForRounded != song || cachedRoundedArt == null)) {
                 val art = fetchAlbumArt(song)

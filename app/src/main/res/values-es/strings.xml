@@ -831,4 +831,48 @@
     <string name="subsonic_legacy_auth_warning_title">Autenticación clásica insegura</string>
     <string name="subsonic_legacy_auth_warning_msg">La autenticación clásica envía tu contraseña de Subsonic en texto plano dentro de la URL (p=), donde puede quedar registrada en logs de proxies o servidores. Actívala solo si tu servidor no soporta autenticación por token.</string>
     <string name="subsonic_legacy_auth_enable_anyway">Activar igualmente</string>
+
+    <!-- Material 3 Expressive Adaptive Widget -->
+    <string name="widget_tap_to_open">Toca para abrir</string>
+    <string name="widget_cd_equalizer_status">Estado de reproducción</string>
+    <string name="widget_cd_audio_output">Salida de audio</string>
+    <string name="widget_cd_play_pause">Reproducir o pausar</string>
+    <string name="widget_cd_previous">Canción anterior</string>
+    <string name="widget_cd_next">Canción siguiente</string>
+    <string name="widget_cd_add_to_playlist">Añadir a lista</string>
+    <string name="widget_cd_favorite">Marcar como favorita</string>
+    <string name="widget_style_section">Estilo del widget</string>
+    <string name="widget_style_expressive">Expresivo (M3)</string>
+    <string name="widget_style_classic">Clásico</string>
+    <string name="widget_small_shape_title">Forma en tamaño pequeño (2×2)</string>
+    <string name="widget_small_shape_circle">Círculo</string>
+    <string name="widget_small_shape_rounded">Redondeado</string>
+    <string name="widget_color_section">Color y tema</string>
+    <string name="widget_color_source_title">Fuente de color</string>
+    <string name="widget_color_source_system">Sistema</string>
+    <string name="widget_color_source_app">Igual que la app</string>
+    <string name="widget_color_source_custom">Personalizado</string>
+    <string name="widget_theme_mode_title">Tema del widget</string>
+    <string name="widget_contrast_title">Contraste</string>
+    <string name="widget_contrast_normal">Normal</string>
+    <string name="widget_contrast_high">Alto</string>
+    <string name="widget_seed_color_title">Color semilla</string>
+    <string name="widget_opacity_title">Opacidad del contenedor</string>
+    <string name="widget_elements_section">Controles visibles</string>
+    <string name="widget_show_time_title">Mostrar tiempo</string>
+    <string name="widget_show_time_desc">Muestra tiempo transcurrido y duración en tamaños ancho y vertical</string>
+    <string name="widget_show_playlist_title">Mostrar añadir a lista</string>
+    <string name="widget_show_playlist_desc">Acceso rápido para añadir la canción actual a una lista</string>
+    <string name="widget_show_favorite_title">Mostrar botón de favorito</string>
+    <string name="widget_show_favorite_desc">Alterna favorito directamente desde el widget</string>
+    <string name="widget_show_output_title">Mostrar botón de salida</string>
+    <string name="widget_show_output_desc">Acceso rápido al selector de salida de audio</string>
+    <string name="widget_play_morph_title">Cambiar forma al pausar</string>
+    <string name="widget_play_morph_desc">Alterna entre círculo al reproducir y cuadrado redondeado en pausa</string>
+    <string name="widget_overrides_title">Sobrescribir roles manualmente</string>
+    <string name="widget_overrides_reset">Auto</string>
+    <string name="widget_override_container">Contenedor</string>
+    <string name="widget_override_play">Botón play</string>
+    <string name="widget_override_output">Salida</string>
+    <string name="widget_override_accent">Acento</string>
 </resources>

@@ -125,6 +125,7 @@ class MusicService : MediaLibraryService() {
     private var audioDeviceCallback: AudioDeviceCallback? = null
     private val connectedCarControllers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private var carModeReceiver: BroadcastReceiver? = null
+    private var configChangedReceiver: BroadcastReceiver? = null
     @Volatile private var lastCarModeActive: Boolean = false
     @Volatile private var lastAppliedPreferredDeviceId: Int = -1
     @Volatile private var lastAppliedDirectOutputEnabled: Boolean? = null
@@ -1037,6 +1038,21 @@ class MusicService : MediaLibraryService() {
                 ContextCompat.RECEIVER_EXPORTED,
             )
         }
+        configChangedReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == Intent.ACTION_CONFIGURATION_CHANGED) {
+                    updateWidget()
+                }
+            }
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                configChangedReceiver,
+                IntentFilter(Intent.ACTION_CONFIGURATION_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        }
         bluetoothAudioInspector = BluetoothAudioInspector(this).also { inspector ->
             serviceScope.launch {
                 inspector.codecInfo.collect { codec ->
@@ -1327,6 +1343,7 @@ class MusicService : MediaLibraryService() {
                     val provider = MusicProvider(this)
                     provider.updateSongInCache(updatedSong)
                     showNotification(updatedSong, isPlaying())
+                    updateWidget()
                 })
             }
             ACTION_DISMISS -> {
@@ -2488,6 +2505,8 @@ class MusicService : MediaLibraryService() {
         becomingNoisyReceiver?.let { runCatching { unregisterReceiver(it) } }
         carModeReceiver?.let { runCatching { unregisterReceiver(it) } }
         carModeReceiver = null
+        configChangedReceiver?.let { runCatching { unregisterReceiver(it) } }
+        configChangedReceiver = null
         audioDeviceCallback?.let { runCatching { audioManager.unregisterAudioDeviceCallback(it) } }
         audioDeviceCallback = null
         autoResumeJob?.cancel()
