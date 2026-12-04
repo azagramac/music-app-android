@@ -166,6 +166,7 @@ class SettingsManager(context: Context) {
     var isFloatEqAutoPreamp: Boolean by audio::isFloatEqAutoPreamp
     var crossfeedMode: Int by audio::crossfeedMode
     var isDitherEnabled: Boolean by audio::isDitherEnabled
+    var lossyHeadroomDb: Float by audio::lossyHeadroomDb
     var isSmartOutputRoutingEnabled: Boolean by audio::isSmartOutputRoutingEnabled
     var isAutoCarEqEnabled: Boolean by audio::isAutoCarEqEnabled
     var isRemoteRawLosslessEnabled: Boolean by audio::isRemoteRawLosslessEnabled

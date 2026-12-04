@@ -120,6 +120,7 @@ class PlaybackManager private constructor(private val context: Context) {
     var crossfeedMode by mutableIntStateOf(settings.crossfeedMode)
         private set
     var isDitherEnabled by mutableStateOf(settings.isDitherEnabled)
+    var lossyHeadroomDb by mutableStateOf(settings.lossyHeadroomDb)
         private set
     var isSmartOutputRoutingEnabled by mutableStateOf(settings.isSmartOutputRoutingEnabled)
         private set
@@ -1767,6 +1768,13 @@ class PlaybackManager private constructor(private val context: Context) {
     fun updateDitherEnabled(enabled: Boolean) {
         isDitherEnabled = enabled
         settings.isDitherEnabled = enabled
+        musicService?.updateHiResDspSettings()
+    }
+
+    fun updateLossyHeadroomDb(db: Float) {
+        val clamped = db.coerceIn(-6.0f, 0.0f)
+        lossyHeadroomDb = clamped
+        settings.lossyHeadroomDb = clamped
         musicService?.updateHiResDspSettings()
     }
 

@@ -33,6 +33,8 @@ import dev.azagra.music.audio.BluetoothAudioInspector
 import dev.azagra.music.audio.DirectOutputAudioSink
 import dev.azagra.music.audio.HiResDspAudioProcessor
 import dev.azagra.music.audio.MusicRenderersFactory
+import dev.azagra.music.audio.OutputDepthPolicy
+import dev.azagra.music.audio.OutputRoute
 import dev.azagra.music.audio.ParametricEqPresets
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -250,6 +252,51 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private fun resolveCurrentOutputRoute(isCar: Boolean = isCarUiMode()): OutputRoute {
+        if (isCar) return OutputRoute.CAR_ANDROID_AUTO
+        val deviceType = currentAudioDeviceInfo?.type
+        val isUsbDevice = deviceType == AudioDeviceInfo.TYPE_USB_DEVICE ||
+            deviceType == AudioDeviceInfo.TYPE_USB_HEADSET ||
+            deviceType == AudioDeviceInfo.TYPE_USB_ACCESSORY
+        if (currentDirectOutputActive || (effectiveDirectOutputEnabled() && isUsbDevice)) {
+            return OutputRoute.DIRECT_USB
+        }
+        val isBtDevice = deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+            deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+            (deviceType == null && bluetoothAudioInspector?.codecInfo?.value != null)
+        if (isBtDevice) return OutputRoute.BLUETOOTH
+        return OutputRoute.SPEAKER_OR_WIRED
+    }
+
+    private fun updateProcessorTrackContext(processor: HiResDspAudioProcessor, song: Song?): Boolean {
+        if (song == null) return false
+        val ext = song.path.substringAfterLast('.', "").ifBlank { null }
+        return processor.updateTrackContext(
+            sourceBitDepth = song.bitDepth,
+            isLossySource = OutputDepthPolicy.isLossyFormat(song.format, ext),
+            hasPeakInfo = false,
+        )
+    }
+
+    private fun syncOutputRouteContextAndReconfigureIfNeeded(isCar: Boolean = isCarUiMode()) {
+        val route = resolveCurrentOutputRoute(isCar)
+        val btCodec = bluetoothAudioInspector?.codecInfo?.value
+        val changedPrimary = primaryHiResDspProcessor.updateRouteContext(
+            route = route,
+            bluetoothBitsPerSample = btCodec?.bitsPerSample,
+            bluetoothCodecName = btCodec?.codecName,
+        )
+        secondaryHiResDspProcessor.updateRouteContext(
+            route = route,
+            bluetoothBitsPerSample = btCodec?.bitsPerSample,
+            bluetoothCodecName = btCodec?.codecName,
+        )
+        if (changedPrimary && isPlayerPrepared && !isCrossfading) {
+            reconfigureAudioEngine()
+        }
+    }
+
     private fun syncHiResProcessorsFromSettings(isCar: Boolean = isCarUiMode()): Boolean {
         val userGains = HiResDspAudioProcessor.parseBandsCsv(settingsManager.floatEqBandsCsv)
         val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled && !settingsManager.isFloatEqEnabled
@@ -278,6 +325,21 @@ class MusicService : MediaLibraryService() {
         val autoPreamp = settingsManager.isFloatEqAutoPreamp
         val crossfeedMode = settingsManager.crossfeedMode
         val dither = settingsManager.isDitherEnabled
+        val lossyHeadroomDb = settingsManager.lossyHeadroomDb.toDouble()
+        val route = resolveCurrentOutputRoute(isCar)
+        val btCodec = bluetoothAudioInspector?.codecInfo?.value
+
+        primaryHiResDspProcessor.updateRouteContext(
+            route = route,
+            bluetoothBitsPerSample = btCodec?.bitsPerSample,
+            bluetoothCodecName = btCodec?.codecName,
+        )
+        secondaryHiResDspProcessor.updateRouteContext(
+            route = route,
+            bluetoothBitsPerSample = btCodec?.bitsPerSample,
+            bluetoothCodecName = btCodec?.codecName,
+        )
+        updateProcessorTrackContext(primaryHiResDspProcessor, activeSong)
 
         val bypassChangedPrimary = primaryHiResDspProcessor.configureSettings(
             eqEnabled = effectiveEqEnabled,
@@ -286,6 +348,7 @@ class MusicService : MediaLibraryService() {
             crossfeedMode = crossfeedMode,
             carModeBypassCrossfeed = isCar,
             ditherEnabled = dither,
+            lossyHeadroomDb = lossyHeadroomDb,
         )
         val bypassChangedSecondary = secondaryHiResDspProcessor.configureSettings(
             eqEnabled = effectiveEqEnabled,
@@ -294,6 +357,7 @@ class MusicService : MediaLibraryService() {
             crossfeedMode = crossfeedMode,
             carModeBypassCrossfeed = isCar,
             ditherEnabled = dither,
+            lossyHeadroomDb = lossyHeadroomDb,
         )
         return bypassChangedPrimary || bypassChangedSecondary
     }
@@ -444,6 +508,7 @@ class MusicService : MediaLibraryService() {
                     ?: return
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 val curIdx = player.currentMediaItemIndex
                 if (curIdx > 0) {
                     runCatching { player.removeMediaItems(0, curIdx) }
@@ -542,9 +607,13 @@ class MusicService : MediaLibraryService() {
             initialPreferredDevice = preferredDevice,
             onAudioDeviceInfoChanged = { deviceInfo ->
                 if (!isSecondary) {
+                    val prevType = currentAudioDeviceInfo?.type
                     currentAudioDeviceInfo = deviceInfo
                     bluetoothAudioInspector?.refresh()
                     publishOutputConfiguration()
+                    if (prevType != deviceInfo?.type) {
+                        syncOutputRouteContextAndReconfigureIfNeeded()
+                    }
                 }
             },
             onAudioTrackConfigChanged = { trackConfig ->
@@ -555,8 +624,12 @@ class MusicService : MediaLibraryService() {
             },
             onDirectOutputActiveChanged = { isActive ->
                 if (!isSecondary) {
+                    val prevActive = currentDirectOutputActive
                     currentDirectOutputActive = isActive
                     publishOutputConfiguration()
+                    if (prevActive != isActive) {
+                        syncOutputRouteContextAndReconfigureIfNeeded()
+                    }
                 }
             },
         )
@@ -1057,6 +1130,7 @@ class MusicService : MediaLibraryService() {
             serviceScope.launch {
                 inspector.codecInfo.collect { codec ->
                     PlaybackManager.getInstance(this@MusicService).updateBluetoothCodecInfo(codec)
+                    syncOutputRouteContextAndReconfigureIfNeeded()
                 }
             }
         }
@@ -1690,6 +1764,7 @@ class MusicService : MediaLibraryService() {
 
         try {
             val pm = PlaybackManager.getInstance(applicationContext)
+            syncHiResProcessorsFromSettings()
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = true
@@ -1843,6 +1918,7 @@ class MusicService : MediaLibraryService() {
                     }
                 })
 
+                updateProcessorTrackContext(secondaryHiResDspProcessor, nextSong)
                 sec.volume = 0f
                 sec.setMediaItem(buildMediaItemForSong(nextSong))
                 sec.prepare()
@@ -1951,6 +2027,7 @@ class MusicService : MediaLibraryService() {
                 playbackManager.isTransitioning = false
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 PlaybackManager.getInstance(applicationContext).updateCurrentSongState(nextSong)
                 syncGaplessNextTrack()
 

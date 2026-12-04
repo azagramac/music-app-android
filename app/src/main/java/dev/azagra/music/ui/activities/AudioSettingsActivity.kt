@@ -113,6 +113,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     var enableHiFi by remember { mutableStateOf(settingsManager.enableHiFi) }
     var hiResCriterion by remember { mutableIntStateOf(settingsManager.hiResCriterion) }
     var showHiResCriterionDialog by remember { mutableStateOf(false) }
+    var showLossyHeadroomDialog by remember { mutableStateOf(false) }
     var is32BitFloatEnabled by remember { mutableStateOf(settingsManager.is32BitFloatEnabled) }
     var isExclusiveModeEnabled by remember { mutableStateOf(settingsManager.isExclusiveModeEnabled) }
     var isOffloadEnabled by remember { mutableStateOf(settingsManager.isOffloadEnabled) }
@@ -196,6 +197,64 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { showHiResCriterionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showLossyHeadroomDialog) {
+        val currentDb = playbackManager.lossyHeadroomDb
+        val options = listOf(
+            0.0f to stringResource(R.string.audio_lossy_headroom_off),
+            -1.0f to "-1.0 dB",
+            -1.5f to stringResource(R.string.audio_lossy_headroom_recommended),
+            -2.0f to "-2.0 dB",
+            -3.0f to "-3.0 dB",
+        )
+        AlertDialog(
+            onDismissRequest = { showLossyHeadroomDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.audio_lossy_headroom_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEach { (db, label) ->
+                        val isSelected = kotlin.math.abs(currentDb - db) < 0.05f
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateLossyHeadroomDb(db)
+                                    showLossyHeadroomDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = {
+                                    playbackManager.updateLossyHeadroomDb(db)
+                                    showLossyHeadroomDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLossyHeadroomDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -948,6 +1007,22 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             }
                         )
                     }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_lossy_headroom_title),
+                    supportingText = run {
+                        val curDb = playbackManager.lossyHeadroomDb
+                        val label = if (curDb >= -0.05f) {
+                            stringResource(R.string.audio_lossy_headroom_off)
+                        } else {
+                            String.format(java.util.Locale.US, "%.1f dB", curDb)
+                        }
+                        stringResource(R.string.audio_lossy_headroom_desc, label)
+                    },
+                    icon = Icons.Default.Tune,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showLossyHeadroomDialog = true }
                 )
 
                 SettingsPreferenceItem(

@@ -80,6 +80,14 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean("is_dither_enabled", true)
         set(value) = prefs.edit { putBoolean("is_dither_enabled", value) }
 
+    /**
+     * Headroom attenuation (dB) applied to lossy tracks (MP3/AAC/etc.) when no peak metadata
+     * is available, preventing inter-sample clipping. Default: -1.5 dB; 0.0 dB disables it.
+     */
+    var lossyHeadroomDb: Float
+        get() = prefs.getFloat("lossy_headroom_db", -1.5f).coerceIn(-6.0f, 0.0f)
+        set(value) = prefs.edit { putFloat("lossy_headroom_db", value.coerceIn(-6.0f, 0.0f)) }
+
     var isEqEnabled: Boolean
         get() = prefs.getBoolean("is_eq_enabled", false)
         set(value) = prefs.edit { putBoolean("is_eq_enabled", value) }

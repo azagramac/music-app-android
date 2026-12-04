@@ -742,6 +742,10 @@
     <string name="crossfeed_car_bypass">Auto-bypassed in Android Auto / Car Mode</string>
     <string name="audio_dither_title">TPDF 16-bit Dithering</string>
     <string name="audio_dither_desc">Triangular noise-shaping when converting 32/64-bit DSP to 16-bit PCM outputs</string>
+    <string name="audio_lossy_headroom_title">Lossy headroom</string>
+    <string name="audio_lossy_headroom_desc">Attenuation for MP3/AAC without peak info to prevent inter-sample clipping (%1$s)</string>
+    <string name="audio_lossy_headroom_off">Off (0 dB)</string>
+    <string name="audio_lossy_headroom_recommended">-1.5 dB (Recommended)</string>
     <string name="audio_smart_routing_title">Smart Output Profile Routing</string>
     <string name="audio_smart_routing_desc">Auto-tunes Direct DAC for USB/wired, Hi-Res A2DP safety for LDAC/LHDC Bluetooth, and Car Mode for Android Auto</string>
     <string name="audio_auto_car_eq_title">Auto Car EQ in Android Auto</string>

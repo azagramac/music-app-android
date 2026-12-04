@@ -743,6 +743,10 @@
     <string name="crossfeed_car_bypass">Omitido automáticamente en Android Auto / Coche</string>
     <string name="audio_dither_title">Dithering TPDF de 16 bits</string>
     <string name="audio_dither_desc">Modelado triangular de ruido al convertir DSP 32/64-bit a salidas PCM de 16 bits</string>
+    <string name="audio_lossy_headroom_title">Margen para audio con pérdida</string>
+    <string name="audio_lossy_headroom_desc">Atenuación en MP3/AAC sin dato de pico para evitar recorte entre muestras (%1$s)</string>
+    <string name="audio_lossy_headroom_off">Desactivado (0 dB)</string>
+    <string name="audio_lossy_headroom_recommended">-1,5 dB (Recomendado)</string>
     <string name="audio_smart_routing_title">Perfiles Inteligentes por Salida</string>
     <string name="audio_smart_routing_desc">Optimiza DAC directo por USB/cable, seguridad A2DP para Bluetooth LDAC/LHDC y modo coche en Android Auto</string>
     <string name="audio_auto_car_eq_title">Auto EQ para Android Auto</string>

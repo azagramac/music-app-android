@@ -10,12 +10,11 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tanh
-import kotlin.random.Random
 
 /**
  * High-precision internal 64-bit floating-point DSP [AudioProcessor] supporting:
@@ -53,9 +52,29 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     @Volatile private var crossfeedMode: Int = CROSSFEED_OFF
     @Volatile private var carModeBypassCrossfeed: Boolean = false
     @Volatile private var ditherEnabled: Boolean = true
+    @Volatile private var outputRoute: OutputRoute = OutputRoute.SPEAKER_OR_WIRED
+    @Volatile private var bluetoothBitsPerSample: Int? = null
+    @Volatile private var bluetoothCodecName: String? = null
+    @Volatile private var sourceBitDepthHint: Int? = null
+    @Volatile private var sourceIsLossy: Boolean = false
+    @Volatile private var sourceHasPeakInfo: Boolean = false
+    @Volatile private var lossyHeadroomDb: Double = OutputDepthPolicy.DEFAULT_LOSSY_HEADROOM_DB
 
     @Volatile private var preampLinear: Double = 1.0
     @Volatile private var activeEqMask: Int = 0
+
+    // Latched only inside onConfigure() so output format/dither never mutates mid-buffer
+    private var configuredDecision: OutputDepthDecision = OutputDepthDecision(
+        mode = OutputDepthMode.BYPASS_BIT_PERFECT,
+        applyDither = false,
+        headroomDb = 0.0,
+    )
+    private var configuredHeadroomLinear: Double = 1.0
+    private var lastConfiguredInputEncoding: Int = C.ENCODING_INVALID
+    private var lastConfiguredOutputEncoding: Int = C.ENCODING_INVALID
+
+    // Fast allocation-free xorshift64 PRNG for audio-thread TPDF dither
+    private var rngState: Long = 0x9E3779B97F4A7C15L
 
     // One BiquadCoeffs per band (shared across channels)
     @Volatile private var bandCoeffs: Array<BiquadCoeffs> = Array(BAND_COUNT) { BiquadCoeffs() }
@@ -75,7 +94,11 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     private var currentSampleRateHz: Int = 48000
     private var lastEffectiveActive: Boolean = false
 
-    fun isProcessingActive(): Boolean = isEffectiveEqActive() || isEffectiveCrossfeedActive()
+    fun isDspActive(): Boolean = isEffectiveEqActive() || isEffectiveCrossfeedActive()
+
+    fun isProcessingActive(): Boolean = isDspActive() || configuredDecision.requiresProcessing
+
+    fun currentDecision(): OutputDepthDecision = configuredDecision
 
     private fun isEffectiveEqActive(): Boolean {
         if (!eqEnabled) return false
@@ -97,6 +120,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         crossfeedMode: Int,
         carModeBypassCrossfeed: Boolean,
         ditherEnabled: Boolean,
+        lossyHeadroomDb: Double = this.lossyHeadroomDb,
     ): Boolean {
         this.eqEnabled = eqEnabled
         val copy = FloatArray(BAND_COUNT)
@@ -108,13 +132,44 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         this.crossfeedMode = crossfeedMode.coerceIn(0, 3)
         this.carModeBypassCrossfeed = carModeBypassCrossfeed
         this.ditherEnabled = ditherEnabled
+        this.lossyHeadroomDb = lossyHeadroomDb.coerceIn(
+            OutputDepthPolicy.MIN_LOSSY_HEADROOM_DB,
+            OutputDepthPolicy.MAX_LOSSY_HEADROOM_DB,
+        )
 
-        recalculateCoefficients(currentSampleRateHz)
+        return syncCoefficientsAndCheckBypass()
+    }
 
-        val nowActive = isProcessingActive()
-        val bypassChanged = nowActive != lastEffectiveActive
-        lastEffectiveActive = nowActive
-        return bypassChanged
+    /**
+     * Updates output route context (direct/USB, Bluetooth codec depth, Android Auto/car, speaker).
+     * Returns `true` if a pipeline reconfigure is needed (never mutates active buffer format).
+     */
+    @Synchronized
+    fun updateRouteContext(
+        route: OutputRoute,
+        bluetoothBitsPerSample: Int? = null,
+        bluetoothCodecName: String? = null,
+    ): Boolean {
+        this.outputRoute = route
+        this.bluetoothBitsPerSample = bluetoothBitsPerSample
+        this.bluetoothCodecName = bluetoothCodecName
+        return checkReconfigureNeeded()
+    }
+
+    /**
+     * Updates per-track metadata hints before preparing the next track.
+     * Does not mutate the currently configured format; takes effect on the next [onConfigure].
+     */
+    @Synchronized
+    fun updateTrackContext(
+        sourceBitDepth: Int?,
+        isLossySource: Boolean,
+        hasPeakInfo: Boolean = false,
+    ): Boolean {
+        this.sourceBitDepthHint = sourceBitDepth
+        this.sourceIsLossy = isLossySource
+        this.sourceHasPeakInfo = hasPeakInfo
+        return checkReconfigureNeeded()
     }
 
     @Synchronized
@@ -152,41 +207,114 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     }
 
     @Synchronized
-    fun updateDitherEnabled(enabled: Boolean) {
+    fun updateDitherEnabled(enabled: Boolean): Boolean {
         ditherEnabled = enabled
+        return checkReconfigureNeeded()
     }
 
     private fun syncCoefficientsAndCheckBypass(): Boolean {
         recalculateCoefficients(currentSampleRateHz)
-        val nowActive = isProcessingActive()
-        val bypassChanged = nowActive != lastEffectiveActive
-        lastEffectiveActive = nowActive
-        return bypassChanged
+        return checkReconfigureNeeded()
+    }
+
+    private fun evaluatePolicy(inputEncoding: Int): OutputDepthDecision {
+        val isFloatInput = inputEncoding == C.ENCODING_PCM_FLOAT
+        val inferredBitDepth = when (inputEncoding) {
+            C.ENCODING_PCM_16BIT -> sourceBitDepthHint ?: 16
+            C.ENCODING_PCM_24BIT -> sourceBitDepthHint ?: 24
+            C.ENCODING_PCM_32BIT -> sourceBitDepthHint ?: 32
+            C.ENCODING_PCM_FLOAT -> sourceBitDepthHint
+            else -> sourceBitDepthHint
+        }
+        return OutputDepthPolicy.decide(
+            sourceBitDepth = inferredBitDepth,
+            sourceIsFloat = isFloatInput,
+            route = outputRoute,
+            bluetoothBitsPerSample = bluetoothBitsPerSample,
+            bluetoothCodecName = bluetoothCodecName,
+            dspActive = isDspActive(),
+            isLossySource = sourceIsLossy,
+            hasPeakInfo = sourceHasPeakInfo,
+            lossyHeadroomDb = lossyHeadroomDb,
+            ditherEnabled = ditherEnabled,
+        )
+    }
+
+    private fun checkReconfigureNeeded(): Boolean {
+        val refEncoding = if (lastConfiguredInputEncoding != C.ENCODING_INVALID) {
+            lastConfiguredInputEncoding
+        } else {
+            C.ENCODING_PCM_FLOAT
+        }
+        val nextDecision = evaluatePolicy(refEncoding)
+        val nextActive = nextDecision.requiresProcessing
+        val nextOutEncoding = when (nextDecision.mode) {
+            OutputDepthMode.BYPASS_BIT_PERFECT -> C.ENCODING_INVALID
+            OutputDepthMode.PCM_16_TPDF -> C.ENCODING_PCM_16BIT
+            OutputDepthMode.FLOAT_NO_DITHER -> refEncoding
+        }
+        val headroomChanged = abs(nextDecision.headroomDb - configuredDecision.headroomDb) > 0.01
+        val ditherChanged = nextDecision.applyDither != configuredDecision.applyDither
+        val changed = nextActive != lastEffectiveActive ||
+            nextOutEncoding != lastConfiguredOutputEncoding ||
+            headroomChanged ||
+            ditherChanged
+        lastEffectiveActive = nextActive
+        return changed
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
-        val active = isProcessingActive()
-        lastEffectiveActive = active
-        if (!active) {
-            return AudioProcessor.AudioFormat.NOT_SET
-        }
-        val supportedEncoding = when (inputAudioFormat.encoding) {
+        val inputEncoding = when (inputAudioFormat.encoding) {
             C.ENCODING_PCM_FLOAT,
             C.ENCODING_PCM_32BIT,
             C.ENCODING_PCM_24BIT,
             C.ENCODING_PCM_16BIT -> inputAudioFormat.encoding
-            else -> return AudioProcessor.AudioFormat.NOT_SET
+            else -> {
+                lastConfiguredInputEncoding = C.ENCODING_INVALID
+                lastConfiguredOutputEncoding = C.ENCODING_INVALID
+                lastEffectiveActive = false
+                configuredDecision = OutputDepthDecision(OutputDepthMode.BYPASS_BIT_PERFECT, false, 0.0)
+                configuredHeadroomLinear = 1.0
+                return AudioProcessor.AudioFormat.NOT_SET
+            }
         }
         if (inputAudioFormat.channelCount !in 1..8 || inputAudioFormat.sampleRate <= 0) {
+            lastConfiguredInputEncoding = C.ENCODING_INVALID
+            lastConfiguredOutputEncoding = C.ENCODING_INVALID
+            lastEffectiveActive = false
+            configuredDecision = OutputDepthDecision(OutputDepthMode.BYPASS_BIT_PERFECT, false, 0.0)
+            configuredHeadroomLinear = 1.0
             return AudioProcessor.AudioFormat.NOT_SET
         }
+
+        lastConfiguredInputEncoding = inputEncoding
+        val decision = evaluatePolicy(inputEncoding)
+        configuredDecision = decision
+        configuredHeadroomLinear = 10.0.pow(decision.headroomDb / 20.0)
+        lastEffectiveActive = decision.requiresProcessing
+
+        if (!decision.requiresProcessing) {
+            lastConfiguredOutputEncoding = C.ENCODING_INVALID
+            return AudioProcessor.AudioFormat.NOT_SET
+        }
+
+        val outputEncoding = when (decision.mode) {
+            OutputDepthMode.PCM_16_TPDF -> C.ENCODING_PCM_16BIT
+            OutputDepthMode.FLOAT_NO_DITHER -> inputEncoding
+            OutputDepthMode.BYPASS_BIT_PERFECT -> {
+                lastConfiguredOutputEncoding = C.ENCODING_INVALID
+                return AudioProcessor.AudioFormat.NOT_SET
+            }
+        }
+
+        lastConfiguredOutputEncoding = outputEncoding
         currentSampleRateHz = inputAudioFormat.sampleRate
         recalculateCoefficients(currentSampleRateHz)
         ensureChannelStates(inputAudioFormat.channelCount)
         return AudioProcessor.AudioFormat(
             inputAudioFormat.sampleRate,
             inputAudioFormat.channelCount,
-            supportedEncoding,
+            outputEncoding,
         )
     }
 
@@ -214,10 +342,13 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         if (remaining == 0) return
 
         val chCount = inputAudioFormat.channelCount
-        val encoding = inputAudioFormat.encoding
+        val inEncoding = inputAudioFormat.encoding
+        val outEncoding = outputAudioFormat.encoding
         if (chCount <= 0) return
 
-        if (!isProcessingActive()) {
+        val decision = configuredDecision
+        val dspOn = isDspActive()
+        if (!decision.requiresProcessing && !dspOn && inEncoding == outEncoding) {
             val out = replaceOutputBuffer(remaining)
             out.put(inputBuffer)
             out.flip()
@@ -225,21 +356,21 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         }
 
         ensureChannelStates(chCount)
-        val bytesPerSample = when (encoding) {
-            C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_32BIT -> 4
-            C.ENCODING_PCM_24BIT -> 3
-            C.ENCODING_PCM_16BIT -> 2
-            else -> return
-        }
-        val frameSize = bytesPerSample * chCount
-        val frameCount = remaining / frameSize
+        val inBytesPerSample = bytesPerSample(inEncoding)
+        val outBytesPerSample = bytesPerSample(outEncoding)
+        if (inBytesPerSample <= 0 || outBytesPerSample <= 0) return
+
+        val inFrameSize = inBytesPerSample * chCount
+        val outFrameSize = outBytesPerSample * chCount
+        val frameCount = remaining / inFrameSize
         if (frameCount == 0) return
 
-        val outputBuffer = replaceOutputBuffer(frameCount * frameSize)
+        val outputBuffer = replaceOutputBuffer(frameCount * outFrameSize)
         val coeffs = bandCoeffs
         val mask = activeEqMask
         val eqOn = eqEnabled && mask != 0
         val preamp = if (eqOn) preampLinear else 1.0
+        val headroom = configuredHeadroomLinear
         val xfeedOn = isEffectiveCrossfeedActive() && chCount == 2
 
         val loA0 = bs2bA0Lo
@@ -247,18 +378,22 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         val hiA0 = bs2bA0Hi
         val hiA1 = bs2bA1Hi
         val hiB1 = bs2bB1Hi
-        val useDither = ditherEnabled && encoding == C.ENCODING_PCM_16BIT
+        val useDither = decision.applyDither && outEncoding == C.ENCODING_PCM_16BIT
 
         val frameSamples = DoubleArray(chCount)
 
         for (frame in 0 until frameCount) {
             for (ch in 0 until chCount) {
-                var sample = when (encoding) {
+                var sample = when (inEncoding) {
                     C.ENCODING_PCM_FLOAT -> inputBuffer.float.toDouble()
                     C.ENCODING_PCM_32BIT -> inputBuffer.int.toDouble() / INT32_SCALE
                     C.ENCODING_PCM_24BIT -> readInt24(inputBuffer).toDouble() / INT24_SCALE
                     C.ENCODING_PCM_16BIT -> inputBuffer.short.toDouble() / INT16_SCALE
                     else -> 0.0
+                }
+
+                if (headroom != 1.0) {
+                    sample *= headroom
                 }
 
                 if (eqOn) {
@@ -295,19 +430,22 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
 
             for (ch in 0 until chCount) {
                 val limited = softLimit(frameSamples[ch])
-                when (encoding) {
+                when (outEncoding) {
                     C.ENCODING_PCM_FLOAT -> outputBuffer.putFloat(limited.toFloat())
                     C.ENCODING_PCM_32BIT -> {
-                        val v = (limited * INT32_SCALE).coerceIn(-2147483648.0, 2147483647.0).toInt()
+                        val v = (limited * INT32_SCALE).coerceIn(-2147483648.0, 2147483647.0).roundToInt()
                         outputBuffer.putInt(v)
                     }
                     C.ENCODING_PCM_24BIT -> {
-                        val v = (limited * INT24_SCALE).coerceIn(-8388608.0, 8388607.0).toInt()
+                        val v = (limited * INT24_SCALE).coerceIn(-8388608.0, 8388607.0).roundToInt()
                         writeInt24(outputBuffer, v)
                     }
                     C.ENCODING_PCM_16BIT -> {
-                        val dither = if (useDither) (Random.nextDouble() - Random.nextDouble()) * (1.0 / INT16_SCALE) else 0.0
-                        val v = ((limited + dither) * INT16_SCALE).coerceIn(-32768.0, 32767.0).toInt().toShort()
+                        val ditherLsb = if (useDither) nextTpdfLsb() else 0.0
+                        val v = (limited * INT16_SCALE + ditherLsb)
+                            .coerceIn(-32768.0, 32767.0)
+                            .roundToInt()
+                            .toShort()
                         outputBuffer.putShort(v)
                     }
                     else -> Unit
@@ -316,6 +454,27 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         }
         outputBuffer.flip()
     }
+
+    private fun bytesPerSample(encoding: Int): Int = when (encoding) {
+        C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_32BIT -> 4
+        C.ENCODING_PCM_24BIT -> 3
+        C.ENCODING_PCM_16BIT -> 2
+        else -> 0
+    }
+
+    private fun nextUniformUnit(): Double {
+        var x = rngState
+        x = x xor (x shl 13)
+        x = x xor (x ushr 7)
+        x = x xor (x shl 17)
+        rngState = x
+        return (x ushr 11) * INV_2_POW_53
+    }
+
+    /**
+     * Triangular Probability Density Function (TPDF) dither in (-1.0, +1.0) LSB units (mean = 0.0).
+     */
+    private fun nextTpdfLsb(): Double = nextUniformUnit() - nextUniformUnit()
 
     private fun ensureChannelStates(chCount: Int) {
         if (channelBandStates.size != chCount) {
@@ -452,6 +611,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         private const val INT16_SCALE = 32768.0
         private const val INT24_SCALE = 8388608.0
         private const val INT32_SCALE = 2147483648.0
+        private const val INV_2_POW_53 = 1.0 / (1L shl 53).toDouble()
 
         fun parseBandsCsv(csv: String): FloatArray {
             val out = FloatArray(BAND_COUNT)
