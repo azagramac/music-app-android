@@ -26,6 +26,7 @@ import android.os.Environment
 import android.os.storage.StorageManager
 import dev.azagra.music.R
 import dev.azagra.music.audio.AudioCodecInspector
+import dev.azagra.music.audio.AudioQualityTier
 import dev.azagra.music.providers.LocalStorageVolume
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -349,13 +350,17 @@ class MusicProvider(private val context: Context) {
                     }
                 }
 
-                val isHiFi = settingsManager.enableHiFi && isHiFiFile
-                val isHiRes = isHiFiFile && (
-                    ((sampleRate ?: 0) >= 48000 && (bitDepth ?: 0) >= 24) ||
-                    (sampleRate ?: 0) >= 88200 ||
-                    extension == "dsf" || extension == "dff" ||
-                    ((bitrate ?: 0) >= 2304000)
+                val qualityTier = AudioQualityTier.classify(
+                    format = format,
+                    sampleRate = sampleRate,
+                    bitDepth = bitDepth,
+                    bitrate = bitrate,
+                    isLossless = isHiFiFile,
+                    extension = extension,
+                    settings = settingsManager,
                 )
+                val isHiRes = qualityTier == AudioQualityTier.HI_RES
+                val isHiFi = settingsManager.enableHiFi && qualityTier.isLosslessTier
 
                 val discAndTrack = AudioCodecInspector.parseDiscAndTrack(
                     rawTrack = parsedTrackRaw,

@@ -155,6 +155,7 @@ class SettingsManager(context: Context) {
     // ─── Audio, DSP, Playback & Hardware ───
 
     var enableHiFi: Boolean by audio::enableHiFi
+    var hiResCriterion: Int by audio::hiResCriterion
     var is32BitFloatEnabled: Boolean by audio::is32BitFloatEnabled
     var isExclusiveModeEnabled: Boolean by audio::isExclusiveModeEnabled
     var isOffloadEnabled: Boolean by audio::isOffloadEnabled

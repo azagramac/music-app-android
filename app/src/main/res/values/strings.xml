@@ -121,6 +121,11 @@
     <string name="player_modes_title">Player Modes</string>
     <string name="hifi_badge">Hi-Fi Badge</string>
     <string name="hifi_badge_desc">Show Hi-Fi badge for high resolution lossless audio files</string>
+    <string name="hires_criterion_title">Hi-Res criterion</string>
+    <string name="hires_criterion_strict">Strict</string>
+    <string name="hires_criterion_strict_desc">≥ 48 kHz / 24-bit, ≥ 88.2 kHz, DSD or ≥ 2,304 kbps</string>
+    <string name="hires_criterion_catalog">Catalog</string>
+    <string name="hires_criterion_catalog_desc">Any 24-bit lossless (incl. 44.1 kHz), ≥ 88.2 kHz, DSD or ≥ 2,304 kbps</string>
     <string name="audio_32bit_float">32-bit Float Processing</string>
     <string name="audio_32bit_float_desc">Process audio using 32-bit floating point precision for maximum headroom and zero clipping</string>
     <string name="audio_exclusive_mode">Audio Direct Output (Bit-Perfect)</string>

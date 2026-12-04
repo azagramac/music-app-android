@@ -3,7 +3,8 @@ package dev.azagra.music.providers
 import android.net.Uri
 import androidx.core.net.toUri
 import com.google.gson.JsonParser
-import dev.azagra.music.audio.AudioCodecInspector
+import dev.azagra.music.audio.AudioQualityTier
+import dev.azagra.music.audio.HiResCriterion
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,7 +14,10 @@ import okhttp3.Request
 import java.security.MessageDigest
 import kotlin.math.abs
 
-class AmpacheClient(private val config: RemoteProviderConfig) {
+class AmpacheClient(
+    private val config: RemoteProviderConfig,
+    private val hiResCriterion: HiResCriterion = HiResCriterion.STRICT,
+) {
     private val httpClient get() = SharedHttpClient.client
 
     private val apiBaseUrl: HttpUrl?
@@ -143,7 +147,17 @@ class AmpacheClient(private val config: RemoteProviderConfig) {
             mime.contains("mpeg") || mime.contains("mp3") -> "MP3"
             else -> mime.substringAfter("/").uppercase().ifBlank { "STREAM" }
         }
-        val isHiFi = formatLabel in AudioCodecInspector.LOSSLESS_FORMATS || (bitrateBps ?: 0) > 320_000
+        val qualityTier = AudioQualityTier.classify(
+            format = formatLabel,
+            sampleRate = null,
+            bitDepth = null,
+            bitrate = bitrateBps,
+            isLossless = null,
+            extension = null,
+            criterion = hiResCriterion,
+        )
+        val isHiFi = qualityTier.isLosslessTier
+        val isHiRes = qualityTier == AudioQualityTier.HI_RES
         val isFlaggedFav = obj.get("flag")?.asInt == 1 || obj.get("flag")?.asBoolean == true
 
         return Song(
@@ -166,7 +180,7 @@ class AmpacheClient(private val config: RemoteProviderConfig) {
             format = formatLabel,
             bitrate = bitrateBps,
             trackNumber = track,
-            isHiRes = false,
+            isHiRes = isHiRes,
             sampleRate = null,
             bitDepth = null,
             discNumber = disc,

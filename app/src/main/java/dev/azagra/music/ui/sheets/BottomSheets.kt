@@ -64,6 +64,7 @@ import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.viewmodels.MusicViewModel
+import dev.azagra.music.audio.AudioQualityTier
 import dev.azagra.music.audio.OutputConfiguration
 import dev.azagra.music.audio.OutputConfigurationUtils
 import dev.azagra.music.tools.PlaybackManager
@@ -2791,6 +2792,7 @@ fun AudioDetailsBottomSheet(
     val context = LocalContext.current
     val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
+    val settingsManager = remember { SettingsManager.getInstance(context) }
     val activeConfig = outputConfiguration ?: playbackManager.outputConfiguration
 
     val format = song.format.uppercase().ifEmpty {
@@ -2800,17 +2802,18 @@ fun AudioDetailsBottomSheet(
     val effectiveBitDepth = activeConfig?.source?.bitDepth ?: bitDepth ?: song.bitDepth
     val effectiveBitrate = activeConfig?.source?.averageBitrateBps ?: bitrate ?: song.bitrate
 
-    val isHiRes = activeConfig?.verdict?.hiRes ?: (song.isHiRes ||
-        ((effectiveSampleRate ?: 0) >= 48000 && (effectiveBitDepth ?: 0) >= 24) ||
-        (effectiveSampleRate ?: 0) >= 88200 ||
-        format in listOf("DSF", "DFF") ||
-        ((effectiveBitrate ?: 0) >= 2304000))
-
-    val isHiFi = !isHiRes && (song.isHiFi ||
-        format in listOf("FLAC", "WAV", "ALAC", "APE", "AIFF", "WV", "TRUEHD") ||
-        ((effectiveBitrate ?: 0) > 320000))
-
-    val isHq = !isHiRes && !isHiFi && ((effectiveBitrate ?: 0) >= 256000)
+    val trackTier = AudioQualityTier.classify(
+        format = format,
+        sampleRate = effectiveSampleRate,
+        bitDepth = effectiveBitDepth,
+        bitrate = effectiveBitrate,
+        isLossless = null,
+        extension = song.path.substringAfterLast('.', "").ifBlank { null },
+        settings = settingsManager,
+    )
+    val isHiRes = activeConfig?.verdict?.hiRes ?: (trackTier == AudioQualityTier.HI_RES)
+    val isHiFi = !isHiRes && trackTier.isLosslessTier
+    val isHq = !isHiRes && !isHiFi && trackTier == AudioQualityTier.HQ
 
     val qualityTitle = when {
         isHiRes -> "Hi-Res Lossless"

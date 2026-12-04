@@ -15,6 +15,13 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         get() = prefs.getBoolean("enable_hifi", true)
         set(value) = prefs.edit { putBoolean("enable_hifi", value) }
 
+    /**
+     * Hi-Res classification criterion: 0 = STRICT (default), 1 = CATALOG (24-bit at any sample rate).
+     */
+    var hiResCriterion: Int
+        get() = prefs.getInt("hires_criterion", 0).coerceIn(0, 1)
+        set(value) = prefs.edit { putInt("hires_criterion", value.coerceIn(0, 1)) }
+
     var is32BitFloatEnabled: Boolean
         get() = prefs.getBoolean("is_32bit_float_enabled", true)
         set(value) = prefs.edit { putBoolean("is_32bit_float_enabled", value) }

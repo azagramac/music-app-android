@@ -4,7 +4,8 @@ import android.net.Uri
 import androidx.core.net.toUri
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
-import dev.azagra.music.audio.AudioCodecInspector
+import dev.azagra.music.audio.AudioQualityTier
+import dev.azagra.music.audio.HiResCriterion
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -21,6 +22,7 @@ import java.security.MessageDigest
 class SubsonicClient(
     private val config: RemoteProviderConfig,
     private val useRawLossless: Boolean = true,
+    private val hiResCriterion: HiResCriterion = HiResCriterion.STRICT,
 ) {
     private val httpClient get() = SharedHttpClient.client
 
@@ -234,10 +236,17 @@ class SubsonicClient(
             "AIF" -> "AIFF"
             else -> suffix
         }
-        val isHiFi = formatLabel in AudioCodecInspector.LOSSLESS_FORMATS || (bitrateKbps ?: 0) > 320
-        val isHiRes = ((samplingRate ?: 0) >= 48000 && (bitDepth ?: 0) >= 24) ||
-            (samplingRate ?: 0) >= 88200 ||
-            formatLabel in listOf("DSD", "DSF", "DFF")
+        val qualityTier = AudioQualityTier.classify(
+            format = formatLabel,
+            sampleRate = samplingRate,
+            bitDepth = bitDepth,
+            bitrate = bitrateBps,
+            isLossless = null,
+            extension = suffix,
+            criterion = hiResCriterion,
+        )
+        val isHiRes = qualityTier == AudioQualityTier.HI_RES
+        val isHiFi = qualityTier.isLosslessTier
 
         return Song(
             id = ProvidersManager.stableRemoteSongId(config.id, remoteId),

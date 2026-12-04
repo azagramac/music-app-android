@@ -54,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
+import dev.azagra.music.audio.HiResCriterion
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.ui.components.BouncySwitch
 import androidx.compose.ui.graphics.Color
@@ -110,6 +111,8 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
 
     var enableHiFi by remember { mutableStateOf(settingsManager.enableHiFi) }
+    var hiResCriterion by remember { mutableIntStateOf(settingsManager.hiResCriterion) }
+    var showHiResCriterionDialog by remember { mutableStateOf(false) }
     var is32BitFloatEnabled by remember { mutableStateOf(settingsManager.is32BitFloatEnabled) }
     var isExclusiveModeEnabled by remember { mutableStateOf(settingsManager.isExclusiveModeEnabled) }
     var isOffloadEnabled by remember { mutableStateOf(settingsManager.isOffloadEnabled) }
@@ -126,6 +129,78 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     var showGlyphModeDialog by remember { mutableStateOf(false) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (showHiResCriterionDialog) {
+        val selectedCriterion = HiResCriterion.fromId(hiResCriterion)
+        AlertDialog(
+            onDismissRequest = { showHiResCriterionDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.hires_criterion_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val options = listOf(
+                        Triple(
+                            HiResCriterion.STRICT,
+                            stringResource(R.string.hires_criterion_strict),
+                            stringResource(R.string.hires_criterion_strict_desc)
+                        ),
+                        Triple(
+                            HiResCriterion.CATALOG,
+                            stringResource(R.string.hires_criterion_catalog),
+                            stringResource(R.string.hires_criterion_catalog_desc)
+                        )
+                    )
+                    options.forEach { (criterion, label, desc) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    hiResCriterion = criterion.id
+                                    settingsManager.hiResCriterion = criterion.id
+                                    showHiResCriterionDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedCriterion == criterion,
+                                onClick = {
+                                    hiResCriterion = criterion.id
+                                    settingsManager.hiResCriterion = criterion.id
+                                    showHiResCriterionDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHiResCriterionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 
     if (showDevicePickerDialog) {
         val outputDevices = remember(playbackManager.preferredAudioDeviceId) {
@@ -748,6 +823,18 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             }
                         )
                     }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.hires_criterion_title),
+                    supportingText = if (HiResCriterion.fromId(hiResCriterion) == HiResCriterion.CATALOG) {
+                        stringResource(R.string.hires_criterion_catalog) + " — " + stringResource(R.string.hires_criterion_catalog_desc)
+                    } else {
+                        stringResource(R.string.hires_criterion_strict) + " — " + stringResource(R.string.hires_criterion_strict_desc)
+                    },
+                    icon = Icons.Default.HighQuality,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showHiResCriterionDialog = true }
                 )
 
                 SettingsPreferenceItem(

@@ -1,5 +1,6 @@
 package dev.azagra.music.library
 
+import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import android.content.ContentUris
 import dev.azagra.music.core.runSafeUnit
@@ -12,6 +13,7 @@ import android.provider.OpenableColumns
 import android.util.Log
 import dev.azagra.music.R
 import dev.azagra.music.audio.AudioCodecInspector
+import dev.azagra.music.audio.AudioQualityTier
 import java.io.File
 import kotlin.math.abs
 
@@ -209,14 +211,17 @@ object SongResolver {
             }
         }
 
-        val isLosslessFormat = format in AudioCodecInspector.LOSSLESS_FORMATS
-        val isHiFi = isLosslessFormat || ((bitrate ?: 0) > 320000)
-        val isHiRes = isLosslessFormat && (
-            ((sampleRate ?: 0) >= 48000 && (bitDepth ?: 0) >= 24) ||
-            (sampleRate ?: 0) >= 88200 ||
-            extension == "dsf" || extension == "dff" ||
-            ((bitrate ?: 0) >= 2304000)
+        val qualityTier = AudioQualityTier.classify(
+            format = format,
+            sampleRate = sampleRate,
+            bitDepth = bitDepth,
+            bitrate = bitrate,
+            isLossless = null,
+            extension = extension,
+            settings = SettingsManager.getInstance(context),
         )
+        val isHiRes = qualityTier == AudioQualityTier.HI_RES
+        val isHiFi = qualityTier.isLosslessTier
 
         val discAndTrack = AudioCodecInspector.parseDiscAndTrack(
             rawTrack = rawTrackNumber,
@@ -270,6 +275,15 @@ object SongResolver {
             ?: "Audio Stream"
         val host = uri.host ?: context.getString(R.string.unknown_artist)
         val id = existingId ?: -abs(uri.toString().hashCode().toLong().let { if (it == 0L) 1L else it })
+        val qualityTier = AudioQualityTier.classify(
+            format = format,
+            sampleRate = null,
+            bitDepth = null,
+            bitrate = null,
+            isLossless = null,
+            extension = ext,
+            settings = SettingsManager.getInstance(context),
+        )
         return Song(
             id = id,
             albumId = -1L,
@@ -283,14 +297,14 @@ object SongResolver {
             albumArtUri = null,
             genre = null,
             folderName = "Stream",
-            isHiFi = format in AudioCodecInspector.LOSSLESS_FORMATS,
+            isHiFi = qualityTier.isLosslessTier,
             coverUrl = null,
             isFavorite = false,
             lyrics = null,
             format = format,
             bitrate = null,
             trackNumber = 0,
-            isHiRes = false,
+            isHiRes = qualityTier == AudioQualityTier.HI_RES,
         )
     }
 

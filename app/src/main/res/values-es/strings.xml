@@ -122,6 +122,11 @@
     <string name="player_modes_title">Modos del reproductor</string>
     <string name="hifi_badge">Insignia Hi-Fi</string>
     <string name="hifi_badge_desc">Mostrar distintivo Hi-Fi en canciones de alta resolución (lossless)</string>
+    <string name="hires_criterion_title">Criterio Hi-Res</string>
+    <string name="hires_criterion_strict">Estricto</string>
+    <string name="hires_criterion_strict_desc">≥ 48 kHz / 24 bits, ≥ 88,2 kHz, DSD o ≥ 2 304 kbps</string>
+    <string name="hires_criterion_catalog">Catálogo</string>
+    <string name="hires_criterion_catalog_desc">Cualquier lossless de 24 bits (incl. 44,1 kHz), ≥ 88,2 kHz, DSD o ≥ 2 304 kbps</string>
     <string name="audio_32bit_float">Procesamiento 32-bit Float</string>
     <string name="audio_32bit_float_desc">Procesa el audio en punto flotante de 32 bits previniendo distorsión y pérdida de resolución</string>
     <string name="audio_exclusive_mode">Audio Direct Output (Bit-Perfect)</string>
