@@ -160,7 +160,6 @@ fun ExpressiveWidgetLivePreview(
                 WidgetVariant.LARGE to "4×3",
                 WidgetVariant.CIRCLE to "2×2 ○",
                 WidgetVariant.SQUARE to "2×2 □",
-                WidgetVariant.TALL to "2×4",
                 WidgetVariant.STRIP to "4×1",
             ).forEach { (variant, label) ->
                 FilterChip(

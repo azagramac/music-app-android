@@ -2079,6 +2079,7 @@ class PlaybackManager private constructor(private val context: Context) {
             dev.azagra.music.providers.ScrobbleManager.syncFavoriteToRemoteServer(context, updatedSong, newFavoriteStatus)
             _favoriteChanged.emit(targetSong.id to newFavoriteStatus)
             _refreshNotification.tryEmit(Unit)
+            MusicWidgetProvider.requestWidgetUpdate(context)
             onFavoriteToggled?.invoke(updatedSong)
         }
         

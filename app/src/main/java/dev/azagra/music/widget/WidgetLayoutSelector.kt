@@ -63,11 +63,6 @@ object WidgetLayoutSelector {
             return WidgetVariant.WIDE
         }
 
-        // Tall vertical layouts (2x4, 2x3 with tall aspect ratio)
-        if (h / w >= TALL_MIN_ASPECT_RATIO) {
-            return WidgetVariant.TALL
-        }
-
         // Compact square / circular layouts (2x2)
         if (smallShapeIsCircle && w <= CIRCLE_MAX_WIDTH_DP && h <= CIRCLE_MAX_HEIGHT_DP) {
             return WidgetVariant.CIRCLE
@@ -87,7 +82,6 @@ object WidgetLayoutSelector {
             SizeF(240f, 50f) to WidgetVariant.STRIP,
             SizeF(110f, 110f) to smallVariant,
             SizeF(185f, 110f) to WidgetVariant.SQUARE,
-            SizeF(140f, 240f) to WidgetVariant.TALL,
             SizeF(240f, 110f) to WidgetVariant.WIDE,
             SizeF(240f, 210f) to WidgetVariant.LARGE,
         )

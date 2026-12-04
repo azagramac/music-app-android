@@ -226,19 +226,11 @@ object WidgetRenderer {
                 R.id.widget_favorite,
                 if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border,
             )
-            if (isFavorite) {
-                views.setColorStateList(
-                    R.id.widget_favorite,
-                    "setImageTintList",
-                    ColorStateList.valueOf(palette.favoriteActive),
-                )
-            } else if (!useNativeSystemTokens) {
-                views.setColorStateList(
-                    R.id.widget_favorite,
-                    "setImageTintList",
-                    ColorStateList.valueOf(palette.controlIcon),
-                )
-            }
+            views.setColorStateList(
+                R.id.widget_favorite,
+                "setImageTintList",
+                ColorStateList.valueOf(if (isFavorite) palette.favoriteActive else palette.controlIcon),
+            )
         }
 
         // 8. Apply dynamic / custom palette when not using pure native System tokens

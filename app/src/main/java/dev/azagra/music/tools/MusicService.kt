@@ -1340,6 +1340,9 @@ class MusicService : MediaLibraryService() {
             }
             ACTION_FAVORITE -> {
                 pm.toggleFavorite(onFavoriteToggled = { updatedSong ->
+                    if (activeSong?.id == updatedSong.id) {
+                        activeSong = updatedSong
+                    }
                     val provider = MusicProvider(this)
                     provider.updateSongInCache(updatedSong)
                     showNotification(updatedSong, isPlaying())
@@ -2494,7 +2497,13 @@ class MusicService : MediaLibraryService() {
         notificationController.broadcastMediaMetadata(song, isPlaying)
 
     fun currentSong(): Song? {
-        return activeSong ?: PlaybackManager.getInstance(this).currentSong
+        val pmSong = PlaybackManager.getInstance(this).currentSong
+        val active = activeSong
+        return if (active != null && pmSong != null && active.id == pmSong.id) {
+            pmSong
+        } else {
+            active ?: pmSong
+        }
     }
 
     private fun showNotification(song: Song, isPlaying: Boolean, art: android.graphics.Bitmap? = null, keepForeground: Boolean = false) =

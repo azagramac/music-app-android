@@ -30,9 +30,9 @@ class WidgetLayoutSelectorTest {
     }
 
     @Test
-    fun selectsTallFor2x4PortraitAspect() {
-        assertEquals(WidgetVariant.TALL, WidgetLayoutSelector.select(150f, 320f, smallShapeIsCircle = true))
-        assertEquals(WidgetVariant.TALL, WidgetLayoutSelector.select(180f, 260f, smallShapeIsCircle = false))
+    fun narrowTallFallsBackToSquareWithoutTallVariant() {
+        assertEquals(WidgetVariant.SQUARE, WidgetLayoutSelector.select(150f, 320f, smallShapeIsCircle = true))
+        assertEquals(WidgetVariant.SQUARE, WidgetLayoutSelector.select(180f, 260f, smallShapeIsCircle = false))
     }
 
     @Test
