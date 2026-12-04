@@ -1,0 +1,3 @@
+- Mejoras de audio hi-fi: criterio Hi-Res unificado (Estricto/Catálogo), dither TPDF 16-bit adaptativo (xorshift64) y margen lossy (-1,5 dB), ReplayGain BS.1770-4 / EBU R128 con true peak x4 y detector espectral FFT 8192 + Informe de calidad.
+- Nuevo widget Material 3 Expressive adaptativo (6 diseños, barra ondulada, acceso Cast y favorito al instante).
+- Actualizador in-app desde GitHub Releases (flavor full) y corrección de falsos avisos de downsampling en Bluetooth/Android Auto.

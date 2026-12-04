@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_m3_container_bg"
+    android:clipToOutline="true"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="12dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="6dp">
+
+    <!-- Single control row: Play | Title · Artist | Prev | Next -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_play_pause"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_m3_play_circle"
+            android:contentDescription="@string/widget_cd_play_pause"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_play"
+            android:tint="@color/widget_m3_on_play_container"
+            tools:ignore="UseAppTint" />
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp"
+            android:text="@string/app_name"
+            android:textColor="@color/widget_m3_on_surface"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/widget_prev"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/widget_cd_previous"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_prev"
+            android:tint="@color/widget_m3_on_surface"
+            tools:ignore="UseAppTint" />
+
+        <ImageView
+            android:id="@+id/widget_next"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/widget_cd_next"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_widget_next"
+            android:tint="@color/widget_m3_on_surface"
+            tools:ignore="UseAppTint" />
+    </LinearLayout>
+
+    <!-- Thin wavy progress line underneath -->
+    <ImageView
+        android:id="@+id/widget_progress_image"
+        android:layout_width="match_parent"
+        android:layout_height="12dp"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
+
+</LinearLayout>

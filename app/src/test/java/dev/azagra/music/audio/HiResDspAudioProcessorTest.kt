@@ -2,6 +2,7 @@ package dev.azagra.music.audio
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.util.UnstableApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -11,9 +12,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+@OptIn(UnstableApi::class)
 class HiResDspAudioProcessorTest {
 
     @Test
@@ -191,5 +194,170 @@ class HiResDspAudioProcessorTest {
         assertEquals(0.toByte(), out24.get())
         assertEquals(0.toByte(), out24.get())
         assertEquals(0.toByte(), out24.get())
+    }
+
+    @Test
+    fun digitalSilence24BitToAndroidAuto16Bit_tpdfOnlyProducesMinus1ZeroPlus1WithZeroMean() {
+        val processor = HiResDspAudioProcessor()
+        processor.updateRouteContext(route = OutputRoute.CAR_ANDROID_AUTO)
+        processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
+
+        val inputFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_24BIT)
+        val outputFormat = processor.configure(inputFormat)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+        assertEquals(C.ENCODING_PCM_16BIT, outputFormat.encoding)
+        assertEquals(44_100, outputFormat.sampleRate)
+        assertEquals(2, outputFormat.channelCount)
+        assertTrue(processor.isActive)
+
+        val frameCount = 16_384
+        val input = ByteBuffer.allocateDirect(frameCount * 2 * 3).order(ByteOrder.nativeOrder())
+        input.position(0)
+        input.limit(frameCount * 2 * 3)
+
+        processor.queueInput(input)
+        val out = processor.output.order(ByteOrder.nativeOrder())
+        val sampleCount = out.remaining() / 2
+        assertEquals(frameCount * 2, sampleCount)
+
+        var sum = 0L
+        var countMinus1 = 0
+        var countZero = 0
+        var countPlus1 = 0
+
+        for (i in 0 until sampleCount) {
+            val s = out.short.toInt()
+            assertTrue("Expected TPDF silence sample in {-1, 0, +1}, got $s", s in -1..1)
+            sum += s
+            when (s) {
+                -1 -> countMinus1++
+                0 -> countZero++
+                1 -> countPlus1++
+            }
+        }
+
+        val mean = sum.toDouble() / sampleCount.toDouble()
+        assertTrue("Expected non-zero -1 LSB samples", countMinus1 > 0)
+        assertTrue("Expected non-zero 0 LSB samples", countZero > 0)
+        assertTrue("Expected non-zero +1 LSB samples", countPlus1 > 0)
+        assertTrue("Expected TPDF mean near 0.0, got $mean", abs(mean) < 0.02)
+    }
+
+    @Test
+    fun digitalSilenceFloatToBluetooth16Bit_tpdfOnlyProducesMinus1ZeroPlus1WithZeroMean() {
+        val processor = HiResDspAudioProcessor()
+        processor.updateRouteContext(
+            route = OutputRoute.BLUETOOTH,
+            bluetoothBitsPerSample = 16,
+            bluetoothCodecName = "SBC",
+        )
+        processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
+
+        val inputFormat = AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT)
+        val outputFormat = processor.configure(inputFormat)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+        assertEquals(C.ENCODING_PCM_16BIT, outputFormat.encoding)
+        assertTrue(processor.isActive)
+
+        val frameCount = 8_192
+        val input = ByteBuffer.allocateDirect(frameCount * 2 * 4).order(ByteOrder.nativeOrder())
+        for (i in 0 until frameCount * 2) {
+            input.putFloat(0.0f)
+        }
+        input.flip()
+
+        processor.queueInput(input)
+        val out = processor.output.order(ByteOrder.nativeOrder())
+        val sampleCount = out.remaining() / 2
+        assertEquals(frameCount * 2, sampleCount)
+
+        var sum = 0L
+        for (i in 0 until sampleCount) {
+            val s = out.short.toInt()
+            assertTrue("Expected sample in {-1, 0, +1}, got $s", s in -1..1)
+            sum += s
+        }
+        val mean = sum.toDouble() / sampleCount.toDouble()
+        assertTrue("Expected TPDF mean near 0.0, got $mean", abs(mean) < 0.03)
+    }
+
+    @Test
+    fun directUsbWithDspOff_bypassesProcessorCompletelyForBitPerfect() {
+        val processor = HiResDspAudioProcessor()
+        processor.updateRouteContext(route = OutputRoute.DIRECT_USB)
+        processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
+
+        val inputFormat = AudioProcessor.AudioFormat(96_000, 2, C.ENCODING_PCM_24BIT)
+        val outputFormat = processor.configure(inputFormat)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+        assertEquals(AudioProcessor.AudioFormat.NOT_SET, outputFormat)
+        assertFalse(processor.isActive)
+    }
+
+    @Test
+    fun lossySourceOnLdac24Bit_appliesHeadroomWithoutDowngradingTo16Bit() {
+        val processor = HiResDspAudioProcessor()
+        processor.updateRouteContext(
+            route = OutputRoute.BLUETOOTH,
+            bluetoothBitsPerSample = 24,
+            bluetoothCodecName = "LDAC",
+        )
+        processor.updateTrackContext(
+            sourceBitDepth = null,
+            isLossySource = true,
+            hasPeakInfo = false,
+        )
+
+        val inputFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_FLOAT)
+        val outputFormat = processor.configure(inputFormat)
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+        assertEquals(C.ENCODING_PCM_FLOAT, outputFormat.encoding)
+        assertTrue(processor.isActive)
+
+        val input = ByteBuffer.allocateDirect(8 * 2 * 4).order(ByteOrder.nativeOrder())
+        for (i in 0 until 16) {
+            input.putFloat(0.5f)
+        }
+        input.flip()
+
+        processor.queueInput(input)
+        val out = processor.output.order(ByteOrder.nativeOrder())
+        val expected = (0.5 * 10.0.pow(-1.5 / 20.0)).toFloat()
+        assertEquals(16, out.remaining() / 4)
+        for (i in 0 until 16) {
+            assertEquals(expected, out.float, 1e-4f)
+        }
+    }
+
+    @Test
+    fun fullScaleFloatTo16BitTpdf_clipsSafelyWithoutWrapAround() {
+        val processor = HiResDspAudioProcessor()
+        processor.updateRouteContext(route = OutputRoute.CAR_ANDROID_AUTO)
+        processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
+
+        val outputFormat = processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertEquals(C.ENCODING_PCM_16BIT, outputFormat.encoding)
+
+        val input = ByteBuffer.allocateDirect(4 * 2 * 4).order(ByteOrder.nativeOrder())
+        repeat(4) {
+            input.putFloat(1.0f)
+            input.putFloat(-1.0f)
+        }
+        input.flip()
+
+        processor.queueInput(input)
+        val out = processor.output.order(ByteOrder.nativeOrder())
+        assertEquals(8, out.remaining() / 2)
+        repeat(4) {
+            val pos = out.short.toInt()
+            val neg = out.short.toInt()
+            assertTrue("Positive full-scale should stay near +32767 without wrap, got $pos", pos >= 32_000)
+            assertTrue("Negative full-scale should stay near -32768 without wrap, got $neg", neg <= -32_000)
+        }
     }
 }

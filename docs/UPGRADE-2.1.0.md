@@ -1,12 +1,12 @@
-# Upgrade Guide: v2.0.3 → v2.1.0
+# Upgrade Guide: v2.0.x → v2.1.0
 
-This document summarizes everything that changed between **Music `v2.0.3` (`versionCode = 19`)** and **Music `v2.1.0` (`versionCode = 20`)**, including user-facing upgrades, compatibility guarantees, audio engine enhancements, architectural refactoring, security hardening, and static-analysis improvements.
+This document summarizes everything that changed between **Music `v2.0.x (`versionCode = 19`)** and **Music `v2.1.1` (`versionCode = 20`)**, including user-facing upgrades, compatibility guarantees, audio engine enhancements, architectural refactoring, security hardening, and static-analysis improvements.
 
 ---
 
 ## 1. Compatibility & Upgrade Safety
 
-Upgrading directly from **`v2.0.3`** (or any `v2.0.x` release) to **`v2.1.0`** is **100% in-place and backwards-compatible**:
+Upgrading directly from **`v2.0.x`** to **`v2.1.1`** is **100% in-place and backwards-compatible**:
 
 | Area | Status | Details |
 |---|---|---|

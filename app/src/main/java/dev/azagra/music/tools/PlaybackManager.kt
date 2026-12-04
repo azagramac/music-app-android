@@ -120,6 +120,11 @@ class PlaybackManager private constructor(private val context: Context) {
     var crossfeedMode by mutableIntStateOf(settings.crossfeedMode)
         private set
     var isDitherEnabled by mutableStateOf(settings.isDitherEnabled)
+    var lossyHeadroomDb by mutableStateOf(settings.lossyHeadroomDb)
+    var replayGainMode by mutableStateOf(settings.replayGainMode)
+    var replayGainTargetLufs by mutableStateOf(settings.replayGainTargetLufs)
+    var replayGainPreventClipping by mutableStateOf(settings.replayGainPreventClipping)
+    var replayGainAnalyzeOnlyCharging by mutableStateOf(settings.replayGainAnalyzeOnlyCharging)
         private set
     var isSmartOutputRoutingEnabled by mutableStateOf(settings.isSmartOutputRoutingEnabled)
         private set
@@ -1770,6 +1775,38 @@ class PlaybackManager private constructor(private val context: Context) {
         musicService?.updateHiResDspSettings()
     }
 
+    fun updateLossyHeadroomDb(db: Float) {
+        val clamped = db.coerceIn(-6.0f, 0.0f)
+        lossyHeadroomDb = clamped
+        settings.lossyHeadroomDb = clamped
+        musicService?.updateHiResDspSettings()
+    }
+
+    fun updateReplayGainMode(mode: Int) {
+        val clamped = mode.coerceIn(0, 2)
+        replayGainMode = clamped
+        settings.replayGainMode = clamped
+        musicService?.updateHiResDspSettings()
+    }
+
+    fun updateReplayGainTargetLufs(targetLufs: Float) {
+        val clamped = targetLufs.coerceIn(-23.0f, -12.0f)
+        replayGainTargetLufs = clamped
+        settings.replayGainTargetLufs = clamped
+        musicService?.updateHiResDspSettings()
+    }
+
+    fun updateReplayGainPreventClipping(prevent: Boolean) {
+        replayGainPreventClipping = prevent
+        settings.replayGainPreventClipping = prevent
+        musicService?.updateHiResDspSettings()
+    }
+
+    fun updateReplayGainAnalyzeOnlyCharging(onlyCharging: Boolean) {
+        replayGainAnalyzeOnlyCharging = onlyCharging
+        settings.replayGainAnalyzeOnlyCharging = onlyCharging
+    }
+
     fun updateSmartOutputRoutingEnabled(enabled: Boolean) {
         isSmartOutputRoutingEnabled = enabled
         settings.isSmartOutputRoutingEnabled = enabled
@@ -2079,6 +2116,7 @@ class PlaybackManager private constructor(private val context: Context) {
             dev.azagra.music.providers.ScrobbleManager.syncFavoriteToRemoteServer(context, updatedSong, newFavoriteStatus)
             _favoriteChanged.emit(targetSong.id to newFavoriteStatus)
             _refreshNotification.tryEmit(Unit)
+            MusicWidgetProvider.requestWidgetUpdate(context)
             onFavoriteToggled?.invoke(updatedSong)
         }
         

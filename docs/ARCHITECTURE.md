@@ -1,6 +1,6 @@
 # Architecture Music
 
-This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.1.0`, `versionCode = 20`, **117 main Kotlin source files**).
+This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.2.0`, `versionCode = 22`).
 
 ---
 
@@ -29,7 +29,7 @@ flowchart TD
     end
 
     subgraph Data["Data, Local Scanner & Remote Providers"]
-        Room["MusicDatabase (Room 3, Schema v8)"]
+        Room["MusicDatabase (Room 3, Schema v9: SongOverride, Playlist, PlaybackStats, AudioAnalysis)"]
         Local["MusicProvider + CueSheetParser + LyricsStorageManager"]
         Remote["ProvidersManager + Subsonic/Jellyfin/Ampache + SimpleCache + ScrobbleManager"]
     end
@@ -83,7 +83,7 @@ dev.azagra.music/
 │   ├── AppIconManager.kt
 │   ├── ChangelogManager.kt
 │   └── SafeExecution.kt
-├── data/                           # Room 3 SQLite database (v8), entities & DAOs
+├── data/                           # Room 3 SQLite database (v9), entities & DAOs (incl. AudioAnalysis)
 │   └── MusicDatabase.kt
 ├── hardware/                       # Optional hardware integrations
 │   └── NothingGlyphController.kt
@@ -220,7 +220,7 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 | **[AndroidX Media3](https://developer.android.com/jetpack/androidx/releases/media3)** | [`1.11.1`](https://developer.android.com/jetpack/androidx/releases/media3#1.11.1) | ExoPlayer, HLS/RTSP/SmoothStreaming, MIDI, `SimpleCache`, `MediaLibraryService` | Apache 2.0 |
 | **[NextLib Media3 Extensions](https://github.com/anilbeesetti/nextlib)** | [`1.11.1-0.16.0`](https://github.com/anilbeesetti/nextlib/releases) | Bundled `arm64-v8a` FFmpeg `FfmpegAudioRenderer` | GPL-3.0 / LGPL 2.1 |
 | **[OkHttp](https://square.github.io/okhttp/)** | [`5.5.1`](https://github.com/square/okhttp/releases) | Shared HTTP/HTTPS pool (`SharedHttpClient`) for providers & scrobbling | Apache 2.0 |
-| **[AndroidX Room 3](https://developer.android.com/jetpack/androidx/releases/room3)** | [`3.0.3`](https://developer.android.com/jetpack/androidx/releases/room3#3.0.3) | Local SQLite database (`music_database`, v8) | Apache 2.0 |
+| **[AndroidX Room 3](https://developer.android.com/jetpack/androidx/releases/room3)** | [`3.0.3`](https://developer.android.com/jetpack/androidx/releases/room3#3.0.3) | Local SQLite database (`music_database`, v9) | Apache 2.0 |
 | **[Coil Compose](https://coil-kt.github.io/coil/)** | [`2.7.0`](https://github.com/coil-kt/coil/releases/tag/2.7.0) | Async image loading + custom `AudioThumbnailFetcher` | Apache 2.0 |
 | **[Jaudiotagger](https://bitbucket.org/ijabz/jaudiotagger)** | [`3.0.1`](https://mvnrepository.com/artifact/net.jthink/jaudiotagger/3.0.1) | Embedded tag & cover reading/writing (FLAC, ID3, Vorbis, WAV, DSF, MP4) | LGPL 2.1 |
 | **[Gson](https://github.com/google/gson)** | [`2.15.0`](https://github.com/google/gson/releases) | JSON serialization for caches, remote catalogs, lyrics, and backups | Apache 2.0 |

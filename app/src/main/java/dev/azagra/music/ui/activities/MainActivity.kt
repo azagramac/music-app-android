@@ -203,6 +203,9 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val ACTION_VIEW_PLAYLISTS = "dev.azagra.music.ACTION_VIEW_PLAYLISTS"
         const val EXTRA_EXPAND_PLAYER = "dev.azagra.music.EXTRA_EXPAND_PLAYER"
+        const val EXTRA_OPEN_ADD_TO_PLAYLIST = "dev.azagra.music.EXTRA_OPEN_ADD_TO_PLAYLIST"
+        const val EXTRA_OPEN_AUDIO_OUTPUT = "dev.azagra.music.EXTRA_OPEN_AUDIO_OUTPUT"
+        internal val pendingOpenAddToPlaylist = mutableStateOf(false)
     }
 
     private var shortcutFolder = mutableStateOf<String?>(null)
@@ -213,12 +216,39 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
+    private fun openCastOrAudioOutputPicker() {
+        val openedCast = runCatching {
+            val castIntent = Intent(android.provider.Settings.ACTION_CAST_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (castIntent.resolveActivity(packageManager) != null) {
+                startActivity(castIntent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+
+        if (!openedCast) {
+            runSafeUnit("MainActivity", "openAudioSettingsFallback") {
+                startActivity(Intent(this, AudioSettingsActivity::class.java))
+            }
+        }
+    }
+
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == ACTION_VIEW_PLAYLISTS) {
             shortcutFolder.value = "PLAYLISTS"
         }
         if (intent?.getBooleanExtra(EXTRA_EXPAND_PLAYER, false) == true) {
             pendingExpandPlayer.value = true
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_ADD_TO_PLAYLIST, false) == true) {
+            pendingOpenAddToPlaylist.value = true
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_AUDIO_OUTPUT, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_AUDIO_OUTPUT)
+            openCastOrAudioOutputPicker()
         }
         if (intent?.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: intent.clipData?.let { if (it.itemCount > 0) it.getItemAt(0).uri else null }
@@ -757,6 +787,12 @@ fun MainScreen(
     var showSortSheet by remember { mutableStateOf(false) }
     var showSectionMenuSheet by remember { mutableStateOf(false) }
     var showMainAddToPlaylistDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(MainActivity.pendingOpenAddToPlaylist.value) {
+        if (MainActivity.pendingOpenAddToPlaylist.value) {
+            showMainAddToPlaylistDialog = true
+            MainActivity.pendingOpenAddToPlaylist.value = false
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -800,6 +836,13 @@ fun MainScreen(
 
     val updateChangelog = remember(currentVersionCode) {
         dev.azagra.music.core.ChangelogManager.getChangelog(context, currentVersionCode)
+    }
+    var availableGitHubRelease by remember { mutableStateOf<dev.azagra.music.core.GitHubReleaseInfo?>(null) }
+
+    LaunchedEffect(showUpdateSheet) {
+        if (!showUpdateSheet && dev.azagra.music.BuildConfig.HAS_IN_APP_UPDATER) {
+            availableGitHubRelease = dev.azagra.music.core.AppUpdateManager.checkForUpdate(context, force = false)
+        }
     }
     
     val isDarkThemeMini = when (themeMode) {
@@ -3410,6 +3453,17 @@ fun MainScreen(
                 showUpdateSheet = false
             }
         )
+    } else {
+        availableGitHubRelease?.let { release ->
+            AppUpdateAvailableSheet(
+                release = release,
+                onDismiss = { availableGitHubRelease = null },
+                onSkipVersion = {
+                    dev.azagra.music.core.AppUpdateManager.skipVersion(context, release.tagName)
+                    availableGitHubRelease = null
+                }
+            )
+        }
     }
 }
 

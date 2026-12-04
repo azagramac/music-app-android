@@ -64,7 +64,14 @@ import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.viewmodels.MusicViewModel
+import dev.azagra.music.audio.AudioAnalysisManager
+import dev.azagra.music.audio.AudioQualityTier
 import dev.azagra.music.audio.OutputConfiguration
+import dev.azagra.music.audio.OutputConfigurationUtils
+import dev.azagra.music.audio.RealQualityVerdict
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -2790,6 +2797,7 @@ fun AudioDetailsBottomSheet(
     val context = LocalContext.current
     val resources = LocalResources.current
     val playbackManager = remember { PlaybackManager.getInstance(context) }
+    val settingsManager = remember { SettingsManager.getInstance(context) }
     val activeConfig = outputConfiguration ?: playbackManager.outputConfiguration
 
     val format = song.format.uppercase().ifEmpty {
@@ -2799,17 +2807,18 @@ fun AudioDetailsBottomSheet(
     val effectiveBitDepth = activeConfig?.source?.bitDepth ?: bitDepth ?: song.bitDepth
     val effectiveBitrate = activeConfig?.source?.averageBitrateBps ?: bitrate ?: song.bitrate
 
-    val isHiRes = activeConfig?.verdict?.hiRes ?: (song.isHiRes ||
-        ((effectiveSampleRate ?: 0) >= 48000 && (effectiveBitDepth ?: 0) >= 24) ||
-        (effectiveSampleRate ?: 0) >= 88200 ||
-        format in listOf("DSF", "DFF") ||
-        ((effectiveBitrate ?: 0) >= 2304000))
-
-    val isHiFi = !isHiRes && (song.isHiFi ||
-        format in listOf("FLAC", "WAV", "ALAC", "APE", "AIFF", "WV", "TRUEHD") ||
-        ((effectiveBitrate ?: 0) > 320000))
-
-    val isHq = !isHiRes && !isHiFi && ((effectiveBitrate ?: 0) >= 256000)
+    val trackTier = AudioQualityTier.classify(
+        format = format,
+        sampleRate = effectiveSampleRate,
+        bitDepth = effectiveBitDepth,
+        bitrate = effectiveBitrate,
+        isLossless = null,
+        extension = song.path.substringAfterLast('.', "").ifBlank { null },
+        settings = settingsManager,
+    )
+    val isHiRes = activeConfig?.verdict?.hiRes ?: (trackTier == AudioQualityTier.HI_RES)
+    val isHiFi = !isHiRes && trackTier.isLosslessTier
+    val isHq = !isHiRes && !isHiFi && trackTier == AudioQualityTier.HQ
 
     val qualityTitle = when {
         isHiRes -> "Hi-Res Lossless"
@@ -2955,8 +2964,14 @@ fun AudioDetailsBottomSheet(
                             issues.forEach { issue ->
                                 val issueText = when (issue) {
                                     OutputConfiguration.Verdict.Issue.DOWNSAMPLING -> {
-                                        val srcHz = activeConfig?.source?.sampleRateHz?.let { "${it / 1000}kHz" } ?: "?"
-                                        val outHz = activeConfig?.transcoding?.sampleRateHz?.let { "${it / 1000}kHz" } ?: "?"
+                                        val srcHz = activeConfig?.source?.sampleRateHz?.let {
+                                            OutputConfigurationUtils.formatSampleRateKHz(it)
+                                        } ?: "?"
+                                        val outHz = activeConfig?.let {
+                                            OutputConfigurationUtils.effectiveOutputSampleRateHz(it)
+                                        }?.let {
+                                            OutputConfigurationUtils.formatSampleRateKHz(it)
+                                        } ?: "?"
                                         stringResource(R.string.output_issue_downsampling, outHz, srcHz)
                                     }
                                     OutputConfiguration.Verdict.Issue.DOWNMIXING -> stringResource(R.string.output_issue_downmixing)
@@ -3256,6 +3271,104 @@ fun AudioDetailsBottomSheet(
                                     blurColors = blurColors
                                 )
                             }
+                        }
+                    }
+                }
+
+                // Real Quality Hint ("indicio") & Loudness Analysis section
+                val analysisManager = remember { AudioAnalysisManager.getInstance(context) }
+                var trackAnalysis by remember(song.id) { mutableStateOf<dev.azagra.music.data.AudioAnalysis?>(null) }
+                var isAnalyzingQuality by remember(song.id) { mutableStateOf(false) }
+                val qualityScope = rememberCoroutineScope()
+
+                LaunchedEffect(song.id) {
+                    trackAnalysis = withContext(Dispatchers.IO) {
+                        analysisManager.getValidAnalysis(song)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (blurColors.hasBlur) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.quality_hint_section_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = qualityColor
+                        )
+                        Text(
+                            text = stringResource(R.string.quality_hint_disclaimer),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = blurColors.textSecondaryColor
+                        )
+                        val analysis = trackAnalysis
+                        if (analysis?.qualityVerdict != null) {
+                            val verdict = RealQualityVerdict.fromName(analysis.qualityVerdict)
+                            val verdictLabel = when (verdict) {
+                                RealQualityVerdict.GENUINE -> stringResource(R.string.quality_verdict_genuine)
+                                RealQualityVerdict.SUSPECT_TRANSCODE -> stringResource(R.string.quality_verdict_suspect_transcode)
+                                RealQualityVerdict.PADDED_BIT_DEPTH -> stringResource(R.string.quality_verdict_padded_bit_depth)
+                                RealQualityVerdict.UPSAMPLED_SUSPECT -> stringResource(R.string.quality_verdict_upsampled_suspect)
+                                RealQualityVerdict.LOSSY_SOURCE -> stringResource(R.string.quality_verdict_lossy_source)
+                                RealQualityVerdict.UNKNOWN -> stringResource(R.string.quality_verdict_unknown)
+                            }
+                            AudioDetailItem(
+                                label = stringResource(R.string.quality_hint_verdict_label),
+                                value = verdictLabel,
+                                blurColors = blurColors
+                            )
+                            analysis.spectralCutoffHz?.let { cutoff ->
+                                AudioDetailItem(
+                                    label = stringResource(R.string.quality_hint_cutoff_label),
+                                    value = String.format(java.util.Locale.US, "%.1f kHz", cutoff / 1000.0),
+                                    blurColors = blurColors
+                                )
+                            }
+                            analysis.effectiveBitDepth?.let { effBits ->
+                                AudioDetailItem(
+                                    label = stringResource(R.string.quality_hint_effective_bits_label),
+                                    value = "$effBits-bit",
+                                    blurColors = blurColors
+                                )
+                            }
+                        } else {
+                            TextButton(
+                                enabled = !isAnalyzingQuality,
+                                onClick = {
+                                    isAnalyzingQuality = true
+                                    qualityScope.launch {
+                                        trackAnalysis = withContext(Dispatchers.IO) {
+                                            analysisManager.analyzeQualityForSong(song)
+                                        }
+                                        isAnalyzingQuality = false
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    text = if (isAnalyzingQuality) {
+                                        stringResource(R.string.quality_hint_analyzing)
+                                    } else {
+                                        stringResource(R.string.quality_hint_analyze_now)
+                                    }
+                                )
+                            }
+                        }
+                        if (analysis?.loudnessLufs != null) {
+                            val peakPart = analysis.truePeakDbtp?.let {
+                                String.format(java.util.Locale.US, " • %.1f dBTP", it)
+                            }.orEmpty()
+                            AudioDetailItem(
+                                label = stringResource(R.string.quality_hint_loudness_label),
+                                value = String.format(java.util.Locale.US, "%.1f LUFS%s", analysis.loudnessLufs, peakPart),
+                                blurColors = blurColors
+                            )
                         }
                     }
                 }

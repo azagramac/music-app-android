@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.2.0] — `versionCode 22`
+
+### Added
+- **Unified Audio Quality Tier & Hi-Res Criterion (Phase 1)**: Centralized Hi-Res / Hi-Fi / HQ classification into `AudioQualityTier.classify(...)` across local scanning, URI resolution, remote providers (Subsonic, Jellyfin, Ampache), player badges, and Audio Details, with a new **Strict** vs **Catalog** (24-bit / 44.1 kHz) Hi-Res criterion in Audio Settings.
+- **Adaptive Bit-Depth Policy, 16-Bit TPDF Dithering & Lossy Headroom (Phase 2)**: Added `OutputDepthPolicy`, allocation-free `xorshift64` TPDF dithering with `roundToInt()` quantization in `HiResDspAudioProcessor` when targeting 16-bit outputs (Android Auto / 16-bit Bluetooth codecs) from 24-bit/float sources, and configurable lossy headroom (`-1.5 dB` default) while keeping direct USB bit-perfect output untouched when DSP is off.
+- **Pure-Kotlin ITU-R BS.1770-4 / EBU R128 ReplayGain & Room v9 Cache (Phase 3)**: Added ReplayGain & Opus R128 tag reading (`ReplayGainTagReader`), streaming BS.1770-4 loudness + 4x oversampled true-peak analyzer (`LoudnessAnalyzer`), Room v9 `AudioAnalysis` entity (`AutoMigration(8 → 9)`), priority background scanner (`AudioAnalysisManager`) with charging-only throttling and live progress in Settings, and a 64-bit ReplayGain DSP stage before EQ with 5–20 ms smooth gapless ramps and independent crossfade gains.
+- **Real Quality Analyzer & Quality Report (Phase 4)**: Added `AudioQualityAnalyzer` (3 × 10 s windows, 24-bit zero-padding detector, 8192-point Hann radix-2 FFT spectral cutoff detector) with heuristic **Real Quality Hint** card in Audio Details and a filterable **Quality Report** in Audio Settings.
+- **Adaptive Material 3 Expressive Widget**: Rebuilt home screen widget (`dev.azagra.music.widget`) with 6 adaptive layouts (`strip`, `circle`, `square`, `wide`, `large`, `preview`), animated wavy progress, Cast shortcut, instant favorite heart sync, and live customization screen.
+- **Opt-In GitHub Releases In-App Updater (`full` flavor)**: Added `AppUpdateManager` + `AppUpdateAvailableSheet` checking `azagramac/music-app-android` releases, showing release notes, and downloading + handing off the APK to Android's package installer only when the user accepts (excluded from `foss` / F-Droid builds via `BuildConfig.HAS_IN_APP_UPDATER`).
+
+### Fixed
+- **False Bluetooth LDAC / Android Auto Downsampling Warning**: Added reliable sample-rate detection in `OutputConfigurationUtils` so devices reporting empty or generic mixer rates no longer trigger false downsampling alerts.
+- **Zero-Bias TPDF Rounding & Widget Layout Polish**: Fixed TPDF truncation bias around 0 LSB, prevented `2x4` widget distortion, and resolved Material 3 `1.5.0` `Slider` deprecation warning.
+
+---
+
 ## [2.1.1] — `versionCode 21`
 
 ### Added

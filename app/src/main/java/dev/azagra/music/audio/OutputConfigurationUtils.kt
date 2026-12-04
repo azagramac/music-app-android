@@ -17,6 +17,7 @@ import dev.azagra.music.audio.OutputConfiguration.Source
 import dev.azagra.music.audio.OutputConfiguration.Transcoding
 import dev.azagra.music.audio.OutputConfiguration.Transcoding.OutputMode
 import dev.azagra.music.audio.OutputConfiguration.Verdict
+import java.util.Locale
 
 /**
  * Classifies Media3 playback pipeline formats, transcoding configuration, and Android audio
@@ -74,6 +75,28 @@ object OutputConfigurationUtils {
     fun pcmEncodingBitDepth(media3Encoding: @C.Encoding Int): Int? =
         encodingFromMedia3Encoding(media3Encoding)?.let { pcmEncodingBitDepths[it] }
 
+    fun hasReliableSampleRates(device: Device): Boolean =
+        device.type != Device.Type.BLUETOOTH && device.type != Device.Type.REMOTE
+
+    fun reliableDeviceMaxSampleRateHz(device: Device): Int? =
+        if (hasReliableSampleRates(device)) device.sampleRatesHz.filter { it > 0 }.maxOrNull() else null
+
+    fun effectiveOutputSampleRateHz(transcoding: Transcoding, device: Device): Int? {
+        val transcodingRate = transcoding.sampleRateHz?.takeIf { it > 0 }
+        val deviceMaxRate = reliableDeviceMaxSampleRateHz(device)
+        return listOfNotNull(transcodingRate, deviceMaxRate).minOrNull()
+    }
+
+    fun effectiveOutputSampleRateHz(config: OutputConfiguration): Int? =
+        effectiveOutputSampleRateHz(config.transcoding, config.device)
+
+    fun formatSampleRateKHz(hz: Int, locale: Locale = Locale.getDefault()): String =
+        if (hz % 1000 == 0) {
+            "${hz / 1000} kHz"
+        } else {
+            String.format(locale, "%.1f kHz", hz / 1000.0)
+        }
+
     @JvmName("classifyNullable")
     fun classifyNullable(
         source: Source?,
@@ -93,22 +116,9 @@ object OutputConfigurationUtils {
         device: Device,
     ): OutputConfiguration {
         val isDownsampling = run {
-            val sampleRatesHz = listOf(
-                source.sampleRateHz,
-                transcoding.sampleRateHz,
-                device.sampleRatesHz.maxOrNull(),
-            )
-            var previousSampleRate: Int? = null
-            for (rate in sampleRatesHz) {
-                if (rate == null || rate <= 0) continue
-                val prev = previousSampleRate
-                if (prev == null) {
-                    previousSampleRate = rate
-                } else if (rate < prev) {
-                    return@run true
-                }
-            }
-            false
+            val sourceRate = source.sampleRateHz?.takeIf { it > 0 } ?: return@run false
+            val effectiveOutRate = effectiveOutputSampleRateHz(transcoding, device) ?: return@run false
+            effectiveOutRate < sourceRate
         }
 
         val isPcmFloatModeDisabled = run {
@@ -153,6 +163,7 @@ object OutputConfigurationUtils {
         }
 
         val isHiRes = run {
+            if (!hasReliableSampleRates(device)) return@run false
             if (potentialIssues.isNotEmpty()) return@run false
             val sampleRate = source.sampleRateHz ?: return@run false
             val compression = source.compression ?: source.encoding?.compression ?: return@run false

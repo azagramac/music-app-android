@@ -18,6 +18,8 @@ import android.media.AudioDeviceInfo
 import android.os.Build
 import dev.azagra.music.R
 import dev.azagra.music.ui.activities.MainActivity
+import dev.azagra.music.widget.WidgetPlaybackSnapshot
+import dev.azagra.music.widget.WidgetRenderer
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 
@@ -289,6 +291,30 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val isPlaying = playbackManager.isPlaying
             val settingsManager = SettingsManager.getInstance(context)
 
+            if (settingsManager.widgetStyle == 0) {
+                val roundedArt = currentSong?.let { song ->
+                    runBlocking(Dispatchers.IO) { fetchAlbumArt(context, song) }
+                        ?.let { getRoundedCornerBitmap(it, 28) }
+                }
+                val phaseRad = if (isPlaying) {
+                    ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
+                } else {
+                    0f
+                }
+                val snapshot = WidgetPlaybackSnapshot(
+                    song = currentSong,
+                    isPlaying = isPlaying,
+                    positionMs = playbackManager.currentPosition().toLong(),
+                    durationMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
+                    outputIconRes = getOutputIconRes(context),
+                    albumArt = roundedArt,
+                    wavePhaseRad = phaseRad,
+                )
+                val responsiveViews = WidgetRenderer.buildExpressiveRemoteViews(context, snapshot, settingsManager)
+                appWidgetManager.updateAppWidget(appWidgetId, responsiveViews)
+                return
+            }
+
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             val layoutResId = getWidgetLayoutResId(context, options)
             val views = RemoteViews(context.packageName, layoutResId)
@@ -363,13 +389,24 @@ class MusicWidgetProvider : AppWidgetProvider() {
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
 
-        fun getServicePendingIntent(context: Context, action: String): PendingIntent {
+        fun requestWidgetUpdate(context: Context) {
+            val broadcastIntent = Intent("dev.azagra.music.WIDGET_UPDATE").apply {
+                component = ComponentName(context, MusicWidgetProvider::class.java)
+            }
+            context.sendBroadcast(broadcastIntent)
+        }
+
+        fun getServicePendingIntent(
+            context: Context,
+            action: String,
+            requestCode: Int = action.hashCode(),
+        ): PendingIntent {
             val intent = Intent(context, MusicService::class.java).apply {
                 this.action = action
             }
             return PendingIntent.getForegroundService(
                 context,
-                action.hashCode(),
+                requestCode,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -427,7 +464,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
             return bitmap
         }
 
-        private fun getOutputIconRes(context: Context): Int {
+        fun getOutputIconRes(context: Context): Int {
             val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
             for (device in devices) {

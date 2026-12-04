@@ -10,7 +10,7 @@ This document details the audiophile playback pipeline, FFmpeg decoding, 64-bit 
 flowchart LR
     Source["Source: Local File / .cue Clip / SimpleCache / Remote Raw Stream"]
     Decoder["MusicRenderersFactory (MediaCodec + NextLib FFmpeg + MIDI)"]
-    DSP["HiResDspAudioProcessor (64-bit Double: 10-Band EQ, Auto-Preamp, tanh Limiter, BS2B Crossfeed, TPDF Dither)"]
+    DSP["HiResDspAudioProcessor (64-bit Double: ReplayGain Ramp, Lossy Headroom, 10-Band EQ, Auto-Preamp, tanh Limiter, BS2B Crossfeed, Adaptive 16-bit TPDF Dither)"]
     Bal["BalanceAudioProcessor (24/32-bit Float/PCM Stereo Balance)"]
     Sink["DirectOutputAudioSink (32-bit Float / MIXER_BEHAVIOR_BIT_PERFECT)"]
     FX["Session AudioFX (LoudnessEnhancer, Reverb, Dynamics, System EQ)"]
@@ -30,7 +30,7 @@ flowchart LR
 - **Pure Stereo Signal Attributes**: Enforces `C.SPATIALIZATION_BEHAVIOR_NEVER` whenever in-app spatial audio is disabled, preventing Android 15/16 system spatializers from coloring pure stereo mixes.
 - **FFmpeg & MIDI Decoding (`MusicRenderersFactory.kt`)**:
   - Extends `DefaultRenderersFactory` with `EXTENSION_RENDERER_MODE_ON`, bundling native `arm64-v8a` **NextLib FFmpeg (`nextlib-media3ext 1.11.1-0.16.0`)** and `media3-exoplayer-midi`.
-  - `AudioCodecInspector.kt` inspects file headers/containers (separating **ALAC** vs **AAC** inside `.m4a`, detecting DSD rates, and classifying **Hi-Res** / **Hi-Fi** tiers).
+  - `AudioCodecInspector.kt` inspects file headers/containers (separating **ALAC** vs **AAC** inside `.m4a` and detecting DSD rates), while **`AudioQualityTier.kt`** provides a single unified Hi-Res / Hi-Fi / HQ classifier across local scanning, URI resolution, remote providers, and UI, with a configurable **Strict** vs **Catalog** (24-bit / 44.1 kHz) Hi-Res criterion.
 
 ### Supported Audio Formats
 
@@ -47,13 +47,26 @@ flowchart LR
 
 All internal DSP math runs in **64-bit IEEE-754 floating point (`Double`)** to eliminate intermediate quantization noise across PCM 16-bit, 24-bit packed, 32-bit, and 32-bit float streams:
 
-1. **Zero-Copy Bit-Perfect Bypass**: When EQ is disabled/flat and BS2B Crossfeed is off, `onConfigure()` returns `AudioFormat.NOT_SET`, completely bypassing the processor with zero sample copies.
-2. **10-Band ISO Parametric Equalizer**: Cascaded biquad peaking and low/high-shelf filters (`31 Hz`, `62 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz`).
-3. **9 Built-In AutoEQ Presets (`ParametricEqPresets.kt`)**: *Flat*, *Harman Over-Ear*, *Harman IEM*, *Nothing Ear*, *Hi-Res Clarity*, *Warm Audiophile*, *Deep Bass*, *Vocal Focus*, and *Car / Android Auto* (with optional auto-car switching).
-4. **Automatic Headroom Preamp + `tanh` Soft Anti-Clipping Limiter**: Automatically calculates negative preamp compensation from positive EQ peaks and applies smooth `tanh` soft limiting above `0.98` full-scale to prevent harsh digital clipping.
-5. **BS2B Headphone Crossfeed**: 3 selectable profiles (*Default*, *CMoy*, *Jan Meier*) reducing headphone listening fatigue; automatically bypassed when connected to Android Auto.
-6. **16-Bit TPDF Dithering**: Applies Triangular Probability Density Function dithering when quantizing back to 16-bit PCM output.
-7. **Stereo Balance (`BalanceAudioProcessor.kt`)**: Sample-accurate L/R balance across PCM 16/24/32-bit and 32-bit Float with zero-copy bypass when centered (`0.5f`).
+1. **Zero-Copy Bit-Perfect Bypass (`OutputDepthPolicy.kt`)**: When DSP (EQ, Crossfeed, ReplayGain) is disabled on direct/USB output, `OutputDepthPolicy` returns `BYPASS_BIT_PERFECT` and `onConfigure()` returns `AudioFormat.NOT_SET`, completely bypassing the processor bit-for-bit.
+2. **ReplayGain 64-Bit Stage (Pre-EQ)**: Applies per-track or per-album loudness normalization before EQ with a smooth **5–20 ms linear ramp** on gapless track changes and independent per-player gain during crossfade.
+3. **Configurable Lossy Headroom**: Applies a configurable attenuation (`-1.5 dB` default, `0` to `-6 dB`) to lossy sources (MP3, AAC, Ogg, Opus) whenever peak metadata is unavailable, preventing inter-sample clipping without touching direct bit-perfect USB paths.
+4. **10-Band ISO Parametric Equalizer**: Cascaded biquad peaking and low/high-shelf filters (`31 Hz`, `62 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz`).
+5. **9 Built-In AutoEQ Presets (`ParametricEqPresets.kt`)**: *Flat*, *Harman Over-Ear*, *Harman IEM*, *Nothing Ear*, *Hi-Res Clarity*, *Warm Audiophile*, *Deep Bass*, *Vocal Focus*, and *Car / Android Auto* (with optional auto-car switching).
+6. **Automatic Headroom Preamp + `tanh` Soft Anti-Clipping Limiter**: Automatically calculates negative preamp compensation from positive EQ peaks and applies smooth `tanh` soft limiting above `0.98` full-scale to prevent harsh digital clipping.
+7. **BS2B Headphone Crossfeed**: 3 selectable profiles (*Default*, *CMoy*, *Jan Meier*) reducing headphone listening fatigue; automatically bypassed when connected to Android Auto.
+8. **Adaptive 16-Bit TPDF Dithering (`xorshift64`)**: When `OutputDepthPolicy` detects a 16-bit target (Android Auto or 16-bit Bluetooth codecs like SBC/AAC/aptX) fed by 24-bit/float sources, `HiResDspAudioProcessor` declares `C.ENCODING_PCM_16BIT` at track/route configure time (never mid-buffer) and quantizes with allocation-free `xorshift64` TPDF dithering + `roundToInt()` + safe clipping. 24-bit LDAC and USB DAC outputs preserve full float/high-depth output.
+9. **Stereo Balance (`BalanceAudioProcessor.kt`)**: Sample-accurate L/R balance across PCM 16/24/32-bit and 32-bit Float with zero-copy bypass when centered (`0.5f`).
+
+---
+
+## 3.1 Loudness Analysis (ITU-R BS.1770-4 / EBU R128) & Real Quality Analyzer
+
+- **Tag Reader (`ReplayGainTagReader.kt`)**: Reads `REPLAYGAIN_TRACK_GAIN/PEAK`, `REPLAYGAIN_ALBUM_GAIN/PEAK`, and Opus RFC 7845 `R128_TRACK_GAIN` / `R128_ALBUM_GAIN` tags when present.
+- **Pure-Kotlin Loudness & 4x True Peak (`LoudnessAnalyzer.kt`)**: Streams PCM from `AudioPcmDecoder.kt` through two-stage BS.1770-4 K-weighting filters, 400 ms gating blocks (75% overlap, -70 LUFS absolute / -10 LU relative gates), and a 48-tap 4-phase polyphase FIR true-peak detector. `ReplayGainCalculator.kt` normalizes to a configurable LUFS target (`-18 LUFS` default) while capping true peak at `-1.0 dBTP`.
+- **Real Quality Analyzer (`AudioQualityAnalyzer.kt`)**: Samples 3 × 10 s windows (25%/50%/75% or full track if ≤ 35 s) to compute:
+  - **Effective 24-bit depth**: flags `PADDED_BIT_DEPTH` if ≥ 99.9% of samples have zero lower 8 bits.
+  - **Spectral cutoff (8192-point Hann radix-2 FFT)**: flags `SUSPECT_TRANSCODE` (< 19 kHz on 44.1 kHz lossless) and `UPSAMPLED_SUSPECT` (< 24 kHz on ≥ 88.2 kHz lossless), always displayed as a heuristic hint ("indicio") in Track Info and the **Quality Report**.
+- **Room v9 Cache & Priority Scanner (`AudioAnalysisManager.kt`)**: Persists results in Room `audio_analysis` (invalidated automatically when file size or modification timestamp changes) using a single low-priority background coroutine (`limitedParallelism(1)`) prioritizing active track → queue → library with optional charging-only throttling.
 
 ---
 

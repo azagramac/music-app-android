@@ -3,14 +3,13 @@
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="60dp"
-    android:maxResizeHeight="230dp"
+    android:minResizeHeight="50dp"
+    android:maxResizeWidth="520dp"
+    android:maxResizeHeight="420dp"
     android:targetCellWidth="4"
     android:targetCellHeight="2"
     android:updatePeriodMillis="86400000"
-    android:initialLayout="@layout/music_widget_layout"
+    android:initialLayout="@layout/music_widget_expressive_wide"
+    android:previewLayout="@layout/music_widget_expressive_preview"
     android:resizeMode="horizontal|vertical"
-    android:previewImage="@mipmap/ic_launcher"
-    android:previewLayout="@layout/music_widget_layout"
-    android:widgetCategory="home_screen">
-</appwidget-provider>
+    android:widgetCategory="home_screen" />

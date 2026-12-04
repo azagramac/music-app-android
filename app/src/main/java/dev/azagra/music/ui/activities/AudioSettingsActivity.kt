@@ -54,7 +54,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
+import dev.azagra.music.audio.AudioAnalysisManager
+import dev.azagra.music.audio.HiResCriterion
+import dev.azagra.music.audio.RealQualityVerdict
+import dev.azagra.music.audio.ReplayGainMode
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.SettingsManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.azagra.music.ui.components.BouncySwitch
 import androidx.compose.ui.graphics.Color
 import dev.azagra.music.tools.PlaybackManager
@@ -110,6 +117,17 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
 
     var enableHiFi by remember { mutableStateOf(settingsManager.enableHiFi) }
+    var hiResCriterion by remember { mutableIntStateOf(settingsManager.hiResCriterion) }
+    var showHiResCriterionDialog by remember { mutableStateOf(false) }
+    var showLossyHeadroomDialog by remember { mutableStateOf(false) }
+    var showReplayGainModeDialog by remember { mutableStateOf(false) }
+    var showReplayGainTargetDialog by remember { mutableStateOf(false) }
+    var showQualityReportDialog by remember { mutableStateOf(false) }
+    var qualityReportItems by remember { mutableStateOf<List<dev.azagra.music.data.AudioAnalysis>>(emptyList()) }
+    var qualityReportFilter by remember { mutableStateOf<RealQualityVerdict?>(null) }
+    val analysisManager = remember { AudioAnalysisManager.getInstance(context) }
+    val analysisProgress by analysisManager.progress.collectAsStateWithLifecycle()
+    val settingsScope = rememberCoroutineScope()
     var is32BitFloatEnabled by remember { mutableStateOf(settingsManager.is32BitFloatEnabled) }
     var isExclusiveModeEnabled by remember { mutableStateOf(settingsManager.isExclusiveModeEnabled) }
     var isOffloadEnabled by remember { mutableStateOf(settingsManager.isOffloadEnabled) }
@@ -126,6 +144,349 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     var showGlyphModeDialog by remember { mutableStateOf(false) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    if (showHiResCriterionDialog) {
+        val selectedCriterion = HiResCriterion.fromId(hiResCriterion)
+        AlertDialog(
+            onDismissRequest = { showHiResCriterionDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.hires_criterion_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val options = listOf(
+                        Triple(
+                            HiResCriterion.STRICT,
+                            stringResource(R.string.hires_criterion_strict),
+                            stringResource(R.string.hires_criterion_strict_desc)
+                        ),
+                        Triple(
+                            HiResCriterion.CATALOG,
+                            stringResource(R.string.hires_criterion_catalog),
+                            stringResource(R.string.hires_criterion_catalog_desc)
+                        )
+                    )
+                    options.forEach { (criterion, label, desc) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    hiResCriterion = criterion.id
+                                    settingsManager.hiResCriterion = criterion.id
+                                    showHiResCriterionDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedCriterion == criterion,
+                                onClick = {
+                                    hiResCriterion = criterion.id
+                                    settingsManager.hiResCriterion = criterion.id
+                                    showHiResCriterionDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showHiResCriterionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showQualityReportDialog) {
+        LaunchedEffect(showQualityReportDialog, analysisProgress.analyzedCount) {
+            qualityReportItems = withContext(Dispatchers.IO) {
+                analysisManager.getAllAnalyses().filter { it.qualityVerdict != null }
+            }
+        }
+        val filtered = remember(qualityReportItems, qualityReportFilter) {
+            val f = qualityReportFilter
+            if (f == null) qualityReportItems
+            else qualityReportItems.filter { it.qualityVerdict == f.name }
+        }
+        AlertDialog(
+            onDismissRequest = { showQualityReportDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.96f) else Color(0xFFF5F5F5).copy(alpha = 0.96f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.quality_report_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.quality_hint_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // Filter chips row
+                    val filters = listOf<Pair<RealQualityVerdict?, String>>(
+                        null to "${stringResource(R.string.quality_report_filter_all)} (${qualityReportItems.size})",
+                        RealQualityVerdict.GENUINE to "${stringResource(R.string.quality_verdict_genuine)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.GENUINE.name }})",
+                        RealQualityVerdict.SUSPECT_TRANSCODE to "${stringResource(R.string.quality_verdict_suspect_transcode)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.SUSPECT_TRANSCODE.name }})",
+                        RealQualityVerdict.PADDED_BIT_DEPTH to "${stringResource(R.string.quality_verdict_padded_bit_depth)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.PADDED_BIT_DEPTH.name }})",
+                        RealQualityVerdict.UPSAMPLED_SUSPECT to "${stringResource(R.string.quality_verdict_upsampled_suspect)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.UPSAMPLED_SUSPECT.name }})",
+                        RealQualityVerdict.LOSSY_SOURCE to "${stringResource(R.string.quality_verdict_lossy_source)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.LOSSY_SOURCE.name }})",
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        filters.forEach { (verdict, label) ->
+                            FilterChip(
+                                selected = qualityReportFilter == verdict,
+                                onClick = { qualityReportFilter = verdict },
+                                label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                            )
+                        }
+                    }
+                    HorizontalDivider()
+                    if (filtered.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.quality_report_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        filtered.take(60).forEach { entry ->
+                            val fileName = entry.trackKey.substringAfterLast('/')
+                            val cutoff = entry.spectralCutoffHz?.let { String.format(java.util.Locale.US, "%.1f kHz", it / 1000.0) } ?: "—"
+                            val bits = entry.effectiveBitDepth?.let { "$it-bit" } ?: ""
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Text(
+                                    text = fileName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${entry.qualityVerdict} • $cutoff ${if (bits.isNotEmpty()) "• $bits" else ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        settingsScope.launch {
+                            val songs = withContext(Dispatchers.IO) { MusicProvider(context).getCachedSongs() }
+                            analysisManager.startLibraryScan(songs, ignoreChargingConstraint = true)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.quality_report_scan_library))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQualityReportDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showReplayGainModeDialog) {
+        val currentMode = ReplayGainMode.fromId(playbackManager.replayGainMode)
+        val options = listOf(
+            ReplayGainMode.OFF to stringResource(R.string.replaygain_mode_off),
+            ReplayGainMode.TRACK to stringResource(R.string.replaygain_mode_track),
+            ReplayGainMode.ALBUM to stringResource(R.string.replaygain_mode_album),
+        )
+        AlertDialog(
+            onDismissRequest = { showReplayGainModeDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.replaygain_mode_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEach { (mode, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateReplayGainMode(mode.id)
+                                    showReplayGainModeDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = currentMode == mode,
+                                onClick = {
+                                    playbackManager.updateReplayGainMode(mode.id)
+                                    showReplayGainModeDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReplayGainModeDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showReplayGainTargetDialog) {
+        val currentTarget = playbackManager.replayGainTargetLufs
+        val options = listOf(
+            -14.0f to "-14 LUFS",
+            -16.0f to "-16 LUFS",
+            -18.0f to stringResource(R.string.replaygain_target_recommended),
+            -23.0f to "-23 LUFS (EBU R128)",
+        )
+        AlertDialog(
+            onDismissRequest = { showReplayGainTargetDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.replaygain_target_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEach { (lufs, label) ->
+                        val isSelected = kotlin.math.abs(currentTarget - lufs) < 0.25f
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateReplayGainTargetLufs(lufs)
+                                    showReplayGainTargetDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = {
+                                    playbackManager.updateReplayGainTargetLufs(lufs)
+                                    showReplayGainTargetDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReplayGainTargetDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showLossyHeadroomDialog) {
+        val currentDb = playbackManager.lossyHeadroomDb
+        val options = listOf(
+            0.0f to stringResource(R.string.audio_lossy_headroom_off),
+            -1.0f to "-1.0 dB",
+            -1.5f to stringResource(R.string.audio_lossy_headroom_recommended),
+            -2.0f to "-2.0 dB",
+            -3.0f to "-3.0 dB",
+        )
+        AlertDialog(
+            onDismissRequest = { showLossyHeadroomDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.audio_lossy_headroom_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEach { (db, label) ->
+                        val isSelected = kotlin.math.abs(currentDb - db) < 0.05f
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateLossyHeadroomDb(db)
+                                    showLossyHeadroomDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = {
+                                    playbackManager.updateLossyHeadroomDb(db)
+                                    showLossyHeadroomDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLossyHeadroomDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 
     if (showDevicePickerDialog) {
         val outputDevices = remember(playbackManager.preferredAudioDeviceId) {
@@ -751,6 +1112,18 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 )
 
                 SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.hires_criterion_title),
+                    supportingText = if (HiResCriterion.fromId(hiResCriterion) == HiResCriterion.CATALOG) {
+                        stringResource(R.string.hires_criterion_catalog) + " — " + stringResource(R.string.hires_criterion_catalog_desc)
+                    } else {
+                        stringResource(R.string.hires_criterion_strict) + " — " + stringResource(R.string.hires_criterion_strict_desc)
+                    },
+                    icon = Icons.Default.HighQuality,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showHiResCriterionDialog = true }
+                )
+
+                SettingsPreferenceItem(
                     headlineText = stringResource(R.string.audio_32bit_float),
                     supportingText = stringResource(R.string.audio_32bit_float_desc),
                     icon = Icons.Default.Equalizer,
@@ -861,6 +1234,135 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             }
                         )
                     }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_lossy_headroom_title),
+                    supportingText = run {
+                        val curDb = playbackManager.lossyHeadroomDb
+                        val label = if (curDb >= -0.05f) {
+                            stringResource(R.string.audio_lossy_headroom_off)
+                        } else {
+                            String.format(java.util.Locale.US, "%.1f dB", curDb)
+                        }
+                        stringResource(R.string.audio_lossy_headroom_desc, label)
+                    },
+                    icon = Icons.Default.Tune,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showLossyHeadroomDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.replaygain_mode_title),
+                    supportingText = run {
+                        val modeLabel = when (ReplayGainMode.fromId(playbackManager.replayGainMode)) {
+                            ReplayGainMode.OFF -> stringResource(R.string.replaygain_mode_off)
+                            ReplayGainMode.TRACK -> stringResource(R.string.replaygain_mode_track)
+                            ReplayGainMode.ALBUM -> stringResource(R.string.replaygain_mode_album)
+                        }
+                        stringResource(R.string.replaygain_mode_desc, modeLabel)
+                    },
+                    icon = Icons.Default.Equalizer,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showReplayGainModeDialog = true }
+                )
+
+                if (playbackManager.replayGainMode != ReplayGainMode.OFF.id) {
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_target_title),
+                        supportingText = stringResource(
+                            R.string.replaygain_target_desc,
+                            String.format(java.util.Locale.US, "%.0f", playbackManager.replayGainTargetLufs)
+                        ),
+                        icon = Icons.Default.Tune,
+                        position = SectionPosition.MIDDLE,
+                        onClick = { showReplayGainTargetDialog = true }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_prevent_clipping_title),
+                        supportingText = stringResource(R.string.replaygain_prevent_clipping_desc),
+                        icon = Icons.Default.HighQuality,
+                        position = SectionPosition.MIDDLE,
+                        trailingContent = {
+                            val prevent = playbackManager.replayGainPreventClipping
+                            BouncySwitch(
+                                checked = prevent,
+                                onCheckedChange = { playbackManager.updateReplayGainPreventClipping(it) },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (prevent) Icons.Default.Check else Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_charging_only_title),
+                        supportingText = stringResource(R.string.replaygain_charging_only_desc),
+                        icon = Icons.Default.Sync,
+                        position = SectionPosition.MIDDLE,
+                        trailingContent = {
+                            val onlyCharging = playbackManager.replayGainAnalyzeOnlyCharging
+                            BouncySwitch(
+                                checked = onlyCharging,
+                                onCheckedChange = { playbackManager.updateReplayGainAnalyzeOnlyCharging(it) },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (onlyCharging) Icons.Default.Check else Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_scan_title),
+                        supportingText = when {
+                            analysisProgress.isRunning -> stringResource(
+                                R.string.replaygain_scan_running,
+                                analysisProgress.analyzedCount,
+                                analysisProgress.totalCount,
+                                analysisProgress.currentTrackTitle.orEmpty()
+                            )
+                            analysisProgress.pausedForBattery -> stringResource(
+                                R.string.replaygain_scan_paused_battery,
+                                analysisProgress.analyzedCount,
+                                analysisProgress.totalCount
+                            )
+                            else -> stringResource(
+                                R.string.replaygain_scan_idle,
+                                analysisProgress.analyzedCount
+                            )
+                        },
+                        icon = Icons.Default.GraphicEq,
+                        position = SectionPosition.MIDDLE,
+                        onClick = {
+                            if (analysisProgress.isRunning) {
+                                analysisManager.cancelScan()
+                            } else {
+                                settingsScope.launch {
+                                    val songs = withContext(Dispatchers.IO) {
+                                        MusicProvider(context).getCachedSongs()
+                                    }
+                                    analysisManager.startLibraryScan(songs, ignoreChargingConstraint = true)
+                                }
+                            }
+                        }
+                    )
+                }
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.quality_report_title),
+                    supportingText = stringResource(R.string.quality_report_desc),
+                    icon = Icons.Default.AutoAwesome,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showQualityReportDialog = true }
                 )
 
                 SettingsPreferenceItem(

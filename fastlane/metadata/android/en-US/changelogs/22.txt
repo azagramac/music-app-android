@@ -1,0 +1,3 @@
+- Audio engine overhaul: unified Hi-Res/Hi-Fi/HQ tiers (Strict/Catalog), adaptive 16-bit TPDF dither (xorshift64) & lossy headroom (-1.5 dB), pure-Kotlin BS.1770-4 / EBU R128 ReplayGain with 4x true-peak limiting, and 8192-FFT real quality hints + Quality Report.
+- Adaptive Material 3 Expressive widget with 6 layouts, wavy progress, Cast shortcut, and instant favorite sync.
+- Opt-in GitHub Releases in-app updater (full flavor) and fixed false Bluetooth/Android Auto downsampling warnings.

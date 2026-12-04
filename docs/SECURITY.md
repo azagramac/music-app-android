@@ -80,6 +80,7 @@ flowchart LR
 | `WAKE_LOCK` | Used internally by ExoPlayer `C.WAKE_MODE_NETWORK` | Managed automatically by Media3 |
 | `VIBRATE` | Optional haptic feedback | User-toggleable |
 | `USE_BIOMETRIC` | `BiometricPrompt` for `CredentialVault` | Used only when vault + biometrics enabled |
+| `REQUEST_INSTALL_PACKAGES` | Opt-in in-app APK installation from GitHub Releases (`AppUpdateManager`) | `full` flavor only (excluded from `foss` / F-Droid manifest) |
 
 Legacy pre-Android 13 storage permissions (`READ_EXTERNAL_STORAGE`) were removed when `minSdk` was raised to `33`.
 

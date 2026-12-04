@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.player
 
 import android.Manifest
+import dev.azagra.music.audio.AudioQualityTier
 import dev.azagra.music.core.runSafeUnit
 import android.app.Activity
 import android.content.Context
@@ -309,23 +310,24 @@ fun AudioQualityBadges(
     val effectiveBitDepth = runtimeBitDepth ?: song.bitDepth
     val effectiveBitrate = runtimeBitrate ?: song.bitrate
 
-    val isHiRes = song.isHiRes ||
-        ((effectiveSampleRate ?: 0) >= 48000 && (effectiveBitDepth ?: 0) >= 24) ||
-        (effectiveSampleRate ?: 0) >= 88200 ||
-        format in listOf("DSF", "DFF") ||
-        ((effectiveBitrate ?: 0) >= 2304000)
+    val qualityTier = AudioQualityTier.classify(
+        format = format,
+        sampleRate = effectiveSampleRate,
+        bitDepth = effectiveBitDepth,
+        bitrate = effectiveBitrate,
+        isLossless = null,
+        extension = song.path.substringAfterLast('.', "").ifBlank { null },
+        settings = settingsManager,
+    )
+    val isHiRes = qualityTier == AudioQualityTier.HI_RES
+    val isHiFi = qualityTier == AudioQualityTier.HI_FI
+    val isHq = qualityTier == AudioQualityTier.HQ
 
-    val isHiFi = !isHiRes && (song.isHiFi ||
-        format in listOf("FLAC", "WAV", "ALAC", "APE", "AIFF", "WV", "TRUEHD") ||
-        ((effectiveBitrate ?: 0) > 320000))
-
-    val isHq = !isHiRes && !isHiFi && ((effectiveBitrate ?: 0) >= 256000)
-
-    val tierName = when {
-        isHiRes -> "HI-RES"
-        isHiFi -> "HI-FI"
-        isHq -> "HQ"
-        else -> null
+    val tierName = when (qualityTier) {
+        AudioQualityTier.HI_RES -> "HI-RES"
+        AudioQualityTier.HI_FI -> "HI-FI"
+        AudioQualityTier.HQ -> "HQ"
+        AudioQualityTier.NONE -> null
     }
 
     val dynamicPrimary = customActiveColor ?: MaterialTheme.colorScheme.primary

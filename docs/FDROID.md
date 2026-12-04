@@ -11,7 +11,8 @@
 | **Application ID** | `dev.azagra.music` | `dev.azagra.music` |
 | **Nothing Glyph SDK (`glyph-matrix-sdk-2.0.aar`)** | Linked via `fullImplementation` | Excluded completely |
 | **`NothingGlyphController`** | Hardware controller in `app/src/full/` | Zero-dependency no-op stub in `app/src/foss/` |
-| **Manifest entries** | Adds `com.nothing.ketchum.permission.ENABLE` + `NothingKey` in `app/src/full/AndroidManifest.xml` | Not present in merged manifest |
+| **Manifest entries** | Adds `com.nothing.ketchum.permission.ENABLE`, `NothingKey`, and `REQUEST_INSTALL_PACKAGES` in `app/src/full/AndroidManifest.xml` | Not present in merged manifest |
+| **In-app GitHub Releases updater** | Enabled (`BuildConfig.HAS_IN_APP_UPDATER = true`) | Disabled (`BuildConfig.HAS_IN_APP_UPDATER = false`, updates managed by F-Droid) |
 | **Settings & About UI** | Shows Nothing Glyph toggle/mode & SDK license (`BuildConfig.HAS_NOTHING_GLYPH = true`) | Hidden cleanly (`BuildConfig.HAS_NOTHING_GLYPH = false`) |
 | **Signing** | Fail-fast signed via `-PrequireReleaseSigning=true` | Builds unsigned cleanly without `keystore.properties` |
 | **Everything else** | 100% identical (Media3 + FFmpeg, 64-bit DSP, USB Bit-Perfect, Subsonic/Jellyfin/Ampache, Android Auto, AES-256-GCM Vault) | 100% identical |
@@ -48,11 +49,12 @@ AutoName: Music
 
 RepoType: git
 Repo: https://github.com/azagramac/music-app-android.git
+Binaries: https://github.com/azagramac/music-app-android/releases/download/v%v/music-v%v-arm64-v8a-foss.apk
 
 Builds:
-  - versionName: 2.1.1
-    versionCode: 21
-    commit: v2.1.1
+  - versionName: 2.2.0
+    versionCode: 22
+    commit: <v2.2.0-commit-sha>
     subdir: app
     gradle:
       - foss
@@ -62,8 +64,8 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|app/build.gradle.kts|versionName\s*=.*"([0-9]+\.[0-9]+\.[0-9]+)"
-CurrentVersion: 2.1.1
-CurrentVersionCode: 21
+CurrentVersion: 2.2.0
+CurrentVersionCode: 22
 ```
 
 ---

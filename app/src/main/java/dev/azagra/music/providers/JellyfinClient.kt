@@ -5,7 +5,8 @@ import android.os.Build
 import androidx.core.net.toUri
 import com.google.gson.Gson
 import com.google.gson.JsonParser
-import dev.azagra.music.audio.AudioCodecInspector
+import dev.azagra.music.audio.AudioQualityTier
+import dev.azagra.music.audio.HiResCriterion
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,6 +19,7 @@ import kotlin.math.abs
 
 class JellyfinClient(
     private var config: RemoteProviderConfig,
+    private val hiResCriterion: HiResCriterion = HiResCriterion.STRICT,
     private val onTokenUpdated: (String) -> Unit = {},
 ) {
     private val httpClient get() = SharedHttpClient.client
@@ -187,10 +189,17 @@ class JellyfinClient(
             else -> codec ?: "STREAM"
         }
 
-        val isHiFi = formatLabel in AudioCodecInspector.LOSSLESS_FORMATS || (sourceBitrate ?: 0) > 320_000
-        val isHiRes = ((sampleRate ?: 0) >= 48000 && (bitDepth ?: 0) >= 24) ||
-            (sampleRate ?: 0) >= 88200 ||
-            formatLabel in listOf("DSD", "DSF", "DFF")
+        val qualityTier = AudioQualityTier.classify(
+            format = formatLabel,
+            sampleRate = sampleRate,
+            bitDepth = bitDepth,
+            bitrate = sourceBitrate,
+            isLossless = null,
+            extension = container,
+            criterion = hiResCriterion,
+        )
+        val isHiRes = qualityTier == AudioQualityTier.HI_RES
+        val isHiFi = qualityTier.isLosslessTier
 
         val streamUrl = base.newBuilder()
             .addPathSegments("Audio/$remoteId/stream")

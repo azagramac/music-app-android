@@ -33,10 +33,25 @@ class SettingsManager(context: Context) {
     var language: String by appearance::language
     var appIcon: String by appearance::appIcon
     var optionsOrder: String by appearance::optionsOrder
-    var themeMode: Int by appearance::themeMode
+    var themeMode: Int
+        get() = appearance.themeMode
+        set(value) {
+            appearance.themeMode = value
+            if (widgets.widgetColorSource == 1) MusicWidgetProvider.requestWidgetUpdate(appContext)
+        }
     var forceDarkMode: Boolean by appearance::forceDarkMode
-    var useCustomColors: Boolean by appearance::useCustomColors
-    var customColorPalette: Int by appearance::customColorPalette
+    var useCustomColors: Boolean
+        get() = appearance.useCustomColors
+        set(value) {
+            appearance.useCustomColors = value
+            if (widgets.widgetColorSource == 1) MusicWidgetProvider.requestWidgetUpdate(appContext)
+        }
+    var customColorPalette: Int
+        get() = appearance.customColorPalette
+        set(value) {
+            appearance.customColorPalette = value
+            if (widgets.widgetColorSource == 1) MusicWidgetProvider.requestWidgetUpdate(appContext)
+        }
     var useAmoledPitchBlack: Boolean by appearance::useAmoledPitchBlack
     var isPlayerGradientBackgroundEnabled: Boolean by appearance::isPlayerGradientBackgroundEnabled
     var isBlurEnabled: Boolean by appearance::isBlurEnabled
@@ -140,6 +155,7 @@ class SettingsManager(context: Context) {
     // ─── Audio, DSP, Playback & Hardware ───
 
     var enableHiFi: Boolean by audio::enableHiFi
+    var hiResCriterion: Int by audio::hiResCriterion
     var is32BitFloatEnabled: Boolean by audio::is32BitFloatEnabled
     var isExclusiveModeEnabled: Boolean by audio::isExclusiveModeEnabled
     var isOffloadEnabled: Boolean by audio::isOffloadEnabled
@@ -150,6 +166,11 @@ class SettingsManager(context: Context) {
     var isFloatEqAutoPreamp: Boolean by audio::isFloatEqAutoPreamp
     var crossfeedMode: Int by audio::crossfeedMode
     var isDitherEnabled: Boolean by audio::isDitherEnabled
+    var lossyHeadroomDb: Float by audio::lossyHeadroomDb
+    var replayGainMode: Int by audio::replayGainMode
+    var replayGainTargetLufs: Float by audio::replayGainTargetLufs
+    var replayGainPreventClipping: Boolean by audio::replayGainPreventClipping
+    var replayGainAnalyzeOnlyCharging: Boolean by audio::replayGainAnalyzeOnlyCharging
     var isSmartOutputRoutingEnabled: Boolean by audio::isSmartOutputRoutingEnabled
     var isAutoCarEqEnabled: Boolean by audio::isAutoCarEqEnabled
     var isRemoteRawLosslessEnabled: Boolean by audio::isRemoteRawLosslessEnabled
@@ -199,6 +220,23 @@ class SettingsManager(context: Context) {
     var widgetBackgroundBlur: Int by widgets::widgetBackgroundBlur
     var widgetCircularCover: Boolean by widgets::widgetCircularCover
     var widgetVinylCover: Boolean by widgets::widgetVinylCover
+    var widgetStyle: Int by widgets::widgetStyle
+    var widgetSmallShapeCircle: Boolean by widgets::widgetSmallShapeCircle
+    var widgetColorSource: Int by widgets::widgetColorSource
+    var widgetThemeMode: Int by widgets::widgetThemeMode
+    var widgetContrast: Int by widgets::widgetContrast
+    var widgetCustomPalette: Int by widgets::widgetCustomPalette
+    var widgetSeedColor: Int by widgets::widgetSeedColor
+    var widgetOverrideContainerColor: Int by widgets::widgetOverrideContainerColor
+    var widgetOverridePlayColor: Int by widgets::widgetOverridePlayColor
+    var widgetOverrideOutputColor: Int by widgets::widgetOverrideOutputColor
+    var widgetOverrideAccentColor: Int by widgets::widgetOverrideAccentColor
+    var widgetContainerOpacity: Float by widgets::widgetContainerOpacity
+    var widgetShowTime: Boolean by widgets::widgetShowTime
+    var widgetShowPlaylistButton: Boolean by widgets::widgetShowPlaylistButton
+    var widgetShowFavoriteButton: Boolean by widgets::widgetShowFavoriteButton
+    var widgetShowOutputBadge: Boolean by widgets::widgetShowOutputBadge
+    var widgetPlayMorphOnPause: Boolean by widgets::widgetPlayMorphOnPause
 
     // ─── Scrobbling & Remote Sync ───
 
