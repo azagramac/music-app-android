@@ -135,13 +135,64 @@ interface PlaybackStatsDao {
     suspend fun insertStats(stats: PlaybackStats)
 }
 
+@Entity(tableName = "audio_analysis")
+data class AudioAnalysis(
+    @PrimaryKey val trackKey: String,
+    val fileSizeBytes: Long,
+    val lastModifiedMs: Long,
+    val albumKey: String? = null,
+    val loudnessLufs: Double? = null,
+    val truePeakDbtp: Double? = null,
+    val albumLoudnessLufs: Double? = null,
+    val albumTruePeakDbtp: Double? = null,
+    val loudnessSource: String = "MEASURED",
+    val qualityVerdict: String? = null,
+    val effectiveBitDepth: Int? = null,
+    val spectralCutoffHz: Int? = null,
+    val analyzedAtMs: Long = System.currentTimeMillis(),
+)
+
+@Dao
+interface AudioAnalysisDao {
+    @Query("SELECT * FROM audio_analysis WHERE trackKey = :trackKey LIMIT 1")
+    suspend fun getByTrackKey(trackKey: String): AudioAnalysis?
+
+    @Query("SELECT * FROM audio_analysis WHERE albumKey = :albumKey")
+    suspend fun getByAlbumKey(albumKey: String): List<AudioAnalysis>
+
+    @Query("SELECT * FROM audio_analysis")
+    suspend fun getAll(): List<AudioAnalysis>
+
+    @Query("SELECT * FROM audio_analysis")
+    fun getAllFlow(): kotlinx.coroutines.flow.Flow<List<AudioAnalysis>>
+
+    @Query("SELECT COUNT(*) FROM audio_analysis WHERE loudnessLufs IS NOT NULL")
+    suspend fun getAnalyzedLoudnessCount(): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(analysis: AudioAnalysis)
+
+    @Query("DELETE FROM audio_analysis WHERE trackKey = :trackKey")
+    suspend fun deleteByTrackKey(trackKey: String)
+
+    @Query("DELETE FROM audio_analysis")
+    suspend fun clearAll()
+}
+
 @Database(
-    entities = [SongOverride::class, Playlist::class, PlaylistSong::class, PlaybackStats::class],
-    version = 8,
+    entities = [
+        SongOverride::class,
+        Playlist::class,
+        PlaylistSong::class,
+        PlaybackStats::class,
+        AudioAnalysis::class,
+    ],
+    version = 9,
     autoMigrations = [
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
-        AutoMigration(from = 7, to = 8)
+        AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 8, to = 9),
     ],
     exportSchema = true
 )
@@ -149,6 +200,7 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun songOverrideDao(): SongOverrideDao
     abstract fun playlistDao(): PlaylistDao
     abstract fun playbackStatsDao(): PlaybackStatsDao
+    abstract fun audioAnalysisDao(): AudioAnalysisDao
 
     companion object {
         @Volatile

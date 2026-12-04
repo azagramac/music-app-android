@@ -167,6 +167,10 @@ class SettingsManager(context: Context) {
     var crossfeedMode: Int by audio::crossfeedMode
     var isDitherEnabled: Boolean by audio::isDitherEnabled
     var lossyHeadroomDb: Float by audio::lossyHeadroomDb
+    var replayGainMode: Int by audio::replayGainMode
+    var replayGainTargetLufs: Float by audio::replayGainTargetLufs
+    var replayGainPreventClipping: Boolean by audio::replayGainPreventClipping
+    var replayGainAnalyzeOnlyCharging: Boolean by audio::replayGainAnalyzeOnlyCharging
     var isSmartOutputRoutingEnabled: Boolean by audio::isSmartOutputRoutingEnabled
     var isAutoCarEqEnabled: Boolean by audio::isAutoCarEqEnabled
     var isRemoteRawLosslessEnabled: Boolean by audio::isRemoteRawLosslessEnabled

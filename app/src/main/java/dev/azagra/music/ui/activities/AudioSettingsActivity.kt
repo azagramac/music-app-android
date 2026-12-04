@@ -54,8 +54,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
+import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.HiResCriterion
+import dev.azagra.music.audio.ReplayGainMode
+import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.SettingsManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.azagra.music.ui.components.BouncySwitch
 import androidx.compose.ui.graphics.Color
 import dev.azagra.music.tools.PlaybackManager
@@ -114,6 +119,11 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     var hiResCriterion by remember { mutableIntStateOf(settingsManager.hiResCriterion) }
     var showHiResCriterionDialog by remember { mutableStateOf(false) }
     var showLossyHeadroomDialog by remember { mutableStateOf(false) }
+    var showReplayGainModeDialog by remember { mutableStateOf(false) }
+    var showReplayGainTargetDialog by remember { mutableStateOf(false) }
+    val analysisManager = remember { AudioAnalysisManager.getInstance(context) }
+    val analysisProgress by analysisManager.progress.collectAsStateWithLifecycle()
+    val settingsScope = rememberCoroutineScope()
     var is32BitFloatEnabled by remember { mutableStateOf(settingsManager.is32BitFloatEnabled) }
     var isExclusiveModeEnabled by remember { mutableStateOf(settingsManager.isExclusiveModeEnabled) }
     var isOffloadEnabled by remember { mutableStateOf(settingsManager.isOffloadEnabled) }
@@ -197,6 +207,118 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { showHiResCriterionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showReplayGainModeDialog) {
+        val currentMode = ReplayGainMode.fromId(playbackManager.replayGainMode)
+        val options = listOf(
+            ReplayGainMode.OFF to stringResource(R.string.replaygain_mode_off),
+            ReplayGainMode.TRACK to stringResource(R.string.replaygain_mode_track),
+            ReplayGainMode.ALBUM to stringResource(R.string.replaygain_mode_album),
+        )
+        AlertDialog(
+            onDismissRequest = { showReplayGainModeDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.replaygain_mode_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEach { (mode, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateReplayGainMode(mode.id)
+                                    showReplayGainModeDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = currentMode == mode,
+                                onClick = {
+                                    playbackManager.updateReplayGainMode(mode.id)
+                                    showReplayGainModeDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReplayGainModeDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showReplayGainTargetDialog) {
+        val currentTarget = playbackManager.replayGainTargetLufs
+        val options = listOf(
+            -14.0f to "-14 LUFS",
+            -16.0f to "-16 LUFS",
+            -18.0f to stringResource(R.string.replaygain_target_recommended),
+            -23.0f to "-23 LUFS (EBU R128)",
+        )
+        AlertDialog(
+            onDismissRequest = { showReplayGainTargetDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.95f) else Color(0xFFF5F5F5).copy(alpha = 0.95f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.replaygain_target_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    options.forEach { (lufs, label) ->
+                        val isSelected = kotlin.math.abs(currentTarget - lufs) < 0.25f
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    playbackManager.updateReplayGainTargetLufs(lufs)
+                                    showReplayGainTargetDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = {
+                                    playbackManager.updateReplayGainTargetLufs(lufs)
+                                    showReplayGainTargetDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showReplayGainTargetDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -1024,6 +1146,111 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     position = SectionPosition.MIDDLE,
                     onClick = { showLossyHeadroomDialog = true }
                 )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.replaygain_mode_title),
+                    supportingText = run {
+                        val modeLabel = when (ReplayGainMode.fromId(playbackManager.replayGainMode)) {
+                            ReplayGainMode.OFF -> stringResource(R.string.replaygain_mode_off)
+                            ReplayGainMode.TRACK -> stringResource(R.string.replaygain_mode_track)
+                            ReplayGainMode.ALBUM -> stringResource(R.string.replaygain_mode_album)
+                        }
+                        stringResource(R.string.replaygain_mode_desc, modeLabel)
+                    },
+                    icon = Icons.Default.Equalizer,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showReplayGainModeDialog = true }
+                )
+
+                if (playbackManager.replayGainMode != ReplayGainMode.OFF.id) {
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_target_title),
+                        supportingText = stringResource(
+                            R.string.replaygain_target_desc,
+                            String.format(java.util.Locale.US, "%.0f", playbackManager.replayGainTargetLufs)
+                        ),
+                        icon = Icons.Default.Tune,
+                        position = SectionPosition.MIDDLE,
+                        onClick = { showReplayGainTargetDialog = true }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_prevent_clipping_title),
+                        supportingText = stringResource(R.string.replaygain_prevent_clipping_desc),
+                        icon = Icons.Default.HighQuality,
+                        position = SectionPosition.MIDDLE,
+                        trailingContent = {
+                            val prevent = playbackManager.replayGainPreventClipping
+                            BouncySwitch(
+                                checked = prevent,
+                                onCheckedChange = { playbackManager.updateReplayGainPreventClipping(it) },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (prevent) Icons.Default.Check else Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_charging_only_title),
+                        supportingText = stringResource(R.string.replaygain_charging_only_desc),
+                        icon = Icons.Default.Sync,
+                        position = SectionPosition.MIDDLE,
+                        trailingContent = {
+                            val onlyCharging = playbackManager.replayGainAnalyzeOnlyCharging
+                            BouncySwitch(
+                                checked = onlyCharging,
+                                onCheckedChange = { playbackManager.updateReplayGainAnalyzeOnlyCharging(it) },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (onlyCharging) Icons.Default.Check else Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.replaygain_scan_title),
+                        supportingText = when {
+                            analysisProgress.isRunning -> stringResource(
+                                R.string.replaygain_scan_running,
+                                analysisProgress.analyzedCount,
+                                analysisProgress.totalCount,
+                                analysisProgress.currentTrackTitle.orEmpty()
+                            )
+                            analysisProgress.pausedForBattery -> stringResource(
+                                R.string.replaygain_scan_paused_battery,
+                                analysisProgress.analyzedCount,
+                                analysisProgress.totalCount
+                            )
+                            else -> stringResource(
+                                R.string.replaygain_scan_idle,
+                                analysisProgress.analyzedCount
+                            )
+                        },
+                        icon = Icons.Default.GraphicEq,
+                        position = SectionPosition.MIDDLE,
+                        onClick = {
+                            if (analysisProgress.isRunning) {
+                                analysisManager.cancelScan()
+                            } else {
+                                settingsScope.launch {
+                                    val songs = withContext(Dispatchers.IO) {
+                                        MusicProvider(context).getCachedSongs()
+                                    }
+                                    analysisManager.startLibraryScan(songs, ignoreChargingConstraint = true)
+                                }
+                            }
+                        }
+                    )
+                }
 
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.audio_smart_routing_title),

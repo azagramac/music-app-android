@@ -59,9 +59,18 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     @Volatile private var sourceIsLossy: Boolean = false
     @Volatile private var sourceHasPeakInfo: Boolean = false
     @Volatile private var lossyHeadroomDb: Double = OutputDepthPolicy.DEFAULT_LOSSY_HEADROOM_DB
+    @Volatile private var replayGainDb: Double = 0.0
+    @Volatile private var replayGainTargetLinear: Double = 1.0
+    @Volatile private var replayGainRampMs: Double = DEFAULT_REPLAYGAIN_RAMP_MS
+    @Volatile private var replayGainRampPending: Boolean = false
 
     @Volatile private var preampLinear: Double = 1.0
     @Volatile private var activeEqMask: Int = 0
+
+    // Audio-thread smooth linear gain ramp state (5..20 ms on gapless track changes)
+    private var currentReplayGainLinear: Double = 1.0
+    private var rampStepLinear: Double = 0.0
+    private var rampRemainingFrames: Int = 0
 
     // Latched only inside onConfigure() so output format/dither never mutates mid-buffer
     private var configuredDecision: OutputDepthDecision = OutputDepthDecision(
@@ -94,7 +103,8 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     private var currentSampleRateHz: Int = 48000
     private var lastEffectiveActive: Boolean = false
 
-    fun isDspActive(): Boolean = isEffectiveEqActive() || isEffectiveCrossfeedActive()
+    fun isDspActive(): Boolean =
+        isEffectiveEqActive() || isEffectiveCrossfeedActive() || abs(replayGainDb) > 0.01
 
     fun isProcessingActive(): Boolean = isDspActive() || configuredDecision.requiresProcessing
 
@@ -170,6 +180,37 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         this.sourceIsLossy = isLossySource
         this.sourceHasPeakInfo = hasPeakInfo
         return checkReconfigureNeeded()
+    }
+
+    /**
+     * Updates the 64-bit ReplayGain stage (applied before EQ) with a smooth 5..20 ms ramp
+     * so gapless track transitions and live analysis updates never click.
+     *
+     * Returns `true` if a pipeline reconfigure is needed (e.g. leaving or entering bit-perfect bypass).
+     */
+    @Synchronized
+    fun updateReplayGainDb(gainDb: Double, rampMs: Double = DEFAULT_REPLAYGAIN_RAMP_MS): Boolean {
+        val clampedDb = if (gainDb.isFinite()) {
+            gainDb.coerceIn(ReplayGainCalculator.MIN_GAIN_DB, ReplayGainCalculator.MAX_GAIN_DB)
+        } else {
+            0.0
+        }
+        val clampedRamp = rampMs.coerceIn(MIN_REPLAYGAIN_RAMP_MS, MAX_REPLAYGAIN_RAMP_MS)
+        replayGainDb = clampedDb
+        replayGainTargetLinear = 10.0.pow(clampedDb / 20.0)
+        replayGainRampMs = clampedRamp
+        replayGainRampPending = true
+        return checkReconfigureNeeded()
+    }
+
+    /**
+     * Immediately snaps the ReplayGain ramp to its target value (used on flush / fresh track start).
+     */
+    private fun snapReplayGainToTarget() {
+        currentReplayGainLinear = replayGainTargetLinear
+        rampStepLinear = 0.0
+        rampRemainingFrames = 0
+        replayGainRampPending = false
     }
 
     @Synchronized
@@ -320,11 +361,13 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
         resetFilterStates()
+        snapReplayGainToTarget()
     }
 
     override fun onReset() {
         channelBandStates = emptyArray()
         resetFilterStates()
+        snapReplayGainToTarget()
     }
 
     private fun resetFilterStates() {
@@ -380,9 +423,36 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         val hiB1 = bs2bB1Hi
         val useDither = decision.applyDither && outEncoding == C.ENCODING_PCM_16BIT
 
+        if (replayGainRampPending) {
+            replayGainRampPending = false
+            val target = replayGainTargetLinear
+            val rampFrames = ((currentSampleRateHz * replayGainRampMs) / 1000.0).roundToInt().coerceAtLeast(1)
+            val delta = target - currentReplayGainLinear
+            if (abs(delta) < 1e-7) {
+                currentReplayGainLinear = target
+                rampStepLinear = 0.0
+                rampRemainingFrames = 0
+            } else {
+                rampStepLinear = delta / rampFrames.toDouble()
+                rampRemainingFrames = rampFrames
+            }
+        }
+
         val frameSamples = DoubleArray(chCount)
 
         for (frame in 0 until frameCount) {
+            val rgGain = if (rampRemainingFrames > 0) {
+                currentReplayGainLinear += rampStepLinear
+                rampRemainingFrames--
+                if (rampRemainingFrames == 0) {
+                    currentReplayGainLinear = replayGainTargetLinear
+                    rampStepLinear = 0.0
+                }
+                currentReplayGainLinear
+            } else {
+                currentReplayGainLinear
+            }
+
             for (ch in 0 until chCount) {
                 var sample = when (inEncoding) {
                     C.ENCODING_PCM_FLOAT -> inputBuffer.float.toDouble()
@@ -390,6 +460,10 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
                     C.ENCODING_PCM_24BIT -> readInt24(inputBuffer).toDouble() / INT24_SCALE
                     C.ENCODING_PCM_16BIT -> inputBuffer.short.toDouble() / INT16_SCALE
                     else -> 0.0
+                }
+
+                if (rgGain != 1.0) {
+                    sample *= rgGain
                 }
 
                 if (headroom != 1.0) {
@@ -612,6 +686,9 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         private const val INT24_SCALE = 8388608.0
         private const val INT32_SCALE = 2147483648.0
         private const val INV_2_POW_53 = 1.0 / (1L shl 53).toDouble()
+        const val MIN_REPLAYGAIN_RAMP_MS = 5.0
+        const val MAX_REPLAYGAIN_RAMP_MS = 20.0
+        const val DEFAULT_REPLAYGAIN_RAMP_MS = 15.0
 
         fun parseBandsCsv(csv: String): FloatArray {
             val out = FloatArray(BAND_COUNT)

@@ -88,6 +88,28 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         get() = prefs.getFloat("lossy_headroom_db", -1.5f).coerceIn(-6.0f, 0.0f)
         set(value) = prefs.edit { putFloat("lossy_headroom_db", value.coerceIn(-6.0f, 0.0f)) }
 
+    // ─── ReplayGain / Loudness Normalization (ITU-R BS.1770-4 / EBU R128) ───
+
+    /** 0 = OFF, 1 = TRACK, 2 = ALBUM */
+    var replayGainMode: Int
+        get() = prefs.getInt("replaygain_mode", 0).coerceIn(0, 2)
+        set(value) = prefs.edit { putInt("replaygain_mode", value.coerceIn(0, 2)) }
+
+    /** Target integrated loudness in LUFS (default -18.0 LUFS). */
+    var replayGainTargetLufs: Float
+        get() = prefs.getFloat("replaygain_target_lufs", -18.0f).coerceIn(-23.0f, -12.0f)
+        set(value) = prefs.edit { putFloat("replaygain_target_lufs", value.coerceIn(-23.0f, -12.0f)) }
+
+    /** Prevent true peak from exceeding -1.0 dBTP when applying ReplayGain. */
+    var replayGainPreventClipping: Boolean
+        get() = prefs.getBoolean("replaygain_prevent_clipping", true)
+        set(value) = prefs.edit { putBoolean("replaygain_prevent_clipping", value) }
+
+    /** Restrict background library loudness scanning to when the device is charging. */
+    var replayGainAnalyzeOnlyCharging: Boolean
+        get() = prefs.getBoolean("replaygain_analyze_only_charging", true)
+        set(value) = prefs.edit { putBoolean("replaygain_analyze_only_charging", value) }
+
     var isEqEnabled: Boolean
         get() = prefs.getBoolean("is_eq_enabled", false)
         set(value) = prefs.edit { putBoolean("is_eq_enabled", value) }

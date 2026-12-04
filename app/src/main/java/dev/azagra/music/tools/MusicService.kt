@@ -28,6 +28,7 @@ import android.content.ContentUris
 import android.os.Bundle
 import android.os.Environment
 import dev.azagra.music.data.MusicDatabase
+import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.BalanceAudioProcessor
 import dev.azagra.music.audio.BluetoothAudioInspector
 import dev.azagra.music.audio.DirectOutputAudioSink
@@ -36,6 +37,8 @@ import dev.azagra.music.audio.MusicRenderersFactory
 import dev.azagra.music.audio.OutputDepthPolicy
 import dev.azagra.music.audio.OutputRoute
 import dev.azagra.music.audio.ParametricEqPresets
+import dev.azagra.music.audio.ReplayGainCalculator
+import dev.azagra.music.audio.ReplayGainMode
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import coil.ImageLoader
@@ -122,6 +125,7 @@ class MusicService : MediaLibraryService() {
     private val secondaryBalanceProcessor = BalanceAudioProcessor()
     private val primaryHiResDspProcessor = HiResDspAudioProcessor()
     private val secondaryHiResDspProcessor = HiResDspAudioProcessor()
+    private var analysisTrackListener: ((String, dev.azagra.music.data.AudioAnalysis) -> Unit)? = null
     private var bluetoothAudioInspector: BluetoothAudioInspector? = null
     private var nothingGlyphController: NothingGlyphController? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
@@ -269,14 +273,75 @@ class MusicService : MediaLibraryService() {
         return OutputRoute.SPEAKER_OR_WIRED
     }
 
-    private fun updateProcessorTrackContext(processor: HiResDspAudioProcessor, song: Song?): Boolean {
+    private fun updateProcessorTrackContext(
+        processor: HiResDspAudioProcessor,
+        song: Song?,
+        hasPeakInfo: Boolean = false,
+    ): Boolean {
         if (song == null) return false
         val ext = song.path.substringAfterLast('.', "").ifBlank { null }
         return processor.updateTrackContext(
             sourceBitDepth = song.bitDepth,
             isLossySource = OutputDepthPolicy.isLossyFormat(song.format, ext),
-            hasPeakInfo = false,
+            hasPeakInfo = hasPeakInfo,
         )
+    }
+
+    private fun applyReplayGainForSong(
+        processor: HiResDspAudioProcessor,
+        song: Song?,
+        allowRamp: Boolean,
+        enqueueIfMissing: Boolean = true,
+    ) {
+        val mode = ReplayGainMode.fromId(settingsManager.replayGainMode)
+        if (song == null || mode == ReplayGainMode.OFF) {
+            val changed = processor.updateReplayGainDb(0.0, rampMs = if (allowRamp) 15.0 else 5.0)
+            if (changed && processor === primaryHiResDspProcessor && isPlayerPrepared && !isCrossfading) {
+                reconfigureAudioEngine()
+            }
+            return
+        }
+        serviceScope.launch {
+            val manager = AudioAnalysisManager.getInstance(applicationContext)
+            val analysis = manager.getValidAnalysis(song)
+            if (analysis?.loudnessLufs == null) {
+                val changed = processor.updateReplayGainDb(0.0, rampMs = if (allowRamp) 15.0 else 5.0)
+                if (changed && processor === primaryHiResDspProcessor && isPlayerPrepared && !isCrossfading) {
+                    reconfigureAudioEngine()
+                }
+                if (enqueueIfMissing) {
+                    val pm = PlaybackManager.getInstance(applicationContext)
+                    val upcoming = pm.getNextSong()?.let(::listOf).orEmpty()
+                    manager.enqueuePriority(song, upcoming)
+                }
+                return@launch
+            }
+            val (albumLufs, albumPeak) = if (mode == ReplayGainMode.ALBUM) {
+                manager.getAlbumLoudness(song)
+            } else {
+                analysis.albumLoudnessLufs to analysis.albumTruePeakDbtp
+            }
+            val gainDb = ReplayGainCalculator.computeGainDb(
+                mode = mode,
+                targetLufs = settingsManager.replayGainTargetLufs.toDouble(),
+                preventClipping = settingsManager.replayGainPreventClipping,
+                trackLoudnessLufs = analysis.loudnessLufs,
+                trackTruePeakDbtp = analysis.truePeakDbtp,
+                albumLoudnessLufs = albumLufs,
+                albumTruePeakDbtp = albumPeak,
+            )
+            // Ensure this song is still active on the target processor before applying
+            if (processor === primaryHiResDspProcessor && activeSong?.id != song.id) return@launch
+            val trackChanged = updateProcessorTrackContext(
+                processor = processor,
+                song = song,
+                hasPeakInfo = analysis.truePeakDbtp != null,
+            )
+            val gainChanged = processor.updateReplayGainDb(gainDb, rampMs = if (allowRamp) 15.0 else 5.0)
+            if ((trackChanged || gainChanged) && processor === primaryHiResDspProcessor && isPlayerPrepared && !isCrossfading) {
+                reconfigureAudioEngine()
+            }
+        }
     }
 
     private fun syncOutputRouteContextAndReconfigureIfNeeded(isCar: Boolean = isCarUiMode()) {
@@ -367,6 +432,7 @@ class MusicService : MediaLibraryService() {
         if (bypassChanged && isPlayerPrepared) {
             reconfigureAudioEngine()
         }
+        applyReplayGainForSong(primaryHiResDspProcessor, activeSong, allowRamp = true)
     }
 
     fun updatePreferredAudioDevice(deviceId: Int) {
@@ -509,6 +575,7 @@ class MusicService : MediaLibraryService() {
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
+                applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
                 val curIdx = player.currentMediaItemIndex
                 if (curIdx > 0) {
                     runCatching { player.removeMediaItems(0, curIdx) }
@@ -1134,6 +1201,14 @@ class MusicService : MediaLibraryService() {
                 }
             }
         }
+        val rgListener: (String, dev.azagra.music.data.AudioAnalysis) -> Unit = { trackKey, _ ->
+            val current = activeSong
+            if (current != null && AudioAnalysisManager.trackKeyFor(current) == trackKey) {
+                applyReplayGainForSong(primaryHiResDspProcessor, current, allowRamp = true, enqueueIfMissing = false)
+            }
+        }
+        analysisTrackListener = rgListener
+        AudioAnalysisManager.getInstance(applicationContext).addOnTrackAnalyzedListener(rgListener)
         val callback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
                 val isHeadsetAdded = addedDevices?.any {
@@ -1765,6 +1840,7 @@ class MusicService : MediaLibraryService() {
         try {
             val pm = PlaybackManager.getInstance(applicationContext)
             syncHiResProcessorsFromSettings()
+            applyReplayGainForSong(primaryHiResDspProcessor, song, allowRamp = false)
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = true
@@ -1919,6 +1995,7 @@ class MusicService : MediaLibraryService() {
                 })
 
                 updateProcessorTrackContext(secondaryHiResDspProcessor, nextSong)
+                applyReplayGainForSong(secondaryHiResDspProcessor, nextSong, allowRamp = false)
                 sec.volume = 0f
                 sec.setMediaItem(buildMediaItemForSong(nextSong))
                 sec.prepare()
@@ -2028,6 +2105,7 @@ class MusicService : MediaLibraryService() {
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
+                applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
                 PlaybackManager.getInstance(applicationContext).updateCurrentSongState(nextSong)
                 syncGaplessNextTrack()
 
@@ -2599,6 +2677,10 @@ class MusicService : MediaLibraryService() {
         autoResumeJob = null
         bluetoothAudioInspector?.release()
         bluetoothAudioInspector = null
+        analysisTrackListener?.let {
+            AudioAnalysisManager.getInstance(applicationContext).removeOnTrackAnalyzedListener(it)
+        }
+        analysisTrackListener = null
         nothingGlyphController?.release()
         nothingGlyphController = null
         pauseTimeoutJob?.cancel()
