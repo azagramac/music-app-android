@@ -295,8 +295,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 val snapshot = WidgetPlaybackSnapshot(
                     song = currentSong,
                     isPlaying = isPlaying,
-                    positionMs = playbackManager.getCurrentPosition(),
-                    durationMs = playbackManager.getDuration().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
+                    positionMs = playbackManager.currentPosition().toLong(),
+                    durationMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
                     outputIconRes = getOutputIconRes(context),
                 )
                 val responsiveViews = WidgetRenderer.buildExpressiveRemoteViews(context, snapshot, settingsManager)

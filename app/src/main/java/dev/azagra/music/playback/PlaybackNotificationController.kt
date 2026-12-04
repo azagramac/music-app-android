@@ -329,8 +329,8 @@ internal class PlaybackNotificationController(
                 val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
                     song = song,
                     isPlaying = playing,
-                    positionMs = pm.getCurrentPosition(),
-                    durationMs = pm.getDuration().takeIf { it > 0L } ?: (song?.duration ?: 0L),
+                    positionMs = pm.currentPosition().toLong(),
+                    durationMs = pm.duration().toLong().takeIf { it > 0L } ?: (song?.duration ?: 0L),
                     outputIconRes = getOutputIconRes(),
                 )
                 val expressiveViews = dev.azagra.music.widget.WidgetRenderer.buildExpressiveRemoteViews(
