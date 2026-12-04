@@ -837,6 +837,13 @@ fun MainScreen(
     val updateChangelog = remember(currentVersionCode) {
         dev.azagra.music.core.ChangelogManager.getChangelog(context, currentVersionCode)
     }
+    var availableGitHubRelease by remember { mutableStateOf<dev.azagra.music.core.GitHubReleaseInfo?>(null) }
+
+    LaunchedEffect(showUpdateSheet) {
+        if (!showUpdateSheet && dev.azagra.music.BuildConfig.HAS_IN_APP_UPDATER) {
+            availableGitHubRelease = dev.azagra.music.core.AppUpdateManager.checkForUpdate(context, force = false)
+        }
+    }
     
     val isDarkThemeMini = when (themeMode) {
         1 -> false
@@ -3446,6 +3453,17 @@ fun MainScreen(
                 showUpdateSheet = false
             }
         )
+    } else {
+        availableGitHubRelease?.let { release ->
+            AppUpdateAvailableSheet(
+                release = release,
+                onDismiss = { availableGitHubRelease = null },
+                onSkipVersion = {
+                    dev.azagra.music.core.AppUpdateManager.skipVersion(context, release.tagName)
+                    availableGitHubRelease = null
+                }
+            )
+        }
     }
 }
 

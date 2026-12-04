@@ -2811,6 +2811,52 @@ fun SettingsScreen(
                             onClick = { showDonateDialog = true }
                         ) 
 
+                        if (BuildConfig.HAS_IN_APP_UPDATER) {
+                            var checkingUpdate by remember { mutableStateOf(false) }
+                            var manualRelease by remember { mutableStateOf<dev.azagra.music.core.GitHubReleaseInfo?>(null) }
+                            val updateScope = rememberCoroutineScope()
+
+                            manualRelease?.let { release ->
+                                dev.azagra.music.ui.sheets.AppUpdateAvailableSheet(
+                                    release = release,
+                                    onDismiss = { manualRelease = null },
+                                    onSkipVersion = {
+                                        dev.azagra.music.core.AppUpdateManager.skipVersion(context, release.tagName)
+                                        manualRelease = null
+                                    }
+                                )
+                            }
+
+                            SettingsPreferenceItem(
+                                headlineText = stringResource(R.string.app_update_check_title),
+                                supportingText = if (checkingUpdate) {
+                                    stringResource(R.string.app_update_checking)
+                                } else {
+                                    stringResource(R.string.app_update_check_desc)
+                                },
+                                icon = Icons.Default.CloudDownload,
+                                position = SectionPosition.MIDDLE,
+                                onClick = {
+                                    if (!checkingUpdate) {
+                                        checkingUpdate = true
+                                        updateScope.launch {
+                                            val release = dev.azagra.music.core.AppUpdateManager.checkForUpdate(context, force = true)
+                                            checkingUpdate = false
+                                            if (release != null) {
+                                                manualRelease = release
+                                            } else {
+                                                Toast.makeText(
+                                                    context,
+                                                    context.getString(R.string.app_update_up_to_date),
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
+
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.about),
                             supportingText = "${resources.getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}",

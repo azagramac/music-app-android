@@ -64,9 +64,14 @@ import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.viewmodels.MusicViewModel
+import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.AudioQualityTier
 import dev.azagra.music.audio.OutputConfiguration
 import dev.azagra.music.audio.OutputConfigurationUtils
+import dev.azagra.music.audio.RealQualityVerdict
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -3266,6 +3271,104 @@ fun AudioDetailsBottomSheet(
                                     blurColors = blurColors
                                 )
                             }
+                        }
+                    }
+                }
+
+                // Real Quality Hint ("indicio") & Loudness Analysis section
+                val analysisManager = remember { AudioAnalysisManager.getInstance(context) }
+                var trackAnalysis by remember(song.id) { mutableStateOf<dev.azagra.music.data.AudioAnalysis?>(null) }
+                var isAnalyzingQuality by remember(song.id) { mutableStateOf(false) }
+                val qualityScope = rememberCoroutineScope()
+
+                LaunchedEffect(song.id) {
+                    trackAnalysis = withContext(Dispatchers.IO) {
+                        analysisManager.getValidAnalysis(song)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (blurColors.hasBlur) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.quality_hint_section_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = qualityColor
+                        )
+                        Text(
+                            text = stringResource(R.string.quality_hint_disclaimer),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = blurColors.secondaryTextColor
+                        )
+                        val analysis = trackAnalysis
+                        if (analysis?.qualityVerdict != null) {
+                            val verdict = RealQualityVerdict.fromName(analysis.qualityVerdict)
+                            val verdictLabel = when (verdict) {
+                                RealQualityVerdict.GENUINE -> stringResource(R.string.quality_verdict_genuine)
+                                RealQualityVerdict.SUSPECT_TRANSCODE -> stringResource(R.string.quality_verdict_suspect_transcode)
+                                RealQualityVerdict.PADDED_BIT_DEPTH -> stringResource(R.string.quality_verdict_padded_bit_depth)
+                                RealQualityVerdict.UPSAMPLED_SUSPECT -> stringResource(R.string.quality_verdict_upsampled_suspect)
+                                RealQualityVerdict.LOSSY_SOURCE -> stringResource(R.string.quality_verdict_lossy_source)
+                                RealQualityVerdict.UNKNOWN -> stringResource(R.string.quality_verdict_unknown)
+                            }
+                            AudioDetailItem(
+                                label = stringResource(R.string.quality_hint_verdict_label),
+                                value = verdictLabel,
+                                blurColors = blurColors
+                            )
+                            analysis.spectralCutoffHz?.let { cutoff ->
+                                AudioDetailItem(
+                                    label = stringResource(R.string.quality_hint_cutoff_label),
+                                    value = String.format(java.util.Locale.US, "%.1f kHz", cutoff / 1000.0),
+                                    blurColors = blurColors
+                                )
+                            }
+                            analysis.effectiveBitDepth?.let { effBits ->
+                                AudioDetailItem(
+                                    label = stringResource(R.string.quality_hint_effective_bits_label),
+                                    value = "$effBits-bit",
+                                    blurColors = blurColors
+                                )
+                            }
+                        } else {
+                            TextButton(
+                                enabled = !isAnalyzingQuality,
+                                onClick = {
+                                    isAnalyzingQuality = true
+                                    qualityScope.launch {
+                                        trackAnalysis = withContext(Dispatchers.IO) {
+                                            analysisManager.analyzeQualityForSong(song)
+                                        }
+                                        isAnalyzingQuality = false
+                                    }
+                                }
+                            ) {
+                                Text(
+                                    text = if (isAnalyzingQuality) {
+                                        stringResource(R.string.quality_hint_analyzing)
+                                    } else {
+                                        stringResource(R.string.quality_hint_analyze_now)
+                                    }
+                                )
+                            }
+                        }
+                        if (analysis?.loudnessLufs != null) {
+                            val peakPart = analysis.truePeakDbtp?.let {
+                                String.format(java.util.Locale.US, " • %.1f dBTP", it)
+                            }.orEmpty()
+                            AudioDetailItem(
+                                label = stringResource(R.string.quality_hint_loudness_label),
+                                value = String.format(java.util.Locale.US, "%.1f LUFS%s", analysis.loudnessLufs, peakPart),
+                                blurColors = blurColors
+                            )
                         }
                     }
                 }

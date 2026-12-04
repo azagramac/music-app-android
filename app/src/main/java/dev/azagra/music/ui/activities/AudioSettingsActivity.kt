@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import dev.azagra.music.R
 import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.HiResCriterion
+import dev.azagra.music.audio.RealQualityVerdict
 import dev.azagra.music.audio.ReplayGainMode
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.SettingsManager
@@ -121,6 +122,9 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
     var showLossyHeadroomDialog by remember { mutableStateOf(false) }
     var showReplayGainModeDialog by remember { mutableStateOf(false) }
     var showReplayGainTargetDialog by remember { mutableStateOf(false) }
+    var showQualityReportDialog by remember { mutableStateOf(false) }
+    var qualityReportItems by remember { mutableStateOf<List<dev.azagra.music.data.AudioAnalysis>>(emptyList()) }
+    var qualityReportFilter by remember { mutableStateOf<RealQualityVerdict?>(null) }
     val analysisManager = remember { AudioAnalysisManager.getInstance(context) }
     val analysisProgress by analysisManager.progress.collectAsStateWithLifecycle()
     val settingsScope = rememberCoroutineScope()
@@ -207,6 +211,107 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
             },
             confirmButton = {
                 TextButton(onClick = { showHiResCriterionDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    if (showQualityReportDialog) {
+        LaunchedEffect(showQualityReportDialog, analysisProgress.analyzedCount) {
+            qualityReportItems = withContext(Dispatchers.IO) {
+                analysisManager.getAllAnalyses().filter { it.qualityVerdict != null }
+            }
+        }
+        val filtered = remember(qualityReportItems, qualityReportFilter) {
+            val f = qualityReportFilter
+            if (f == null) qualityReportItems
+            else qualityReportItems.filter { it.qualityVerdict == f.name }
+        }
+        AlertDialog(
+            onDismissRequest = { showQualityReportDialog = false },
+            containerColor = if (hasBlurBackground) (if (isDarkTheme) Color(0xFF1E1E1E).copy(alpha = 0.96f) else Color(0xFFF5F5F5).copy(alpha = 0.96f)) else MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = {
+                Text(
+                    stringResource(R.string.quality_report_title),
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.quality_hint_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasBlurBackground) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    // Filter chips row
+                    val filters = listOf<Pair<RealQualityVerdict?, String>>(
+                        null to "${stringResource(R.string.quality_report_filter_all)} (${qualityReportItems.size})",
+                        RealQualityVerdict.GENUINE to "${stringResource(R.string.quality_verdict_genuine)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.GENUINE.name }})",
+                        RealQualityVerdict.SUSPECT_TRANSCODE to "${stringResource(R.string.quality_verdict_suspect_transcode)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.SUSPECT_TRANSCODE.name }})",
+                        RealQualityVerdict.PADDED_BIT_DEPTH to "${stringResource(R.string.quality_verdict_padded_bit_depth)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.PADDED_BIT_DEPTH.name }})",
+                        RealQualityVerdict.UPSAMPLED_SUSPECT to "${stringResource(R.string.quality_verdict_upsampled_suspect)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.UPSAMPLED_SUSPECT.name }})",
+                        RealQualityVerdict.LOSSY_SOURCE to "${stringResource(R.string.quality_verdict_lossy_source)} (${qualityReportItems.count { it.qualityVerdict == RealQualityVerdict.LOSSY_SOURCE.name }})",
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        filters.forEach { (verdict, label) ->
+                            FilterChip(
+                                selected = qualityReportFilter == verdict,
+                                onClick = { qualityReportFilter = verdict },
+                                label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                            )
+                        }
+                    }
+                    HorizontalDivider()
+                    if (filtered.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.quality_report_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        filtered.take(60).forEach { entry ->
+                            val fileName = entry.trackKey.substringAfterLast('/')
+                            val cutoff = entry.spectralCutoffHz?.let { String.format(java.util.Locale.US, "%.1f kHz", it / 1000.0) } ?: "—"
+                            val bits = entry.effectiveBitDepth?.let { "$it-bit" } ?: ""
+                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Text(
+                                    text = fileName,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${entry.qualityVerdict} • $cutoff ${if (bits.isNotEmpty()) "• $bits" else ""}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        settingsScope.launch {
+                            val songs = withContext(Dispatchers.IO) { MusicProvider(context).getCachedSongs() }
+                            analysisManager.startLibraryScan(songs, ignoreChargingConstraint = true)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.quality_report_scan_library))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQualityReportDialog = false }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
@@ -1251,6 +1356,14 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                         }
                     )
                 }
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.quality_report_title),
+                    supportingText = stringResource(R.string.quality_report_desc),
+                    icon = Icons.Default.AutoAwesome,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showQualityReportDialog = true }
+                )
 
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.audio_smart_routing_title),

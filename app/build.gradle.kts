@@ -63,10 +63,12 @@ android {
             dimension = "distribution"
             isDefault = true
             buildConfigField("boolean", "HAS_NOTHING_GLYPH", "true")
+            buildConfigField("boolean", "HAS_IN_APP_UPDATER", "true")
         }
         create("foss") {
             dimension = "distribution"
             buildConfigField("boolean", "HAS_NOTHING_GLYPH", "false")
+            buildConfigField("boolean", "HAS_IN_APP_UPDATER", "false")
         }
     }
 

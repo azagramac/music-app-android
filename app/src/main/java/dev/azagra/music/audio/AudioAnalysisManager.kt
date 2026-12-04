@@ -76,6 +76,49 @@ class AudioAnalysisManager private constructor(context: Context) {
     }
 
     /**
+     * Returns all stored [AudioAnalysis] rows (used by the Quality Report screen).
+     */
+    suspend fun getAllAnalyses(): List<AudioAnalysis> = dao.getAll()
+
+    /**
+     * Runs real-quality analysis ([AudioQualityAnalyzer]) on [song] on demand, merging with any
+     * existing loudness data in Room and returning the updated [AudioAnalysis].
+     */
+    suspend fun analyzeQualityForSong(song: Song): AudioAnalysis? {
+        val key = trackKeyFor(song) ?: return null
+        if (!isLocalAnalyzable(song)) return null
+        val existing = getValidAnalysis(song)
+        if (existing?.qualityVerdict != null) return existing
+
+        val (size, mtime) = fileSignatureFor(song)
+        val ext = song.path.substringAfterLast('.', "").ifBlank { null }
+        val isLossless = !OutputDepthPolicy.isLossyFormat(song.format, ext)
+        val quality = AudioQualityAnalyzer.analyzeTrack(
+            context = appContext,
+            filePath = song.path.ifBlank { null },
+            contentUri = song.uri,
+            durationMs = song.duration,
+            declaredBitDepth = song.bitDepth,
+            isLosslessContainer = isLossless,
+        )
+        val merged = (existing ?: AudioAnalysis(
+            trackKey = key,
+            fileSizeBytes = size,
+            lastModifiedMs = mtime,
+            albumKey = albumKeyFor(song),
+        )).copy(
+            fileSizeBytes = size,
+            lastModifiedMs = mtime,
+            qualityVerdict = quality.verdict.name,
+            effectiveBitDepth = quality.effectiveBitDepth,
+            spectralCutoffHz = quality.spectralCutoffHz,
+            analyzedAtMs = System.currentTimeMillis(),
+        )
+        dao.upsert(merged)
+        return merged
+    }
+
+    /**
      * Looks up a valid cached [AudioAnalysis] for [song], automatically invalidating if file size
      * or last-modified timestamp changed.
      */
@@ -223,7 +266,7 @@ class AudioAnalysisManager private constructor(context: Context) {
                     }
 
                     val existing = getValidAnalysis(song)
-                    if (existing?.loudnessLufs != null) {
+                    if (existing?.loudnessLufs != null && existing.qualityVerdict != null) {
                         updateProgressAfterItem(song.title)
                         continue
                     }
@@ -234,11 +277,35 @@ class AudioAnalysisManager private constructor(context: Context) {
                         pausedForBattery = false,
                     )
 
-                    val analyzed = analyzeTrackLoudness(song, isCancelled = { !isActive })
-                    if (analyzed != null) {
-                        dao.upsert(analyzed)
+                    val base = if (existing?.loudnessLufs != null) {
+                        existing
+                    } else {
+                        analyzeTrackLoudness(song, isCancelled = { !isActive })
+                    }
+                    if (base != null) {
+                        val finalEntry = if (base.qualityVerdict == null && !isCancelledCheck(!isActive)) {
+                            val ext = song.path.substringAfterLast('.', "").ifBlank { null }
+                            val isLossless = !OutputDepthPolicy.isLossyFormat(song.format, ext)
+                            val q = AudioQualityAnalyzer.analyzeTrack(
+                                context = appContext,
+                                filePath = song.path.ifBlank { null },
+                                contentUri = song.uri,
+                                durationMs = song.duration,
+                                declaredBitDepth = song.bitDepth,
+                                isLosslessContainer = isLossless,
+                                isCancelled = { !isActive },
+                            )
+                            base.copy(
+                                qualityVerdict = q.verdict.name,
+                                effectiveBitDepth = q.effectiveBitDepth,
+                                spectralCutoffHz = q.spectralCutoffHz,
+                            )
+                        } else {
+                            base
+                        }
+                        dao.upsert(finalEntry)
                         listeners.forEach { listener ->
-                            runCatching { listener(analyzed.trackKey, analyzed) }
+                            runCatching { listener(finalEntry.trackKey, finalEntry) }
                         }
                     }
                     updateProgressAfterItem(song.title)
@@ -257,6 +324,8 @@ class AudioAnalysisManager private constructor(context: Context) {
             }
         }
     }
+
+    private fun isCancelledCheck(cancelled: Boolean): Boolean = cancelled
 
     private suspend fun updateProgressAfterItem(title: String) {
         val analyzed = runCatching { dao.getAnalyzedLoudnessCount() }.getOrDefault(_progress.value.analyzedCount)
