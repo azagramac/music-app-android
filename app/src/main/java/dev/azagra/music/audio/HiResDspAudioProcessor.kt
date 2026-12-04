@@ -74,7 +74,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     private var lastConfiguredOutputEncoding: Int = C.ENCODING_INVALID
 
     // Fast allocation-free xorshift64 PRNG for audio-thread TPDF dither
-    private var rngState: Long = 0x9E3779B97F4A7C15L
+    private var rngState: Long = 0x9E3779B97F4A7C15UL.toLong()
 
     // One BiquadCoeffs per band (shared across channels)
     @Volatile private var bandCoeffs: Array<BiquadCoeffs> = Array(BAND_COUNT) { BiquadCoeffs() }
