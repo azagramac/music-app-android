@@ -3306,7 +3306,7 @@ fun AudioDetailsBottomSheet(
                         Text(
                             text = stringResource(R.string.quality_hint_disclaimer),
                             style = MaterialTheme.typography.bodySmall,
-                            color = blurColors.secondaryTextColor
+                            color = blurColors.textSecondaryColor
                         )
                         val analysis = trackAnalysis
                         if (analysis?.qualityVerdict != null) {

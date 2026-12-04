@@ -203,7 +203,7 @@ fun AppUpdateAvailableSheet(
                         Text(
                             text = stringResource(R.string.app_update_downloading, state.percent, dlMb, totalMb),
                             style = MaterialTheme.typography.bodySmall,
-                            color = blurColors.secondaryTextColor
+                            color = blurColors.textSecondaryColor
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(
