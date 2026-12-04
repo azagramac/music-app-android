@@ -6,54 +6,30 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_m3_container_bg"
     android:clipToOutline="true"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:paddingStart="14dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="14dp"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="12dp"
     android:paddingBottom="8dp">
 
-    <!-- Top row: Equalizer (left) + Output circle (right) -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="28dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageView
-            android:id="@+id/widget_eq_icon"
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:contentDescription="@string/widget_cd_equalizer_status"
-            android:src="@drawable/ic_widget_eq_bars"
-            android:tint="@color/widget_m3_primary"
-            tools:ignore="UseAppTint" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <ImageView
-            android:id="@+id/widget_output_btn"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
-            android:background="@drawable/widget_m3_output_circle"
-            android:contentDescription="@string/widget_cd_audio_output"
-            android:padding="6dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/ic_speaker"
-            android:tint="@color/widget_m3_on_output_container"
-            tools:ignore="UseAppTint" />
-    </LinearLayout>
-
-    <!-- Middle row: Title/Artist (left) + Play/Pause (right) -->
+    <!-- Top compact row (3x2, 3x3, 2x2 rounded): EQ + Title/Artist (left) + Play & Output (right) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
         android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/widget_eq_icon"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/widget_cd_equalizer_status"
+            android:src="@drawable/ic_widget_eq_bars"
+            android:tint="@color/widget_m3_primary"
+            tools:ignore="UseAppTint" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -70,14 +46,13 @@
                 android:maxLines="1"
                 android:text="@string/app_name"
                 android:textColor="@color/widget_m3_on_surface"
-                android:textSize="17sp"
+                android:textSize="15sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_artist"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_tap_to_open"
@@ -87,30 +62,44 @@
 
         <ImageView
             android:id="@+id/widget_play_pause"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="6dp"
             android:background="@drawable/widget_m3_play_circle"
             android:contentDescription="@string/widget_cd_play_pause"
-            android:padding="12dp"
+            android:padding="10dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_widget_play"
             android:tint="@color/widget_m3_on_play_container"
             tools:ignore="UseAppTint" />
+
+        <ImageView
+            android:id="@+id/widget_output_btn"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:background="@drawable/widget_m3_output_circle"
+            android:contentDescription="@string/widget_cd_audio_output"
+            android:padding="6dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_speaker"
+            android:tint="@color/widget_m3_on_output_container"
+            tools:ignore="UseAppTint" />
     </LinearLayout>
 
-    <!-- Bottom row: Prev | Short animated wavy progress | Next -->
+    <!-- Bottom row: Prev | Animated wavy progress | Next (no heart/playlist crowding in 3x2) -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="36dp"
+        android:layout_height="34dp"
+        android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <ImageView
             android:id="@+id/widget_prev"
-            android:layout_width="34dp"
-            android:layout_height="36dp"
+            android:layout_width="32dp"
+            android:layout_height="34dp"
             android:contentDescription="@string/widget_cd_previous"
-            android:padding="7dp"
+            android:padding="6dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_widget_prev"
             android:tint="@color/widget_m3_on_surface"
@@ -119,19 +108,19 @@
         <ImageView
             android:id="@+id/widget_progress_image"
             android:layout_width="0dp"
-            android:layout_height="18dp"
+            android:layout_height="16dp"
             android:layout_weight="1"
             android:contentDescription="@null"
-            android:paddingStart="2dp"
-            android:paddingEnd="2dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
             android:scaleType="fitXY" />
 
         <ImageView
             android:id="@+id/widget_next"
-            android:layout_width="34dp"
-            android:layout_height="36dp"
+            android:layout_width="32dp"
+            android:layout_height="34dp"
             android:contentDescription="@string/widget_cd_next"
-            android:padding="7dp"
+            android:padding="6dp"
             android:scaleType="centerInside"
             android:src="@drawable/ic_widget_next"
             android:tint="@color/widget_m3_on_surface"
