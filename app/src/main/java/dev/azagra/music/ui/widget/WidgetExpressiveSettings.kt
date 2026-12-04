@@ -613,6 +613,7 @@ fun ExpressiveWidgetLivePreview(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpressiveWidgetSettingsPanel(
     settingsManager: SettingsManager,
@@ -844,13 +845,15 @@ fun ExpressiveWidgetSettingsPanel(
                 )
             }
             Slider(
-                value = opacity,
+                state = rememberSliderState(
+                    value = opacity,
+                    trackRange = 0.60f..1.0f,
+                ),
                 onValueChange = {
                     opacity = it
                     settingsManager.widgetContainerOpacity = it
                 },
                 onValueChangeFinished = onSettingsChanged,
-                valueRange = 0.60f..1.0f,
             )
         }
 

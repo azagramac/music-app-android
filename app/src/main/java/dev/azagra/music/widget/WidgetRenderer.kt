@@ -136,7 +136,7 @@ object WidgetRenderer {
         val artistText = song?.artist?.takeIf { it.isNotBlank() } ?: context.getString(R.string.widget_tap_to_open)
         when (variant) {
             WidgetVariant.STRIP -> {
-                val combined = if (hasSong && song?.artist?.isNotBlank() == true) {
+                val combined = if (song != null && song.artist.isNotBlank()) {
                     "$titleText · $artistText"
                 } else {
                     titleText
