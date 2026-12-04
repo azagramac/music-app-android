@@ -69,7 +69,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ### Improvements Over Lune
 
-| Area | Lune `v1.5.7` | Music `v2.1.0` |
+| Area | Lune `v1.5.7` | Music `v2.1.1` |
 |---|---|---|
 | **Playback & Codecs** | `MediaPlayer` + device codecs only | Dual **Media3 ExoPlayer `1.11.1`** (true gapless) + bundled **FFmpeg & MIDI** (ALAC, DSD, AIFF, APE, WavPack, TrueHD, DTS) |
 | **Audio Output & DSP** | 5-band system EQ | **Bit-Perfect USB DAC** & **32-bit Float** output + **64-bit Float DSP** (10-band ISO EQ, 9 AutoEQ presets, 5-band EQ/Extra Bass DSP fallback, `tanh` limiter, BS2B Crossfeed, TPDF dither) |

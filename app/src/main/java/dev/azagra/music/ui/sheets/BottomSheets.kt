@@ -65,6 +65,7 @@ import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.viewmodels.MusicViewModel
 import dev.azagra.music.audio.OutputConfiguration
+import dev.azagra.music.audio.OutputConfigurationUtils
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -2955,8 +2956,14 @@ fun AudioDetailsBottomSheet(
                             issues.forEach { issue ->
                                 val issueText = when (issue) {
                                     OutputConfiguration.Verdict.Issue.DOWNSAMPLING -> {
-                                        val srcHz = activeConfig?.source?.sampleRateHz?.let { "${it / 1000}kHz" } ?: "?"
-                                        val outHz = activeConfig?.transcoding?.sampleRateHz?.let { "${it / 1000}kHz" } ?: "?"
+                                        val srcHz = activeConfig?.source?.sampleRateHz?.let {
+                                            OutputConfigurationUtils.formatSampleRateKHz(it)
+                                        } ?: "?"
+                                        val outHz = activeConfig?.let {
+                                            OutputConfigurationUtils.effectiveOutputSampleRateHz(it)
+                                        }?.let {
+                                            OutputConfigurationUtils.formatSampleRateKHz(it)
+                                        } ?: "?"
                                         stringResource(R.string.output_issue_downsampling, outHz, srcHz)
                                     }
                                     OutputConfiguration.Verdict.Issue.DOWNMIXING -> stringResource(R.string.output_issue_downmixing)

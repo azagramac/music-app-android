@@ -1,6 +1,6 @@
 # Architecture Music
 
-This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.1.0`, `versionCode = 20`, **117 main Kotlin source files**).
+This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.1.1`, `versionCode = 21`, **117 main Kotlin source files**).
 
 ---
 

@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class OutputConfigurationUtilsTest {
     private val dacDevice = OutputConfiguration.Device(
@@ -103,6 +104,114 @@ class OutputConfigurationUtilsTest {
         )
         val lossyResult = OutputConfigurationUtils.classify(source, lossyTranscoding, dacDevice)
         assertTrue(OutputConfiguration.Verdict.Issue.POST_PROCESSING_LOSSY_COMPRESSION in lossyResult.verdict.potentialIssues)
+    }
+
+    @Test
+    fun classifyBluetooth96kHzHasNoDownsamplingAndNotHiRes() {
+        val btDevice = OutputConfiguration.Device(
+            name = "Nothing Ear (3)",
+            type = OutputConfiguration.Device.Type.BLUETOOTH,
+            sampleRatesHz = setOf(44100, 48000),
+            channelCounts = setOf(2),
+            encodings = setOf(OutputConfiguration.Encoding.PCM_16_BIT),
+        )
+        val source = OutputConfiguration.Source(
+            mimeType = "audio/flac",
+            encoding = OutputConfiguration.Encoding.FLAC,
+            compression = OutputConfiguration.Compression.LOSSLESS,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            peakBitrateBps = null,
+            averageBitrateBps = 2_800_000,
+            bitDepth = 24,
+        )
+        val transcoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.PCM,
+            encoding = OutputConfiguration.Encoding.PCM_FLOAT,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            bitrateBps = null,
+            bitDepth = 32,
+        )
+
+        val result = OutputConfigurationUtils.classify(source, transcoding, btDevice)
+        assertFalse(OutputConfiguration.Verdict.Issue.DOWNSAMPLING in result.verdict.potentialIssues)
+        assertFalse(result.verdict.hiRes)
+    }
+
+    @Test
+    fun classifyBuiltinSpeaker48kHzDownsamples96kHzWithEffectiveRate48000() {
+        val speakerDevice = OutputConfiguration.Device(
+            name = "Built-in Speaker",
+            type = OutputConfiguration.Device.Type.BUILTIN,
+            sampleRatesHz = setOf(48000),
+            channelCounts = setOf(2),
+            encodings = setOf(OutputConfiguration.Encoding.PCM_16_BIT),
+        )
+        val source = OutputConfiguration.Source(
+            mimeType = "audio/flac",
+            encoding = OutputConfiguration.Encoding.FLAC,
+            compression = OutputConfiguration.Compression.LOSSLESS,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            peakBitrateBps = null,
+            averageBitrateBps = 2_800_000,
+            bitDepth = 24,
+        )
+        val transcoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.PCM,
+            encoding = OutputConfiguration.Encoding.PCM_FLOAT,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            bitrateBps = null,
+            bitDepth = 32,
+        )
+
+        val result = OutputConfigurationUtils.classify(source, transcoding, speakerDevice)
+        assertTrue(OutputConfiguration.Verdict.Issue.DOWNSAMPLING in result.verdict.potentialIssues)
+        assertEquals(48000, OutputConfigurationUtils.effectiveOutputSampleRateHz(result))
+    }
+
+    @Test
+    fun classifyBuiltinSpeaker48kHzDoesNotDownsample44100Or48000() {
+        val speakerDevice = OutputConfiguration.Device(
+            name = "Built-in Speaker",
+            type = OutputConfiguration.Device.Type.BUILTIN,
+            sampleRatesHz = setOf(48000),
+            channelCounts = setOf(2),
+            encodings = setOf(OutputConfiguration.Encoding.PCM_16_BIT),
+        )
+
+        for (rate in listOf(44100, 48000)) {
+            val source = OutputConfiguration.Source(
+                mimeType = "audio/flac",
+                encoding = OutputConfiguration.Encoding.FLAC,
+                compression = OutputConfiguration.Compression.LOSSLESS,
+                sampleRateHz = rate,
+                channelCount = 2,
+                peakBitrateBps = null,
+                averageBitrateBps = 1_000_000,
+                bitDepth = 16,
+            )
+            val transcoding = OutputConfiguration.Transcoding(
+                outputMode = OutputConfiguration.Transcoding.OutputMode.PCM,
+                encoding = OutputConfiguration.Encoding.PCM_FLOAT,
+                sampleRateHz = rate,
+                channelCount = 2,
+                bitrateBps = null,
+                bitDepth = 32,
+            )
+            val result = OutputConfigurationUtils.classify(source, transcoding, speakerDevice)
+            assertFalse(OutputConfiguration.Verdict.Issue.DOWNSAMPLING in result.verdict.potentialIssues)
+        }
+    }
+
+    @Test
+    fun formatSampleRateKHzFormatsExactAndFractionalRates() {
+        assertEquals("96 kHz", OutputConfigurationUtils.formatSampleRateKHz(96000, Locale.ROOT))
+        assertEquals("44.1 kHz", OutputConfigurationUtils.formatSampleRateKHz(44100, Locale.ROOT))
+        assertEquals("88.2 kHz", OutputConfigurationUtils.formatSampleRateKHz(88200, Locale.ROOT))
+        assertEquals("176.4 kHz", OutputConfigurationUtils.formatSampleRateKHz(176400, Locale.ROOT))
     }
 
     @Test
