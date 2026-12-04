@@ -86,6 +86,7 @@ object WidgetLayoutSelector {
             SizeF(100f, 50f) to WidgetVariant.STRIP,
             SizeF(240f, 50f) to WidgetVariant.STRIP,
             SizeF(110f, 110f) to smallVariant,
+            SizeF(185f, 110f) to WidgetVariant.SQUARE,
             SizeF(140f, 240f) to WidgetVariant.TALL,
             SizeF(240f, 110f) to WidgetVariant.WIDE,
             SizeF(240f, 210f) to WidgetVariant.LARGE,
