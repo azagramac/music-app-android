@@ -6,8 +6,11 @@ import android.util.SizeF
  * Adaptive layout variants for the Material 3 Expressive Home Screen widget.
  */
 enum class WidgetVariant {
-    /** 4x2 / 4x3 / 4x4 wide card: equalizer, output, title/artist, large play, wavy progress, prev/next, playlist, favorite. */
+    /** 4x2 wide card: equalizer, output, title/artist, large play, wavy progress, prev/next, playlist, favorite. */
     WIDE,
+
+    /** 4x3 / 4x4 large card: WIDE layout enriched with rounded album artwork for the current track. */
+    LARGE,
 
     /** 2x2 / 3x2 compact card: equalizer, output, title/artist, play, short wavy progress, prev/next. */
     SQUARE,
@@ -28,6 +31,7 @@ enum class WidgetVariant {
  */
 object WidgetLayoutSelector {
     const val WIDE_MIN_WIDTH_DP = 240f
+    const val LARGE_MIN_HEIGHT_DP = 210f
     const val STRIP_MAX_HEIGHT_DP = 110f
     const val TALL_MIN_ASPECT_RATIO = 1.4f
     const val CIRCLE_MAX_WIDTH_DP = 185f
@@ -49,7 +53,12 @@ object WidgetLayoutSelector {
             return WidgetVariant.STRIP
         }
 
-        // Wide layouts (4x2, 4x3, 4x4, 5x2...)
+        // Large wide layouts (4x3, 4x4, 5x3...) with album art
+        if (w >= WIDE_MIN_WIDTH_DP && h >= LARGE_MIN_HEIGHT_DP) {
+            return WidgetVariant.LARGE
+        }
+
+        // Wide layouts (4x2, 5x2...)
         if (w >= WIDE_MIN_WIDTH_DP) {
             return WidgetVariant.WIDE
         }
@@ -79,6 +88,7 @@ object WidgetLayoutSelector {
             SizeF(110f, 110f) to smallVariant,
             SizeF(140f, 240f) to WidgetVariant.TALL,
             SizeF(240f, 110f) to WidgetVariant.WIDE,
+            SizeF(240f, 210f) to WidgetVariant.LARGE,
         )
     }
 }

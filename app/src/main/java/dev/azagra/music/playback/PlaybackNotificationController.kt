@@ -292,7 +292,7 @@ internal class PlaybackNotificationController(
                 if (isPlaying() && powerManager.isInteractive) {
                     updateWidget()
                 }
-                val intervalMs = if (getSettings().widgetStyle == 0) 3000L else 1000L
+                val intervalMs = if (getSettings().widgetStyle == 0) 500L else 1000L
                 delay(intervalMs)
             }
         }
@@ -326,12 +326,36 @@ internal class PlaybackNotificationController(
             if (appWidgetIds.isEmpty()) return@launch
 
             if (settingsManager.widgetStyle == 0) {
+                if (song != null && (lastSongForRounded != song || cachedRoundedArt == null)) {
+                    val art = fetchAlbumArt(song)
+                    if (art != null) {
+                        lastSongForRounded = song
+                        withContext(Dispatchers.IO) {
+                            cachedRoundedArt = MusicWidgetProvider.getRoundedCornerBitmap(art, 28)
+                        }
+                    } else {
+                        lastSongForRounded = null
+                        cachedRoundedArt = null
+                    }
+                } else if (song == null) {
+                    lastSongForRounded = null
+                    cachedRoundedArt = null
+                }
+
+                val phaseRad = if (playing) {
+                    ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
+                } else {
+                    0f
+                }
+
                 val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
                     song = song,
                     isPlaying = playing,
                     positionMs = pm.currentPosition().toLong(),
                     durationMs = pm.duration().toLong().takeIf { it > 0L } ?: (song?.duration ?: 0L),
                     outputIconRes = getOutputIconRes(),
+                    albumArt = cachedRoundedArt,
+                    wavePhaseRad = phaseRad,
                 )
                 val expressiveViews = dev.azagra.music.widget.WidgetRenderer.buildExpressiveRemoteViews(
                     context = appContext,

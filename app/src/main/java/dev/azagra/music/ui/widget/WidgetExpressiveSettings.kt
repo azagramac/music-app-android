@@ -1,5 +1,11 @@
 package dev.azagra.music.ui.widget
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -101,7 +108,21 @@ fun ExpressiveWidgetLivePreview(
         }
     }
 
-    val linearWave = remember(palette) {
+    val waveTransition = rememberInfiniteTransition(label = "WidgetWavePreview")
+    val wavePhase by waveTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * Math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "WavePhase",
+    )
+    // Quantize phase to ~12 steps so Bitmap allocations stay light in preview
+    val quantizedStep = ((wavePhase / (2f * Math.PI.toFloat())) * 12f).toInt()
+    val quantizedPhase = (quantizedStep / 12f) * (2f * Math.PI.toFloat())
+
+    val linearWave = remember(palette, quantizedStep) {
         WidgetProgressRenderer.drawLinearWavyProgress(
             widthPx = 300,
             heightPx = 28,
@@ -109,15 +130,17 @@ fun ExpressiveWidgetLivePreview(
             activeColor = palette.progressActive,
             trackColor = palette.progressTrack,
             isPlaying = true,
+            phaseRad = quantizedPhase,
         ).asImageBitmap()
     }
-    val arcWave = remember(palette) {
+    val arcWave = remember(palette, quantizedStep) {
         WidgetProgressRenderer.drawArcWavyProgress(
             sizePx = 320,
             progressFraction = 0.52f,
             activeColor = palette.progressActive,
             trackColor = palette.progressTrack,
             isPlaying = true,
+            phaseRad = quantizedPhase,
         ).asImageBitmap()
     }
 
@@ -134,6 +157,7 @@ fun ExpressiveWidgetLivePreview(
         ) {
             listOf(
                 WidgetVariant.WIDE to "4×2",
+                WidgetVariant.LARGE to "4×3",
                 WidgetVariant.CIRCLE to "2×2 ○",
                 WidgetVariant.SQUARE to "2×2 □",
                 WidgetVariant.TALL to "2×4",
@@ -409,6 +433,98 @@ fun ExpressiveWidgetLivePreview(
                             .height(10.dp),
                         contentScale = ContentScale.FillBounds,
                     )
+                }
+            }
+
+            WidgetVariant.LARGE -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(228.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(containerColor)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
+                        if (settingsManager.widgetShowOutputBadge) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(outputBg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.Speaker, contentDescription = null, tint = onOutput, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(86.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(playBg.copy(alpha = 0.35f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.MusicNote, contentDescription = null, tint = onSurface, modifier = Modifier.size(36.dp))
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Jams", color = onSurface, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                            Text("Android", color = onSurfaceVariant, fontSize = 14.sp, maxLines = 1)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(CircleShape)
+                                .background(playBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Default.Pause, contentDescription = null, tint = onPlay, modifier = Modifier.size(26.dp))
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(Icons.Default.SkipPrevious, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Image(
+                                bitmap = linearWave,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(20.dp),
+                                contentScale = ContentScale.FillBounds,
+                            )
+                            if (settingsManager.widgetShowTime) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("1:42", color = onSurfaceVariant, fontSize = 10.sp)
+                                    Text("3:15", color = onSurfaceVariant, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        Icon(Icons.Default.SkipNext, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                        if (settingsManager.widgetShowPlaylistButton) {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                        }
+                        if (settingsManager.widgetShowFavoriteButton) {
+                            Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                        }
+                    }
                 }
             }
 

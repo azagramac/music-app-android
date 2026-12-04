@@ -204,6 +204,7 @@ class MainActivity : AppCompatActivity() {
         const val ACTION_VIEW_PLAYLISTS = "dev.azagra.music.ACTION_VIEW_PLAYLISTS"
         const val EXTRA_EXPAND_PLAYER = "dev.azagra.music.EXTRA_EXPAND_PLAYER"
         const val EXTRA_OPEN_ADD_TO_PLAYLIST = "dev.azagra.music.EXTRA_OPEN_ADD_TO_PLAYLIST"
+        const val EXTRA_OPEN_AUDIO_OUTPUT = "dev.azagra.music.EXTRA_OPEN_AUDIO_OUTPUT"
         internal val pendingOpenAddToPlaylist = mutableStateOf(false)
     }
 
@@ -215,6 +216,26 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
+    private fun openCastOrAudioOutputPicker() {
+        val openedCast = runCatching {
+            val castIntent = Intent(android.provider.Settings.ACTION_CAST_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (castIntent.resolveActivity(packageManager) != null) {
+                startActivity(castIntent)
+                true
+            } else {
+                false
+            }
+        }.getOrDefault(false)
+
+        if (!openedCast) {
+            runSafeUnit("MainActivity", "openAudioSettingsFallback") {
+                startActivity(Intent(this, AudioSettingsActivity::class.java))
+            }
+        }
+    }
+
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == ACTION_VIEW_PLAYLISTS) {
             shortcutFolder.value = "PLAYLISTS"
@@ -224,6 +245,10 @@ class MainActivity : AppCompatActivity() {
         }
         if (intent?.getBooleanExtra(EXTRA_OPEN_ADD_TO_PLAYLIST, false) == true) {
             pendingOpenAddToPlaylist.value = true
+        }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_AUDIO_OUTPUT, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_AUDIO_OUTPUT)
+            openCastOrAudioOutputPicker()
         }
         if (intent?.action == Intent.ACTION_VIEW) {
             val uri = intent.data ?: intent.clipData?.let { if (it.itemCount > 0) it.getItemAt(0).uri else null }

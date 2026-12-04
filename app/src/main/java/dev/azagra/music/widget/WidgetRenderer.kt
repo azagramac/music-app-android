@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.SizeF
 import android.view.View
@@ -13,7 +14,6 @@ import dev.azagra.music.tools.MusicService
 import dev.azagra.music.tools.MusicWidgetProvider
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
-import dev.azagra.music.ui.activities.AudioSettingsActivity
 import dev.azagra.music.ui.activities.MainActivity
 import java.util.Locale
 
@@ -23,6 +23,8 @@ data class WidgetPlaybackSnapshot(
     val positionMs: Long,
     val durationMs: Long,
     val outputIconRes: Int,
+    val albumArt: Bitmap? = null,
+    val wavePhaseRad: Float = 0f,
 ) {
     val progressFraction: Float
         get() = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
@@ -82,6 +84,7 @@ object WidgetRenderer {
     ): RemoteViews {
         val layoutRes = when (variant) {
             WidgetVariant.WIDE -> R.layout.music_widget_expressive_wide
+            WidgetVariant.LARGE -> R.layout.music_widget_expressive_large
             WidgetVariant.SQUARE -> R.layout.music_widget_expressive_square
             WidgetVariant.CIRCLE -> R.layout.music_widget_expressive_circle
             WidgetVariant.TALL -> R.layout.music_widget_expressive_tall
@@ -110,13 +113,22 @@ object WidgetRenderer {
             views.setInt(R.id.widget_eq_icon, "setImageAlpha", if (isPlaying) 255 else 97)
         }
 
-        // 3. Output button (WIDE, SQUARE, TALL)
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.SQUARE || variant == WidgetVariant.TALL) {
+        // 3. Output / Cast button (WIDE, LARGE, SQUARE, TALL)
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.SQUARE || variant == WidgetVariant.TALL) {
             views.setViewVisibility(
                 R.id.widget_output_btn,
                 if (settings.widgetShowOutputBadge) View.VISIBLE else View.GONE,
             )
             views.setImageViewResource(R.id.widget_output_btn, snapshot.outputIconRes)
+        }
+
+        // 3b. Album cover in LARGE (4x3 / 4x4) variant
+        if (variant == WidgetVariant.LARGE) {
+            if (hasSong && snapshot.albumArt != null) {
+                views.setImageViewBitmap(R.id.widget_cover, snapshot.albumArt)
+            } else {
+                views.setImageViewResource(R.id.widget_cover, R.drawable.ic_music_placeholder)
+            }
         }
 
         // 4. Title & Artist text (all except CIRCLE)
@@ -131,15 +143,16 @@ object WidgetRenderer {
                 }
                 views.setTextViewText(R.id.widget_title, combined)
             }
-            WidgetVariant.WIDE, WidgetVariant.SQUARE, WidgetVariant.TALL -> {
+            WidgetVariant.WIDE, WidgetVariant.LARGE, WidgetVariant.SQUARE, WidgetVariant.TALL -> {
                 views.setTextViewText(R.id.widget_title, titleText)
                 views.setTextViewText(R.id.widget_artist, artistText)
             }
             WidgetVariant.CIRCLE -> Unit
         }
 
-        // 5. Wavy progress bar (linear or arc)
+        // 5. Animated wavy progress bar (linear or arc)
         val progressFraction = if (hasSong) snapshot.progressFraction else 0f
+        val phase = if (isPlaying) snapshot.wavePhaseRad else 0f
         val progressBitmap = when (variant) {
             WidgetVariant.CIRCLE -> WidgetProgressRenderer.drawArcWavyProgress(
                 sizePx = 320,
@@ -147,6 +160,7 @@ object WidgetRenderer {
                 activeColor = palette.progressActive,
                 trackColor = palette.progressTrack,
                 isPlaying = isPlaying,
+                phaseRad = phase,
             )
             WidgetVariant.STRIP -> WidgetProgressRenderer.drawLinearWavyProgress(
                 widthPx = 320,
@@ -157,6 +171,7 @@ object WidgetRenderer {
                 isPlaying = isPlaying,
                 wavelengthPx = 28f,
                 amplitudePx = 3.5f,
+                phaseRad = phase,
             )
             WidgetVariant.SQUARE -> WidgetProgressRenderer.drawLinearWavyProgress(
                 widthPx = 200,
@@ -167,8 +182,9 @@ object WidgetRenderer {
                 isPlaying = isPlaying,
                 wavelengthPx = 30f,
                 amplitudePx = 5.0f,
+                phaseRad = phase,
             )
-            WidgetVariant.WIDE, WidgetVariant.TALL -> WidgetProgressRenderer.drawLinearWavyProgress(
+            WidgetVariant.WIDE, WidgetVariant.LARGE, WidgetVariant.TALL -> WidgetProgressRenderer.drawLinearWavyProgress(
                 widthPx = 320,
                 heightPx = 30,
                 progressFraction = progressFraction,
@@ -177,12 +193,13 @@ object WidgetRenderer {
                 isPlaying = isPlaying,
                 wavelengthPx = 36f,
                 amplitudePx = 5.5f,
+                phaseRad = phase,
             )
         }
         views.setImageViewBitmap(R.id.widget_progress_image, progressBitmap)
 
-        // 6. Elapsed & Total Time via Chronometer (WIDE & TALL)
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.TALL) {
+        // 6. Elapsed & Total Time via Chronometer (WIDE, LARGE & TALL)
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
             val showTimeRow = settings.widgetShowTime && hasSong && snapshot.durationMs > 0L
             views.setViewVisibility(R.id.widget_time_row, if (showTimeRow) View.VISIBLE else View.GONE)
             if (showTimeRow) {
@@ -192,8 +209,8 @@ object WidgetRenderer {
             }
         }
 
-        // 7. Secondary actions: Add to Playlist & Favorite (WIDE & TALL)
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.TALL) {
+        // 7. Secondary actions: Add to Playlist & Favorite (WIDE, LARGE & TALL)
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
             val showPlaylist = settings.widgetShowPlaylistButton && hasSong
             val showFavorite = settings.widgetShowFavoriteButton && hasSong
             views.setViewVisibility(R.id.widget_add_playlist, if (showPlaylist) View.VISIBLE else View.GONE)
@@ -275,7 +292,7 @@ object WidgetRenderer {
             )
         }
 
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.SQUARE || variant == WidgetVariant.TALL) {
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.SQUARE || variant == WidgetVariant.TALL) {
             views.setColorStateList(
                 R.id.widget_output_btn,
                 "setBackgroundTintList",
@@ -292,7 +309,7 @@ object WidgetRenderer {
             views.setTextColor(R.id.widget_title, palette.onSurface)
         }
 
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.TALL) {
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
             views.setTextColor(R.id.widget_time_elapsed, palette.onSurfaceVariant)
             views.setTextColor(R.id.widget_time_total, palette.onSurfaceVariant)
             views.setColorStateList(R.id.widget_add_playlist, "setImageTintList", controlTint)
@@ -335,9 +352,10 @@ object WidgetRenderer {
             MusicWidgetProvider.getServicePendingIntent(context, MusicService.ACTION_NEXT, REQ_NEXT),
         )
 
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.SQUARE || variant == WidgetVariant.TALL) {
-            val outputIntent = Intent(context, AudioSettingsActivity::class.java).apply {
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.SQUARE || variant == WidgetVariant.TALL) {
+            val outputIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
+                putExtra(MainActivity.EXTRA_OPEN_AUDIO_OUTPUT, true)
             }
             views.setOnClickPendingIntent(
                 R.id.widget_output_btn,
@@ -350,7 +368,7 @@ object WidgetRenderer {
             )
         }
 
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.TALL) {
+        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
             val playlistIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
                 putExtra(MainActivity.EXTRA_EXPAND_PLAYER, true)

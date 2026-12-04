@@ -7,10 +7,11 @@ import org.junit.Test
 class WidgetLayoutSelectorTest {
 
     @Test
-    fun selectsWideFor4x2AndLarger() {
+    fun selectsWideFor4x2AndLargeFor4x3Or4x4() {
         assertEquals(WidgetVariant.WIDE, WidgetLayoutSelector.select(290f, 160f, smallShapeIsCircle = true))
         assertEquals(WidgetVariant.WIDE, WidgetLayoutSelector.select(240f, 120f, smallShapeIsCircle = true))
-        assertEquals(WidgetVariant.WIDE, WidgetLayoutSelector.select(320f, 320f, smallShapeIsCircle = false))
+        assertEquals(WidgetVariant.LARGE, WidgetLayoutSelector.select(290f, 230f, smallShapeIsCircle = true))
+        assertEquals(WidgetVariant.LARGE, WidgetLayoutSelector.select(320f, 320f, smallShapeIsCircle = false))
     }
 
     @Test

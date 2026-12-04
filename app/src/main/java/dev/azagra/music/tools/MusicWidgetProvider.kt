@@ -292,12 +292,23 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val settingsManager = SettingsManager.getInstance(context)
 
             if (settingsManager.widgetStyle == 0) {
+                val roundedArt = currentSong?.let { song ->
+                    runBlocking(Dispatchers.IO) { fetchAlbumArt(context, song) }
+                        ?.let { getRoundedCornerBitmap(it, 28) }
+                }
+                val phaseRad = if (isPlaying) {
+                    ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
+                } else {
+                    0f
+                }
                 val snapshot = WidgetPlaybackSnapshot(
                     song = currentSong,
                     isPlaying = isPlaying,
                     positionMs = playbackManager.currentPosition().toLong(),
                     durationMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
                     outputIconRes = getOutputIconRes(context),
+                    albumArt = roundedArt,
+                    wavePhaseRad = phaseRad,
                 )
                 val responsiveViews = WidgetRenderer.buildExpressiveRemoteViews(context, snapshot, settingsManager)
                 appWidgetManager.updateAppWidget(appWidgetId, responsiveViews)

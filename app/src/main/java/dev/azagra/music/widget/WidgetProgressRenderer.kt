@@ -29,6 +29,7 @@ object WidgetProgressRenderer {
         isPlaying: Boolean = true,
         wavelengthPx: Float = 36f,
         amplitudePx: Float = 5.5f,
+        phaseRad: Float = 0f,
     ): Bitmap {
         val w = widthPx.coerceAtLeast(32)
         val h = heightPx.coerceAtLeast(16)
@@ -74,10 +75,10 @@ object WidgetProgressRenderer {
                 val path = Path()
                 val step = 2f
                 var x = startX
-                path.moveTo(x, centerY + sin(((x - startX) / wavelengthPx) * 2.0 * PI).toFloat() * effectiveAmp)
+                path.moveTo(x, centerY + sin((((x - startX) / wavelengthPx) * 2.0 * PI) - phaseRad).toFloat() * effectiveAmp)
                 while (x < activeEnd) {
                     x = (x + step).coerceAtMost(activeEnd)
-                    val y = centerY + sin(((x - startX) / wavelengthPx) * 2.0 * PI).toFloat() * effectiveAmp
+                    val y = centerY + sin((((x - startX) / wavelengthPx) * 2.0 * PI) - phaseRad).toFloat() * effectiveAmp
                     path.lineTo(x, y)
                 }
                 canvas.drawPath(path, activePaint)
@@ -107,6 +108,7 @@ object WidgetProgressRenderer {
         activeColor: Int,
         trackColor: Int,
         isPlaying: Boolean = true,
+        phaseRad: Float = 0f,
     ): Bitmap {
         val size = sizePx.coerceAtLeast(160)
         val p = progressFraction.coerceIn(0f, 1f)
@@ -159,7 +161,7 @@ object WidgetProgressRenderer {
                 val deg = startDeg + (activeEndDeg - startDeg) * t
                 val rad = Math.toRadians(deg.toDouble())
                 val progressAngle = (startDeg - deg) / (startDeg - endDeg)
-                val r = radius + sin(progressAngle * waves * 2.0 * PI).toFloat() * amp
+                val r = radius + sin((progressAngle * waves * 2.0 * PI) - phaseRad).toFloat() * amp
                 val x = cx + cos(rad).toFloat() * r
                 val y = cy + sin(rad).toFloat() * r
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
