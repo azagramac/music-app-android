@@ -38,6 +38,8 @@ import dev.azagra.music.audio.BluetoothAudioInspector
 import dev.azagra.music.audio.DirectOutputAudioSink
 import dev.azagra.music.audio.HiResDspAudioProcessor
 import dev.azagra.music.audio.MusicRenderersFactory
+import dev.azagra.music.audio.OffloadDecision
+import dev.azagra.music.audio.OffloadPolicy
 import dev.azagra.music.audio.OutputDepthPolicy
 import dev.azagra.music.audio.OutputRoute
 import dev.azagra.music.audio.ParametricEqPresets
@@ -465,6 +467,7 @@ class MusicService : MediaLibraryService() {
             reconfigureAudioEngine()
         }
         applyReplayGainForSong(primaryHiResDspProcessor, activeSong, allowRamp = true)
+        syncSmartOffloadPolicy()
     }
 
     fun updatePreferredAudioDevice(deviceId: Int) {
@@ -709,8 +712,49 @@ class MusicService : MediaLibraryService() {
     private fun effectiveDirectOutputEnabled(): Boolean =
         settingsManager.isExclusiveModeEnabled && !requiresAndroidAudioEffects()
 
-    private fun effectiveOffloadEnabled(): Boolean =
-        settingsManager.isOffloadEnabled && !requiresAndroidAudioEffects()
+    @Volatile private var lastOffloadDecision: OffloadDecision = OffloadDecision(useOffload = false)
+
+    private fun computeOffloadDecision(song: Song? = activeSong): OffloadDecision {
+        val pm = PlaybackManager.getInstance(applicationContext)
+        val policy = PowerPolicy.state.value
+        val route = resolveCurrentOutputRoute()
+        val isLocal = resolveWakeModeForSong(song) == C.WAKE_MODE_LOCAL
+        val dspDecision = primaryHiResDspProcessor.currentDecision()
+        val needsDitherOrHeadroom = dspDecision.applyDither || kotlin.math.abs(dspDecision.headroomDb) > 0.01
+        return OffloadPolicy.decide(
+            smartBatteryOffloadEnabled = settingsManager.isOffloadEnabled,
+            isScreenInteractive = policy.isScreenInteractive,
+            outputRoute = route,
+            isLocalSource = isLocal,
+            isCrossfadeOrAutomixActive = pm.isCrossfade || pm.isAutomix,
+            isVisualizerActive = pm.canRunVisualizer(),
+            hasLegacyAudioEffects = requiresAndroidAudioEffects(),
+            isEqOrCrossfeedActive = primaryHiResDspProcessor.isEqOrCrossfeedActive(),
+            isBalanceOffCenter = kotlin.math.abs(pm.balance - 0.5f) >= 0.005f,
+            needsDitherOrLossyHeadroom = needsDitherOrHeadroom,
+            replayGainDb = primaryHiResDspProcessor.currentReplayGainDb(),
+            isFormatSupportedByOffload = true,
+        )
+    }
+
+    private fun effectiveOffloadEnabled(): Boolean = computeOffloadDecision().useOffload
+
+    private fun syncSmartOffloadPolicy() {
+        val decision = computeOffloadDecision()
+        if (decision == lastOffloadDecision) return
+        lastOffloadDecision = decision
+        val directEnabled = effectiveDirectOutputEnabled()
+        val offloadPrefs = buildOffloadPreferences(directEnabled, decision.useOffload)
+        primaryTrackSelector?.let { selector ->
+            selector.setParameters(
+                selector.buildUponParameters().setAudioOffloadPreferences(offloadPrefs)
+            )
+        }
+        if (isPlayerPrepared && !isCrossfading) {
+            exoPlayer?.volume = (currentTargetVolume() * decision.volumeMultiplier).coerceIn(0f, 1f)
+        }
+        Log.d("MusicService", "OffloadPolicy -> useOffload=${decision.useOffload}, volMult=${decision.volumeMultiplier}")
+    }
 
     private fun syncAudioEngineForEffectsIfNeeded(): Boolean {
         if (exoPlayer == null) return false
@@ -1332,6 +1376,12 @@ class MusicService : MediaLibraryService() {
         applySmartRoutingAndCarMode()
 
         serviceScope.launch {
+            PowerPolicy.state.collect {
+                syncSmartOffloadPolicy()
+            }
+        }
+
+        serviceScope.launch {
             PlaybackManager.getInstance(this@MusicService).refreshNotification.collect {
                 val pm = PlaybackManager.getInstance(this@MusicService)
                 val song = pm.currentSong
@@ -1862,18 +1912,22 @@ class MusicService : MediaLibraryService() {
     }
 
     fun applyOffloadSetting(enabled: Boolean) {
-        val directEnabled = settingsManager.isExclusiveModeEnabled
+        val directEnabled = effectiveDirectOutputEnabled()
         lastAppliedDirectOutputEnabled = directEnabled
         lastAppliedOffloadEnabled = enabled
-        val offloadPrefs = buildOffloadPreferences(directEnabled, enabled)
+        val decision = computeOffloadDecision()
+        lastOffloadDecision = decision
+        val offloadPrefs = buildOffloadPreferences(directEnabled, decision.useOffload)
         primaryTrackSelector?.let { selector ->
             selector.setParameters(
                 selector.buildUponParameters().setAudioOffloadPreferences(offloadPrefs)
             )
         }
+        // Secondary player is only used for crossfade, where offload is never eligible
+        val disabledOffload = buildOffloadPreferences(directEnabled, false)
         secondaryTrackSelector?.let { selector ->
             selector.setParameters(
-                selector.buildUponParameters().setAudioOffloadPreferences(offloadPrefs)
+                selector.buildUponParameters().setAudioOffloadPreferences(disabledOffload)
             )
         }
     }

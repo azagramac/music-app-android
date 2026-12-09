@@ -648,8 +648,8 @@
     <string name="songs_count_format">%1$d songs</string>
 
     <!-- Audio Engine, Inspector & Fullscreen -->
-    <string name="audio_offload_title">Hardware Audio Offload</string>
-    <string name="audio_offload_desc">Delegate decoding to the hardware DSP to save battery (inactive while Direct Output is enabled)</string>
+    <string name="audio_offload_title">Smart Battery Saver (Offload)</string>
+    <string name="audio_offload_desc">Use hardware DSP offload on screen-off local playback when EQ, Crossfeed, and USB Direct are inactive</string>
     <string name="audio_skip_silence_title">Skip Silence</string>
     <string name="audio_skip_silence_desc">Automatically skip silent sections during playback</string>
     <string name="fullscreen_mode_title">Fullscreen Mode</string>

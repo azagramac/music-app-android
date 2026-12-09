@@ -61,7 +61,7 @@ internal class AudioRoutingController(
         }
         return TrackSelectionParameters.AudioOffloadPreferences.Builder()
             .setAudioOffloadMode(mode)
-            .setIsGaplessSupportRequired(false)
+            .setIsGaplessSupportRequired(true)
             .setIsSpeedChangeSupportRequired(false)
             .build()
     }

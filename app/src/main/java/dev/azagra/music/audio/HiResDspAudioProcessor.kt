@@ -110,6 +110,10 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     private var currentSampleRateHz: Int = 48000
     private var lastEffectiveActive: Boolean = false
 
+    fun isEqOrCrossfeedActive(): Boolean = isEffectiveEqActive() || isEffectiveCrossfeedActive()
+
+    fun currentReplayGainDb(): Double = replayGainDb
+
     fun isDspActive(): Boolean =
         isEffectiveEqActive() || isEffectiveCrossfeedActive() || abs(replayGainDb) > 0.01
 
