@@ -4,6 +4,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 
 import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.LibraryCache
 import dev.azagra.music.library.LyricsStorageManager
 import dev.azagra.music.playback.MusicAudioPlayerAdapter
 import dev.azagra.music.library.MusicProvider
@@ -361,6 +362,8 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private var routeReconfigureJob: Job? = null
+
     private fun syncOutputRouteContextAndReconfigureIfNeeded(isCar: Boolean = isCarUiMode()) {
         val route = resolveCurrentOutputRoute(isCar)
         val btCodec = bluetoothAudioInspector?.codecInfo?.value
@@ -375,7 +378,15 @@ class MusicService : MediaLibraryService() {
             bluetoothCodecName = btCodec?.codecName,
         )
         if (changedPrimary && isPlayerPrepared && !isCrossfading) {
-            reconfigureAudioEngine()
+            // Debounce (~800 ms) so rapid AudioDeviceInfo + BluetoothCodecInfo arrivals
+            // coalesce into a single engine reconfigure instead of tearing down ExoPlayer twice.
+            routeReconfigureJob?.cancel()
+            routeReconfigureJob = serviceScope.launch {
+                delay(800L)
+                if (isPlayerPrepared && !isCrossfading) {
+                    reconfigureAudioEngine()
+                }
+            }
         }
     }
 
@@ -1272,15 +1283,17 @@ class MusicService : MediaLibraryService() {
         AudioAnalysisManager.getInstance(applicationContext).addOnTrackAnalyzedListener(rgListener)
         val callback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                val isHeadsetAdded = addedDevices?.any {
-                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                val isWiredOrUsbAdded = addedDevices?.any {
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                         it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                         it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                        it.type == AudioDeviceInfo.TYPE_USB_DEVICE
                 } == true
-                if (isHeadsetAdded && !audioRoutingController.isSystemUiModeCar()) {
-                    connectedCarControllers.clear()
+                // Never clear connectedCarControllers on A2DP/BLE additions while Android Auto
+                // is connected (wireless AA connects BT simultaneously). Only clear on wired/USB
+                // when no car UI mode or active car session is present.
+                if (isWiredOrUsbAdded && !audioRoutingController.isSystemUiModeCar() && connectedCarControllers.isEmpty()) {
+                    Log.d("MusicService", "Wired/USB audio added without active car session")
                 }
                 applySmartRoutingAndCarMode()
                 if (settingsManager.isAutoResumeBluetoothEnabled) {
@@ -2767,7 +2780,21 @@ class MusicService : MediaLibraryService() {
     private fun showNotification(song: Song, isPlaying: Boolean, art: android.graphics.Bitmap? = null, keepForeground: Boolean = false) =
         notificationController.showNotification(song, isPlaying, art, keepForeground)
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            notificationController.invalidateWidgetArtCache()
+            dev.azagra.music.widget.WidgetProgressRenderer.clearCache()
+            ArtworkContentProvider.clearNegativeCache()
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            androidAutoBrowseDelegate.clearDerivedCache()
+        }
+    }
+
     override fun onDestroy() {
+        routeReconfigureJob?.cancel()
+        LibraryCache.flushAllPendingWrites()
         activeSong = null
         becomingNoisyReceiver?.let { runCatching { unregisterReceiver(it) } }
         carModeReceiver?.let { runCatching { unregisterReceiver(it) } }

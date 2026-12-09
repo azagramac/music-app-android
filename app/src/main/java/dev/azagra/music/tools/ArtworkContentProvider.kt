@@ -2,6 +2,7 @@ package dev.azagra.music.tools
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 
+import dev.azagra.music.library.LibraryCache
 import dev.azagra.music.library.MusicProvider
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -125,28 +126,31 @@ class ArtworkContentProvider : ContentProvider() {
     private fun resolveSong(ctx: Context, songId: Long): Song? {
         songIndex[songId]?.let { return it }
 
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val cachedMissUntil = negativeCache[songId]
+        if (cachedMissUntil != null) {
+            if (nowElapsed < cachedMissUntil && negativeCacheLibraryVersion == LibraryCache.globalVersion()) {
+                return null
+            }
+            negativeCache.remove(songId)
+        }
+
         val current = runCatching { PlaybackManager.getInstance(ctx).currentSong }.getOrNull()
         if (current != null) {
             registerSong(current)
             if (current.id == songId) return current
         }
 
-        val localSongs = runCatching { MusicProvider(ctx).getCachedSongs() }.getOrDefault(emptyList())
-        if (localSongs.isNotEmpty()) {
-            registerSongs(localSongs)
-            localSongs.firstOrNull { it.id == songId }?.let { return it }
+        val providerIds = runCatching { ProvidersManager.getInstance(ctx).providers.value.map { it.id } }
+            .getOrDefault(emptyList())
+        val found = LibraryCache.findSongById(ctx, songId, providerIds)
+        if (found != null) {
+            registerSong(found)
+            return found
         }
 
-        val providers = runCatching { ProvidersManager.getInstance(ctx).providers.value }.getOrDefault(emptyList())
-        for (provider in providers) {
-            val remoteSongs = runCatching {
-                RemoteLibraryRepository.getCachedRemoteSongs(ctx, provider.id)
-            }.getOrDefault(emptyList())
-            if (remoteSongs.isNotEmpty()) {
-                registerSongs(remoteSongs)
-                remoteSongs.firstOrNull { it.id == songId }?.let { return it }
-            }
-        }
+        negativeCacheLibraryVersion = LibraryCache.globalVersion()
+        negativeCache[songId] = nowElapsed + NEGATIVE_CACHE_TTL_MS
         return null
     }
 
@@ -393,13 +397,23 @@ class ArtworkContentProvider : ContentProvider() {
         fun uriForSong(songId: Long): Uri =
             buildSongArtworkUriString(songId).toUri()
 
+        private const val NEGATIVE_CACHE_TTL_MS = 30_000L
+        private val negativeCache = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+        @Volatile private var negativeCacheLibraryVersion: Long = -1L
+
+        fun clearNegativeCache() {
+            negativeCache.clear()
+        }
+
         fun registerSong(song: Song) {
             songIndex[song.id] = song
+            negativeCache.remove(song.id)
         }
 
         fun registerSongs(songs: Collection<Song>) {
             for (song in songs) {
                 songIndex[song.id] = song
+                negativeCache.remove(song.id)
             }
         }
 

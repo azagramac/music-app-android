@@ -8,6 +8,7 @@ import com.google.gson.reflect.TypeToken
 import dev.azagra.music.audio.HiResCriterion
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
+import dev.azagra.music.library.LibraryCache
 import dev.azagra.music.library.UriTypeAdapter
 import java.io.File
 
@@ -75,19 +76,10 @@ object RemoteLibraryRepository {
 
     private const val SYNC_PREFS_NAME = "music_remote_sync"
 
-    fun getCachedRemoteSongs(context: Context, providerId: String): List<Song> {
-        val cacheFile = File(context.filesDir, "remote_songs_${providerId}.json")
-        if (!cacheFile.exists()) return emptyList()
-        return runCatching {
-            val type = object : TypeToken<List<Song>>() {}.type
-            gson.fromJson<List<Song>>(cacheFile.readText(), type) ?: emptyList()
-        }.getOrDefault(emptyList())
-    }
+    fun getCachedRemoteSongs(context: Context, providerId: String): List<Song> =
+        LibraryCache.getRemoteSongs(context, providerId)
 
     private fun saveCachedRemoteSongs(context: Context, providerId: String, songs: List<Song>) {
-        runCatching {
-            val cacheFile = File(context.filesDir, "remote_songs_${providerId}.json")
-            cacheFile.writeText(gson.toJson(songs))
-        }
+        LibraryCache.setRemoteSongs(context, providerId, songs)
     }
 }

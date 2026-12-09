@@ -62,37 +62,14 @@ class MusicProvider(private val context: Context) {
         .disableHtmlEscaping()
         .create()
 
-    fun getCachedSongs(): List<Song> {
-        if (!cacheFile.exists()) return emptyList()
-        return try {
-            val json = cacheFile.readText()
-            val type = object : TypeToken<List<Song>>() {}.type
-            gson.fromJson(json, type) ?: emptyList()
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
-        }
-    }
+    fun getCachedSongs(): List<Song> = LibraryCache.getLocalSongs(context)
 
     private fun saveToCache(songs: List<Song>) {
-        try {
-            val json = gson.toJson(songs)
-            cacheFile.writeText(json)
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
+        LibraryCache.setLocalSongs(context, songs)
     }
 
     fun updateSongInCache(updatedSong: Song) {
-        val songs = getCachedSongs().toMutableList()
-        val idx = songs.indexOfFirst { it.id == updatedSong.id }
-        if (idx >= 0) {
-            songs[idx] = updatedSong
-            saveToCache(songs)
-        } else {
-            songs.add(updatedSong)
-            saveToCache(songs)
-        }
+        LibraryCache.updateLocalSong(context, updatedSong)
     }
 
     private fun hasReadPermission(): Boolean {
