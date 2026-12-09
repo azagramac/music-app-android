@@ -11,7 +11,7 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.2.2`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328 Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.2.3`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328 Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 

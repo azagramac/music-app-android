@@ -1,0 +1,5 @@
+Music 2.2.3 — Widgets duales y barra de progreso fluida
+
+• Dos widgets en el escritorio: Music · Expresivo y Music · Clásico aparecen por separado en el selector de Android, con botón directo "Añadir al escritorio" en ajustes.
+• Barra ondulada M3 fluida: actualizaciones parciales ligeras (~3 fps con pantalla encendida, 0 despertares apagada) leyendo la posición directa de ExoPlayer.
+• Corregido el tamaño en vertical (4x2/4x3), restaurado el icono de salida/Cast y alineada la vista previa.

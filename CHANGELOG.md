@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.2.3] — `versionCode 25`
+
+### Added
+- **Dual Home Screen Widget Providers (`Music · Expressive` & `Music · Classic`)**: Registered a dedicated `ClassicMusicWidgetProvider` (`@xml/music_widget_classic_info`) alongside `MusicWidgetProvider` (`@xml/music_widget_info`) so both styles appear independently in Android's launcher widget picker, plus a direct **"Add to Home Screen"** (`requestPinAppWidget`) button in `WidgetCustomizationActivity`.
+
+### Changed
+- **Smooth Material 3 Expressive Wavy Progress Updates**: Refactored `WidgetRenderer` to render only the single variant matching each placed widget instance (~6× smaller Binder payload) and push ~15 KB wavy progress bitmaps via `AppWidgetManager.partiallyUpdateAppWidget()` every 350 ms (~3 fps, 24 phase steps) while playing with screen unlocked (5 s in power-save, 0 wakeups with screen off/locked/car).
+- **Direct ExoPlayer Position & `onIsPlayingChanged` Widget Sync**: `PlaybackNotificationController` now reads track position/duration directly from `MusicService`'s `ExoPlayer` and `MusicService.onIsPlayingChanged` starts/stops the widget timer reliably regardless of how playback was triggered.
+- **Refactored Technical Documentation**: Updated `docs/AUDIO-ENGINE.md`, `docs/ARCHITECTURE.md`, `docs/POWER.md`, `docs/FDROID.md`, `docs/QUALITY-ASSURANCE.md`, and `docs/BUILDING.md` to `v2.2.3`.
+
+### Fixed
+- **Portrait Widget Layout & Missing Output/Cast Icon**: Fixed `WidgetRenderer.resolveVariant()` to read portrait dimensions (`OPTION_APPWIDGET_MIN_WIDTH × OPTION_APPWIDGET_MAX_HEIGHT`) in portrait mode instead of `MIN_HEIGHT` (which caused 4×2 widgets to collapse into 4×1 `STRIP` and lose the top-right output/Cast button, equalizer, playlist, and favorite controls).
+- **4×2 Settings Preview Parity**: Aligned the `WIDE` (4×2) live preview in `WidgetExpressiveSettings` with the actual 2-row `music_widget_expressive_wide.xml` layout.
+- **Android Lint `LocalContextGetResourceValueCall`**: Replaced `context.getString(...)` inside `WidgetCustomizationActivity` with `stringResource(...)` for configuration-aware Compose strings.
+
+---
+
 ## [2.2.2] — `versionCode 24`
 
 ### Performance
