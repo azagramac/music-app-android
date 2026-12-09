@@ -205,7 +205,39 @@ object PowerPolicy {
     }
 
     fun setUiForeground(foreground: Boolean) {
-        _state.update { it.copy(isUiForeground = foreground) }
+        _state.update {
+            if (foreground) {
+                it.copy(
+                    isUiForeground = true,
+                    isScreenInteractive = true,
+                    isKeyguardLocked = false,
+                )
+            } else {
+                it.copy(isUiForeground = false)
+            }
+        }
+    }
+
+    /**
+     * Re-reads live screen interactive and keyguard lock states from system services to prevent
+     * stale lock flags after AOD fingerprint or face unlocks where broadcast ordering varies.
+     */
+    fun refreshDisplayState(context: Context) {
+        val appContext = context.applicationContext
+        val powerManager = appContext.getSystemService(PowerManager::class.java)
+        val keyguardManager = appContext.getSystemService(KeyguardManager::class.java)
+        val interactive = powerManager?.isInteractive ?: true
+        val locked = keyguardManager?.isKeyguardLocked ?: false
+        _state.update {
+            if (it.isScreenInteractive == interactive && it.isKeyguardLocked == locked) {
+                it
+            } else {
+                it.copy(
+                    isScreenInteractive = interactive,
+                    isKeyguardLocked = locked,
+                )
+            }
+        }
     }
 
     fun setOutputRoute(route: OutputRoute) {

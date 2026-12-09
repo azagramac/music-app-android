@@ -288,6 +288,7 @@ internal class PlaybackNotificationController(
     }
 
     fun startWidgetUpdateTimer() {
+        PowerPolicy.refreshDisplayState(appContext)
         widgetUpdateJob?.cancel()
         widgetUpdateJob = serviceScope.launch {
             PowerPolicy.state.collectLatest { policy ->
@@ -300,6 +301,12 @@ internal class PlaybackNotificationController(
                 } else {
                     baseInterval
                 }
+                // Sync full widget once when entering an active (unlocked, screen-on) window
+                // so track changes that occurred while screen-off are reflected immediately.
+                if (isPlaying()) {
+                    updateWidget()
+                }
+                delay(tickMs)
                 while (isActive) {
                     val currentBase = PowerPolicy.state.value.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
                     if (currentBase <= 0L) break
@@ -313,9 +320,9 @@ internal class PlaybackNotificationController(
     }
 
     /**
-     * Lightweight progress-only partial update for Expressive widget instances (~15 KB bitmap via
-     * [AppWidgetManager.partiallyUpdateAppWidget]) so the Material 3 wavy progress bar animates
-     * smoothly without re-sending album artwork or full layouts over Binder.
+     * Lightweight progress-only partial update for Expressive widget instances (~38 KB linear /
+     * ~196 KB circle bitmap via [AppWidgetManager.partiallyUpdateAppWidget]) so the Material 3
+     * wavy progress bar animates smoothly without re-sending album artwork or full layouts over Binder.
      */
     private fun updateWidgetProgressOnly() {
         val song = getCurrentSong() ?: return
@@ -330,11 +337,10 @@ internal class PlaybackNotificationController(
         )
         if (expressiveIds.isEmpty()) return
 
-        val phaseRad = if (playing) {
-            ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
-        } else {
-            0f
-        }
+        val phaseRad = dev.azagra.music.widget.WidgetProgressRenderer.computeWavePhaseRad(
+            elapsedRealtimeMs = android.os.SystemClock.elapsedRealtime(),
+            isPlaying = playing,
+        )
         val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
             song = song,
             isPlaying = playing,
@@ -368,6 +374,7 @@ internal class PlaybackNotificationController(
     }
 
     fun updateWidget() {
+        PowerPolicy.refreshDisplayState(appContext)
         val pm = PlaybackManager.getInstance(appContext)
         if (pm.currentSong == null && !pm.stateRestored) {
             pm.restorePlaybackState()
@@ -375,8 +382,6 @@ internal class PlaybackNotificationController(
         val song = getCurrentSong()
         val playing = isPlaying()
         val settingsManager = getSettings()
-        val posMs = getCurrentPositionMs().toLong().coerceAtLeast(0L)
-        val durMs = getDurationMs().toLong().takeIf { it > 0L } ?: (song?.duration ?: 0L)
 
         serviceScope.launch {
             val appWidgetManager = AppWidgetManager.getInstance(appContext)
@@ -406,17 +411,20 @@ internal class PlaybackNotificationController(
                     cachedRoundedArt = null
                 }
 
-                val phaseRad = if (playing) {
-                    ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
-                } else {
-                    0f
-                }
+                // Read live position/duration AFTER async artwork fetch so progress is never stale
+                val livePlaying = isPlaying()
+                val livePosMs = getCurrentPositionMs().toLong().coerceAtLeast(0L)
+                val liveDurMs = getDurationMs().toLong().takeIf { it > 0L } ?: (song?.duration ?: 0L)
+                val phaseRad = dev.azagra.music.widget.WidgetProgressRenderer.computeWavePhaseRad(
+                    elapsedRealtimeMs = android.os.SystemClock.elapsedRealtime(),
+                    isPlaying = livePlaying,
+                )
 
                 val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
                     song = song,
-                    isPlaying = playing,
-                    positionMs = posMs,
-                    durationMs = durMs,
+                    isPlaying = livePlaying,
+                    positionMs = livePosMs,
+                    durationMs = liveDurMs,
                     outputIconRes = getOutputIconRes(),
                     albumArt = cachedRoundedArt,
                     wavePhaseRad = phaseRad,
