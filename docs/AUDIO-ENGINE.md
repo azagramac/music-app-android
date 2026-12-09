@@ -24,8 +24,11 @@ flowchart LR
 ## 2. Media3 ExoPlayer Core (`MusicService` + `MusicRenderersFactory`)
 
 - **Engine**: Dual **AndroidX Media3 ExoPlayer `1.11.1`** instances supporting sample-accurate **true gapless playback**, configurable **crossfade / automix** ramps, optional **Audio Offload**, and **Skip Silence**.
-- **Power & Streaming Stability**:
-  - Uses ExoPlayer's `C.WAKE_MODE_NETWORK` instead of manual `PowerManager.WakeLock` acquisition — automatically releasing CPU/Wi-Fi locks on pause while keeping screen-off NAS streaming uninterrupted.
+- **Power, Buffering & Streaming Stability**:
+  - **Dynamic Wake Mode**: Uses `C.WAKE_MODE_LOCAL` for local files and `C.WAKE_MODE_NETWORK` strictly for HTTP/HTTPS/RTSP streams — zero Wi-Fi locks during local playback.
+  - **RAM-Bounded `AdaptiveLoadControlFactory`**: Byte-bounded `DefaultLoadControl` (`16 MB` local, `24–64 MB` remote/Android Auto with `prioritizeTimeOverSizeThresholds = false`) paired with `OkHttpDataSource` (HTTP/2) and `StableAudioCacheKey` (token-free `SimpleCache` keys).
+  - **Smart Hardware Offload (`OffloadPolicy.kt`)**: Opt-in screen-off offload for local playback when internal 64-bit DSP, USB Direct Bit-Perfect, Android Auto, visualizer, and crossfade are inactive, with `setIsGaplessSupportRequired(true)` and ReplayGain attenuation via `player.volume`.
+  - **Zero-Polling Event Scheduling**: Replaces the legacy 200 ms monitor loop with one-shot crossfade/scrobble timers, `onPositionDiscontinuity` loop detection, and ≤ 1 Hz Glyph updates.
   - Service coroutines run under `SupervisorJob() + CoroutineExceptionHandler` to isolate non-fatal failures.
 - **Pure Stereo Signal Attributes**: Enforces `C.SPATIALIZATION_BEHAVIOR_NEVER` whenever in-app spatial audio is disabled, preventing Android 15/16 system spatializers from coloring pure stereo mixes.
 - **FFmpeg & MIDI Decoding (`MusicRenderersFactory.kt`)**:
@@ -45,7 +48,7 @@ flowchart LR
 
 ## 3. 64-Bit Float Internal DSP (`HiResDspAudioProcessor.kt`)
 
-All internal DSP math runs in **64-bit IEEE-754 floating point (`Double`)** to eliminate intermediate quantization noise across PCM 16-bit, 24-bit packed, 32-bit, and 32-bit float streams:
+All internal DSP math runs in **64-bit IEEE-754 floating point (`Double`)** using flat coefficient/state `DoubleArray`s (`FlatBiquadBank`), bulk `ByteBuffer` fast paths (gain-only `FLOAT → FLOAT` and stereo `FLOAT → FLOAT` EQ), and zero per-call heap allocations — verified **bit-for-bit identical** against the reference implementation by `HiResDspEquivalenceTest`:
 
 1. **Zero-Copy Bit-Perfect Bypass (`OutputDepthPolicy.kt`)**: When DSP (EQ, Crossfeed, ReplayGain) is disabled on direct/USB output, `OutputDepthPolicy` returns `BYPASS_BIT_PERFECT` and `onConfigure()` returns `AudioFormat.NOT_SET`, completely bypassing the processor bit-for-bit.
 2. **ReplayGain 64-Bit Stage (Pre-EQ)**: Applies per-track or per-album loudness normalization before EQ with a smooth **5–20 ms linear ramp** on gapless track changes and independent per-player gain during crossfade.

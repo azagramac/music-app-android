@@ -69,13 +69,13 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ### Improvements Over Lune
 
-| Area | Lune `v1.5.7` | Music `v2.1.1` |
+| Area | Lune `v1.5.7` | Music `v2.2.1` |
 |---|---|---|
 | **Playback & Codecs** | `MediaPlayer` + device codecs only | Dual **Media3 ExoPlayer `1.11.1`** (true gapless) + bundled **FFmpeg & MIDI** (ALAC, DSD, AIFF, APE, WavPack, TrueHD, DTS) |
 | **Audio Output & DSP** | 5-band system EQ | **Bit-Perfect USB DAC** & **32-bit Float** output + **64-bit Float DSP** (10-band ISO EQ, 9 AutoEQ presets, 5-band EQ/Extra Bass DSP fallback, `tanh` limiter, BS2B Crossfeed, TPDF dither) |
 | **Signal & Hardware** | Static `HI-FI`/`HI-RES` tag | Live **Signal Path** inspector, real-time **Bluetooth A2DP codec** telemetry (`LDAC`, `LHDC`, `aptX HD`), and **Nothing Phone Glyph** |
 | **Streaming & Car** | Local files only; basic Auto tree | **Subsonic / Navidrome**, **Jellyfin** & **Ampache** (`format=raw` + offline cache), **Scrobbling**, full **Android Auto** covers/badges/voice, and `.cue` sheets |
-| **Security & Quality** | Plain-text prefs; minimal tests | Optional **AES-256-GCM + Android Keystore** vault with biometric gate, uniform **CleartextGuard** (ExoPlayer/Coil/OkHttp), **47 JVM unit tests**, and **0 Android Lint errors / 0 Compose hints** |
+| **Security & Quality** | Plain-text prefs; minimal tests | Optional **AES-256-GCM + Android Keystore** vault with biometric gate, uniform **CleartextGuard** (ExoPlayer/Coil/OkHttp), **117 JVM unit tests (23 suites)**, Baseline Profile (`profileinstaller`), and **0 Android Lint errors / 0 Compose hints** |
 
 ---
 
@@ -155,18 +155,19 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP & AudioFX fallback, Direct Bit-Perfect USB routing, Signal Path, Bluetooth A2DP inspector |
 | **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, BiometricPrompt sensitive-action gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Glyph |
-| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 47 JVM unit tests (12 suites), `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 117 JVM unit tests (23 suites), `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Power & Performance](docs/POWER.md)** | 30-min screen-off battery/CPU/RAM protocol, `PowerPolicy`, `LibraryCache`, `OffloadPolicy`, and ART Baseline Profile verification |
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
 | **[Upgrade Guide (v2.1.0)](docs/UPGRADE-2.1.0.md)** | Complete `v2.0.3 → v2.1.0` upgrade summary, compatibility matrix, audio/security/architecture changes, and release checklist |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.1.1`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.2.1`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.1.1`** (`versionCode = 21`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.2.1`** (`versionCode = 23`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Next Architectural Milestones**: Consolidate secondary settings/customization Activities into Navigation Compose (Phase 6) and complete remaining Lint resource/accessibility cleanups.
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.

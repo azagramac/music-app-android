@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.2.1] — `versionCode 23`
+
+### Added
+- **Centralized Power, Thermal & Display Policy (`PowerPolicy.kt`)**: Reactive `StateFlow<PowerPolicyState>` tracking interactive screen, keyguard lock, UI foreground (`ActivityLifecycleCallbacks`), output route, Battery Saver, `PowerManager` thermal status, battery/charging state, metered network, and Android Data Saver.
+- **In-Memory `LibraryCache` & Memoized Android Auto Index**: Single-load RAM cache (`LibraryCache.kt`) with O(1) `songsById` lookup, monotonic versioning, and 2 s debounced disk writes; `AndroidAutoBrowseDelegate` memoizes derived album/artist/folder/genre views with `String.CASE_INSENSITIVE_ORDER` to eliminate FLAC micro-stutters alongside GPS navigation.
+- **Stable Streaming Cache Keys, `OkHttpDataSource` & `AdaptiveLoadControl`**: Added `StableAudioCacheKey` (strips rotating Subsonic/Jellyfin auth tokens while preserving quality/transcode params), migrated remote playback to `media3-datasource-okhttp` (`SharedHttpClient` with HTTP/2), added RAM-bounded `AdaptiveLoadControlFactory` (16/24/48/64 MB profiles with `prioritizeTimeOverSizeThresholds = false`), and added metered/Data Saver prefetch gating (`allowPrefetchOnMetered`).
+- **Baseline Profile (`baseline-prof.txt` + `androidx.profileinstaller:1.4.1`)**: Ships a compiled ART `baseline.prof` pre-compiling startup, playback, 64-bit DSP, `LibraryCache`, Android Auto, EQ, and widget hot paths across app updates.
+- **Smart Hardware Offload (`OffloadPolicy.kt`)**: Screen-off, local-only hardware offload policy (opt-in, off by default) that respects internal 64-bit DSP, USB Direct Bit-Perfect, Android Auto, visualizer, and crossfade, with ReplayGain attenuation routed via `player.volume` and clean PCM return when the screen wakes or effects activate.
+- **Power & Performance Protocol (`docs/POWER.md`)**: Reproducible 30-minute screen-off ADB/Perfetto measurement protocol and codebase audit.
+
+### Changed
+- **Zero-Polling Playback Engine**: Replaced the 200 ms `startCrossfadeMonitor()` loop with event-driven crossfade scheduling, `onPositionDiscontinuity` loop detection, monotonic `ScrobbleTimeTracker`, and ≤ 1 Hz Nothing Glyph updates; switched `ExoPlayer` to dynamic `C.WAKE_MODE_LOCAL` for local files (`WAKE_MODE_NETWORK` only for HTTP/HTTPS/RTSP); flushed listening stats every 60 s instead of 1 Hz `SharedPreferences` writes.
+- **Visualizer, Widget & Background Analysis Efficiency**: Gated `Visualizer` via `PowerPolicy` (UI foreground + unlocked screen, ≤ 20 Hz FFT-only, stops on `ACTION_SCREEN_OFF`); adaptive widget refresh (1 s / 5 s power-save / 0 screen-off or car), quantized `WidgetProgressRenderer` bitmap cache, removed `runBlocking` in `MusicWidgetProvider`, and paused `AudioAnalysisManager` on car playback / thermal ≥ `MODERATE` / Battery Saver / < 20 % unplugged.
+- **DSP 64-Bit Hot Loop Optimization (`HiResDspAudioProcessor`)**: Flattened biquad coefficients and states into `DoubleArray`s, lifted encoding dispatch out of sample loops, added bulk buffer fast paths (bit-for-bit identical output verified by `HiResDspEquivalenceTest`).
+- **Hands-Free Car / Android Auto EQ & CI Hygiene**: Tuned `Car / Android Auto` EQ curve (`+3.0 / +4.5 / 0.0 / -0.5` + Nothing Ear mids/highs), auto-switched on Android Auto even when headphone EQ is active, added 800 ms Bluetooth reconfigure debounce, added `onTrimMemory`, added 2.5 s `"now playing"` debounce + `SubsonicClient` reuse + batch scrobble builders, and limited `fdroid-check.yml` to `master` PRs, `v*` tags, and manual dispatch.
+
+### Fixed
+- **Android Auto Car Session Drop on Wireless BT**: Prevented `connectedCarControllers.clear()` from clearing active Android Auto sessions when A2DP/BLE devices connect simultaneously.
+- **Artwork Lookup I/O**: Replaced `MusicProvider` JSON reparsing in `ArtworkContentProvider.resolveSong` with O(1) `LibraryCache.findSongById` + 30 s negative cache.
+
+---
+
 ## [2.2.0] — `versionCode 22`
 
 ### Added

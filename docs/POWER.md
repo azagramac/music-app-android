@@ -103,3 +103,20 @@ All observations below were verified directly against the current repository (`M
   adb shell cmd package compile -m speed -f dev.azagra.music
   ```
 - **Secondary ExoPlayer Crossfade Measurement Note**: Creating/releasing the secondary `ExoPlayer` during crossfade is intentionally kept unchanged unless Perfetto traces show a measurable spike during transitions, avoiding unnecessary idle memory retention when crossfade is inactive.
+
+---
+
+## 5. Phase 6 Closure — Verified Facts, Hypotheses & Remaining Follow-Ups
+
+- **Verified & Resolved (Phases 1–5)**:
+  - All 15 baseline findings in Section 3 (unconditional `WAKE_MODE_NETWORK`, 200 ms polling loop, 1 Hz `SharedPreferences` writes, ungated `Visualizer` at max rate, `runBlocking` in `MusicWidgetProvider`, repeated Gson JSON deserialization on every `onGetChildren`/`resolveSong`, `connectedCarControllers.clear()` on wireless BT/AA, missing `onTrimMemory`, missing `CacheKeyFactory` & `OkHttpDataSource`, missing byte-bounded `DefaultLoadControl`, `HiResDspAudioProcessor` hot-loop allocations, and offload ignoring internal DSP) were confirmed at exact line numbers and resolved.
+  - **Bit-exactness verified**: `HiResDspEquivalenceTest` validates byte-for-byte identity across `FLOAT`, `32BIT`, `24BIT`, `16BIT` and `1/2/6` channels, plus 24-bit USB bypass null test.
+  - **Baseline Profile verified on device**: `assets/dexopt/baseline.prof` (`12.9 KB`) + `baseline.profm` (`1.5 KB`) confirmed inside release APK; `ProfileInstallReceiver` returns `result=1` (`RESULT_INSTALL_SUCCESS`).
+- **Hypotheses Checked**:
+  - *(a) Media3 bypasses `AudioProcessor` in offload*: Confirmed — solved via `OffloadPolicy` blocking offload whenever internal DSP/EQ/crossfeed/dither/positive-ReplayGain are active, routing negative ReplayGain attenuation to `player.volume`.
+  - *(b) Visualizer & partial wake locks reduce offload savings*: Confirmed — solved via `PowerPolicy` stopping `Visualizer` on screen-off/background and dynamic `WAKE_MODE_LOCAL`.
+  - *(c) Media3 `1.11.1` API names*: `ExoPlayer.experimentalSetOffloadSchedulingEnabled` is obsolete in Media3 `1.11.1`; offload scheduling is controlled natively through `TrackSelectionParameters.AudioOffloadPreferences` (`AUDIO_OFFLOAD_MODE_ENABLED` + `setIsGaplessSupportRequired(true)`).
+  - *Bluetooth double reconfigure*: Mitigated with an 800 ms debounce in `syncOutputRouteContextAndReconfigureIfNeeded()`.
+- **Remaining / Optional**:
+  - Fill Section 2 before/after table with 30-minute screen-off Nothing Phone 2 measurements when convenient.
+  - Macrobenchmark Gradle module can be added later if automated UI-driven profile generation is desired beyond the curated `app/src/main/baseline-prof.txt`.

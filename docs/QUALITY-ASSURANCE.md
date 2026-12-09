@@ -11,13 +11,13 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.2.0`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328 Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.2.1`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328 Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 
 ## 2. Automated Unit Test Suites (`app/src/test/`)
 
-Run all **97 pure-JVM unit tests** across **18 test suites** locally or in CI:
+Run all **117 pure-JVM unit tests** across **23 test suites** locally or in CI:
 
 ```bash
 ./gradlew testDebugUnitTest
@@ -33,9 +33,14 @@ Run all **97 pure-JVM unit tests** across **18 test suites** locally or in CI:
 | `widget/WidgetLayoutSelectorTest.kt` | 8 | Adaptive Material 3 Expressive widget layout selection across `strip`, `circle`, `square`, `wide`, and `large` cell grids |
 | `audio/AudioQualityAnalyzerTest.kt` | 6 | 24-bit zero-padding detection (`PADDED_BIT_DEPTH`), 8192-point Hann FFT spectral cutoff detection (`SUSPECT_TRANSCODE`, `UPSAMPLED_SUSPECT`, `GENUINE`), and `LOSSY_SOURCE` |
 | `audio/ReplayGainAndLoudnessTest.kt` | 6 | ITU-R BS.1770-4 1 kHz stereo -23 dBFS → -23.0 LUFS ±0.1 (48 & 44.1 kHz), 4x inter-sample true peak, peak-capped gain math, RG/R128 tag parsing, and 10 ms DSP gain ramp |
+| `core/PowerPolicyAndScrobbleTest.kt` | 5 | `PowerPolicyState` visualizer/widget/analysis gating and monotonic `ScrobbleTimeTracker` across pause, resume, seek, short tracks, and 4-minute cap |
 | `core/SafeExecutionTest.kt` | 5 | `runSafeCatching` / `runSafeOrNull` / `runSafeOrDefault` warning logging and strict rethrow of `CancellationException` and JVM `Error`s |
+| `providers/StreamingAndCachePolicyTest.kt` | 5 | `StableAudioCacheKey` token invariance & quality differentiation, `AdaptiveLoadControlFactory` RAM bounds, metered/Data Saver prefetch guard, and batch scrobble builders |
+| `audio/HiResDspEquivalenceTest.kt` | 4 | Bit-for-bit equivalence (`assertArrayEquals`) of flat-array/bulk-buffer `HiResDspAudioProcessor` vs reference across FLOAT/32/24/16-bit and 1/2/6 channels, plus 24-bit USB bypass null test |
 | `security/CredentialSecurityTest.kt` | 4 | AES-256-GCM + PBKDF2-HMAC-SHA256 round-trip, wrong-password & AAD rejection, and `NetworkSecurityHelper` cleartext policy |
+| `audio/OffloadPolicyTest.kt` | 3 | Complete truth table of `OffloadPolicy.decide` (13 blocking conditions + ReplayGain attenuation via `player.volume`) |
 | `core/AppUpdateManagerTest.kt` | 3 | Semantic version comparison, GitHub Releases JSON + changelog parsing, `full`/`foss` APK asset selection, and draft/prerelease filtering |
+| `library/LibraryCacheTest.kt` | 3 | Single-load `InMemorySongStore`, O(1) lookup, monotonic versioning, debounced write coalescing, and 8-thread concurrency |
 | `providers/AudioCodecAndProvidersTest.kt` | 3 | Container/codec inspection (ALAC vs AAC in `.m4a`, DSD/FLAC Hi-Res classification) and raw lossless stream URLs |
 | `providers/ScrobbleManagerTest.kt` | 3 | Scrobble thresholds (50% duration / 4-minute cap), metadata sanitization, and multi-target dispatch |
 | `settings/SettingsStoresTest.kt` | 3 | Domain store defaults, numeric clamping (`crossfeedMode`, `autoResumeDelaySeconds`, `nothingGlyphMode`, `remoteAudioCacheSizeMb`), sort fallbacks, and duration filtering |

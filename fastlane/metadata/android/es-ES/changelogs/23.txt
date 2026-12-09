@@ -1,0 +1,3 @@
+- Gran optimización de batería, CPU y RAM (sin pérdida de calidad): PowerPolicy, wakeMode local dinámico, fin del sondeo de 200 ms, estadísticas cada 60 s, visualizador pausado con pantalla apagada y widget sin runBlocking.
+- LibraryCache en RAM e índice memoizado en Android Auto eliminando microcortes FLAC con GPS, onTrimMemory y debounce Bluetooth.
+- OkHttpDataSource HTTP/2, CacheKeyFactory estable, LoadControl acotado, DSP 64-bit plano, Baseline Profile y OffloadPolicy inteligente.
