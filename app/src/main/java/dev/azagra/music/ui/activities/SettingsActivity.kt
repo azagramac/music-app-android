@@ -2847,7 +2847,7 @@ fun SettingsScreen(
                                             } else {
                                                 Toast.makeText(
                                                     context,
-                                                    context.getString(R.string.app_update_up_to_date),
+                                                    resources.getString(R.string.app_update_up_to_date),
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
