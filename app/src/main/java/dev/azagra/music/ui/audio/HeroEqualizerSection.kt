@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,12 +27,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -107,11 +108,11 @@ fun HeroEqualizerCard(
     systemMinDb: Float,
     systemMaxDb: Float,
     systemPresets: List<String>,
-    systemCustomPresets: List<Pair<String, List<Short>>>,
+    systemCustomPresets: List<Pair<String, String>>,
     onToggleSystemEq: (Boolean) -> Unit,
     onSystemBandChange: (Int, Float) -> Unit,
     onSelectSystemBuiltInPreset: (Int) -> Unit,
-    onSelectSystemCustomPreset: (String, List<Short>) -> Unit,
+    onSelectSystemCustomPreset: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -281,21 +282,14 @@ fun HeroEqualizerCard(
                     EqEngineMode.SYSTEM_5BAND -> systemActivePreset
                 }
 
-                ExposedDropdownMenuBox(
-                    expanded = presetMenuExpanded,
-                    onExpandedChange = {
-                        if (!autoCarOverrideActive && (engineMode == EqEngineMode.DSP_64BIT || systemEqEnabled)) {
-                            presetMenuExpanded = it
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                val canSelectPreset = !autoCarOverrideActive && (engineMode == EqEngineMode.DSP_64BIT || systemEqEnabled)
+                Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = currentPresetDisplayName,
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        enabled = !autoCarOverrideActive && (engineMode == EqEngineMode.DSP_64BIT || systemEqEnabled),
+                        enabled = false,
                         label = { Text(stringResource(R.string.hires_dsp_presets)) },
                         leadingIcon = if (isHiResSelected) {
                             {
@@ -308,27 +302,27 @@ fun HeroEqualizerCard(
                             }
                         } else null,
                         trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetMenuExpanded)
+                            Icon(
+                                imageVector = if (presetMenuExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                tint = if (canSelectPreset) (if (isHiResSelected) hiResGold else textSecondaryColor) else textSecondaryColor.copy(alpha = 0.4f),
+                            )
                         },
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = cardAccent,
-                            unfocusedBorderColor = if (isHiResSelected) hiResGold.copy(alpha = 0.6f) else textSecondaryColor.copy(alpha = 0.35f),
-                            focusedLabelColor = cardAccent,
-                            unfocusedLabelColor = textSecondaryColor,
-                            focusedTextColor = if (isHiResSelected) hiResGold else textColor,
-                            unfocusedTextColor = if (isHiResSelected) hiResGold else textColor,
-                            disabledTextColor = textColor.copy(alpha = 0.7f),
-                            disabledBorderColor = textSecondaryColor.copy(alpha = 0.25f),
+                            disabledTextColor = if (canSelectPreset) (if (isHiResSelected) hiResGold else textColor) else textColor.copy(alpha = 0.55f),
+                            disabledBorderColor = if (canSelectPreset) (if (isHiResSelected) hiResGold.copy(alpha = 0.6f) else textSecondaryColor.copy(alpha = 0.35f)) else textSecondaryColor.copy(alpha = 0.22f),
+                            disabledLabelColor = if (isHiResSelected) hiResGold else textSecondaryColor,
                         ),
                         modifier = Modifier
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .clickable(enabled = canSelectPreset) { presetMenuExpanded = !presetMenuExpanded },
                     )
 
-                    ExposedDropdownMenu(
+                    DropdownMenu(
                         expanded = presetMenuExpanded,
                         onDismissRequest = { presetMenuExpanded = false },
+                        modifier = Modifier.fillMaxWidth(0.85f),
                     ) {
                         if (engineMode == EqEngineMode.DSP_64BIT) {
                             ParametricEqPresets.PRESETS.forEach { preset ->

@@ -438,12 +438,12 @@ fun EqualizerScreen(onBack: () -> Unit) {
                 val systemMinDb = (bandRange?.getOrNull(0)?.toFloat() ?: -1500f) / 100f
                 val systemMaxDb = (bandRange?.getOrNull(1)?.toFloat() ?: 1500f) / 100f
                 val systemBandGainsDb = if (numBands > 0 && bandRange != null) {
-                    List(numBands) { idx ->
+                    List(numBands.toInt()) { idx ->
                         (playbackManager.eqBandLevels.getOrElse(idx) { 0.toShort() }.toFloat()) / 100f
                     }
                 } else emptyList()
                 val systemBandLabels = if (numBands > 0 && bandRange != null) {
-                    List(numBands) { idx ->
+                    List(numBands.toInt()) { idx ->
                         val freq = playbackManager.getEqCenterFreq(idx.toShort())
                         val freqLabel = if (freq >= 1000000) "${freq / 1000000}k" else "${freq / 1000}"
                         friendlyNames.getOrElse(idx) { freqLabel }
