@@ -31,22 +31,29 @@ object WidgetProgressRenderer {
         }
     }
 
-    // Reusable drawing primitives guarded by synchronized(this) to prevent per-tick allocations
-    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+    // Lazily pre-allocated drawing primitives (guarded by @Synchronized draw methods) so pure-JVM
+    // unit tests calling computeWavePhaseRad() do not trigger android.graphics.<clinit> stubs.
+    private val trackPaint by lazy(LazyThreadSafetyMode.NONE) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
     }
-    private val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+    private val activePaint by lazy(LazyThreadSafetyMode.NONE) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
     }
-    private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+    private val thumbPaint by lazy(LazyThreadSafetyMode.NONE) {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
     }
-    private val wavePath = Path()
-    private val arcOval = RectF()
+    private val wavePath by lazy(LazyThreadSafetyMode.NONE) { Path() }
+    private val arcOval by lazy(LazyThreadSafetyMode.NONE) { RectF() }
 
     /**
      * Pure, JVM-testable wave phase calculation in radians `[0, 2π)`.
