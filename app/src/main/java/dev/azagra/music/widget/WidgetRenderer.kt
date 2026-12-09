@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.os.SystemClock
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -15,7 +14,6 @@ import dev.azagra.music.tools.MusicWidgetProvider
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.activities.MainActivity
-import java.util.Locale
 
 data class WidgetPlaybackSnapshot(
     val song: Song?,
@@ -198,18 +196,7 @@ object WidgetRenderer {
         }
         views.setImageViewBitmap(R.id.widget_progress_image, progressBitmap)
 
-        // 6. Elapsed & Total Time via Chronometer (WIDE, LARGE & TALL)
-        if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
-            val showTimeRow = settings.widgetShowTime && hasSong && snapshot.durationMs > 0L
-            views.setViewVisibility(R.id.widget_time_row, if (showTimeRow) View.VISIBLE else View.GONE)
-            if (showTimeRow) {
-                val base = SystemClock.elapsedRealtime() - snapshot.positionMs.coerceAtLeast(0L)
-                views.setChronometer(R.id.widget_time_elapsed, base, "%s", isPlaying)
-                views.setTextViewText(R.id.widget_time_total, formatTime(snapshot.durationMs))
-            }
-        }
-
-        // 7. Secondary actions: Add to Playlist & Favorite (WIDE, LARGE & TALL)
+        // 6. Secondary actions: Add to Playlist & Favorite (WIDE, LARGE & TALL)
         if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
             val showPlaylist = settings.widgetShowPlaylistButton && hasSong
             val showFavorite = settings.widgetShowFavoriteButton && hasSong
@@ -302,8 +289,6 @@ object WidgetRenderer {
         }
 
         if (variant == WidgetVariant.WIDE || variant == WidgetVariant.LARGE || variant == WidgetVariant.TALL) {
-            views.setTextColor(R.id.widget_time_elapsed, palette.onSurfaceVariant)
-            views.setTextColor(R.id.widget_time_total, palette.onSurfaceVariant)
             views.setColorStateList(R.id.widget_add_playlist, "setImageTintList", controlTint)
             views.setColorStateList(
                 R.id.widget_favorite,
@@ -380,12 +365,5 @@ object WidgetRenderer {
                 MusicWidgetProvider.getServicePendingIntent(context, MusicService.ACTION_FAVORITE, REQ_FAVORITE),
             )
         }
-    }
-
-    private fun formatTime(ms: Long): String {
-        val totalSec = (ms / 1000L).coerceAtLeast(0L)
-        val min = totalSec / 60L
-        val sec = totalSec % 60L
-        return String.format(Locale.getDefault(), "%d:%02d", min, sec)
     }
 }

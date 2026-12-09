@@ -340,15 +340,6 @@ fun ExpressiveWidgetLivePreview(
                                 .height(20.dp),
                             contentScale = ContentScale.FillBounds,
                         )
-                        if (settingsManager.widgetShowTime) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("1:42", color = onSurfaceVariant, fontSize = 11.sp)
-                                Text("3:15", color = onSurfaceVariant, fontSize = 11.sp)
-                            }
-                        }
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -506,15 +497,6 @@ fun ExpressiveWidgetLivePreview(
                                     .height(20.dp),
                                 contentScale = ContentScale.FillBounds,
                             )
-                            if (settingsManager.widgetShowTime) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text("1:42", color = onSurfaceVariant, fontSize = 10.sp)
-                                    Text("3:15", color = onSurfaceVariant, fontSize = 10.sp)
-                                }
-                            }
                         }
                         Icon(Icons.Default.SkipNext, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
                         if (settingsManager.widgetShowPlaylistButton) {
@@ -588,15 +570,6 @@ fun ExpressiveWidgetLivePreview(
                                     .height(20.dp),
                                 contentScale = ContentScale.FillBounds,
                             )
-                            if (settingsManager.widgetShowTime) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text("1:42", color = onSurfaceVariant, fontSize = 10.sp)
-                                    Text("3:15", color = onSurfaceVariant, fontSize = 10.sp)
-                                }
-                            }
                         }
                         Icon(Icons.Default.SkipNext, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
                         if (settingsManager.widgetShowPlaylistButton) {
@@ -625,7 +598,6 @@ fun ExpressiveWidgetSettingsPanel(
     var customPalette by remember { mutableIntStateOf(settingsManager.widgetCustomPalette) }
     var seedColor by remember { mutableIntStateOf(settingsManager.widgetSeedColor) }
     var opacity by remember { mutableFloatStateOf(settingsManager.widgetContainerOpacity) }
-    var showTime by remember { mutableStateOf(settingsManager.widgetShowTime) }
     var showPlaylist by remember { mutableStateOf(settingsManager.widgetShowPlaylistButton) }
     var showFavorite by remember { mutableStateOf(settingsManager.widgetShowFavoriteButton) }
     var showOutput by remember { mutableStateOf(settingsManager.widgetShowOutputBadge) }
@@ -858,16 +830,6 @@ fun ExpressiveWidgetSettingsPanel(
 
         // 3. Visible Controls & Behavior Toggles
         ExpressiveCard(title = stringResource(R.string.widget_elements_section)) {
-            ToggleRow(
-                title = stringResource(R.string.widget_show_time_title),
-                subtitle = stringResource(R.string.widget_show_time_desc),
-                checked = showTime,
-                onCheckedChange = {
-                    showTime = it
-                    settingsManager.widgetShowTime = it
-                    onSettingsChanged()
-                },
-            )
             ToggleRow(
                 title = stringResource(R.string.widget_show_playlist_title),
                 subtitle = stringResource(R.string.widget_show_playlist_desc),

@@ -76,41 +76,14 @@
             android:textSize="14sp" />
     </LinearLayout>
 
-    <!-- Full-width wavy progress + elapsed/total time below -->
+    <!-- Full-width wavy progress -->
     <ImageView
         android:id="@+id/widget_progress_image"
         android:layout_width="match_parent"
         android:layout_height="24dp"
+        android:layout_marginBottom="12dp"
         android:contentDescription="@null"
         android:scaleType="fitXY" />
-
-    <LinearLayout
-        android:id="@+id/widget_time_row"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="10dp"
-        android:orientation="horizontal">
-
-        <Chronometer
-            android:id="@+id/widget_time_elapsed"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/widget_m3_on_surface_variant"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/widget_time_total"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/widget_m3_on_surface_variant"
-            android:textSize="12sp" />
-    </LinearLayout>
 
     <!-- Primary playback controls: Prev | Large Play | Next -->
     <LinearLayout

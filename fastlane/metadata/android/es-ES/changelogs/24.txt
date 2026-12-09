@@ -1,0 +1,5 @@
+Music 2.2.2 — Mejora de batería en reposo y widget
+
+• Menos CPU con pantalla apagada: los bucles de progreso y letras en la UI ahora se suspenden al apagar la pantalla o minimizar la app (repeatOnLifecycle), reduciendo ~90 % la CPU del hilo principal y bajando el consumo de RAM.
+• Barra de progreso del widget corregida: el temporizador usa collectLatest para que la barra ondulada no se quede fija tras cambiar de pista o desbloquear.
+• Widget más limpio: eliminados los textos de tiempo cortados.

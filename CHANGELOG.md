@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.2.2] — `versionCode 24`
+
+### Performance
+- **Screen-Off & Background UI Ticker Suspension**: Wrapped Compose progress and synchronized lyrics tickers in `MainActivity`, `CoverLyricsView`, `LyricsActivity`, `QuickPlayerActivity`, and `LyricsEditorSheet` with `repeatOnLifecycle(Lifecycle.State.STARTED)` (and gated lyrics tickers to `isPlaying`), eliminating main-thread wakeups and recompositions while the screen is off or the app is backgrounded (verified on Nothing Phone 2: main-thread CPU dropped from 3.7–9.5% to 0.80% of 1 core and total PSS from ~212 MB to ~152 MB).
+- **Reduced Foreground State Writes**: Lowered periodic `savePlaybackState` writes in `MainActivity` from every 5 s to every 30 s while visible (`ON_PAUSE` continues to save immediately on exit).
+
+### Fixed
+- **Stalled Expressive Widget Progress Bar**: Switched `PlaybackNotificationController.startWidgetUpdateTimer()` to `PowerPolicy.state.collectLatest` and updated `PlaybackManager.updatePlayingState(true)` before starting the timer in `MusicService`, preventing transient track-transition/buffering states from permanently stopping widget progress updates while keeping 0 wakeups when screen is off or locked.
+- **Clipped Widget Time Labels**: Removed the elapsed/total time row (`Chronometer` + total time) from the `wide`, `large`, and `tall` Expressive widget layouts and settings preview so the wavy progress bar renders cleanly without clipping.
+
+---
+
 ## [2.2.1] — `versionCode 23`
 
 ### Added

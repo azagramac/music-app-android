@@ -69,7 +69,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ### Improvements Over Lune
 
-| Area | Lune `v1.5.7` | Music `v2.2.1` |
+| Area | Lune `v1.5.7` | Music `v2.2.2` |
 |---|---|---|
 | **Playback & Codecs** | `MediaPlayer` + device codecs only | Dual **Media3 ExoPlayer `1.11.1`** (true gapless) + bundled **FFmpeg & MIDI** (ALAC, DSD, AIFF, APE, WavPack, TrueHD, DTS) |
 | **Audio Output & DSP** | 5-band system EQ | **Bit-Perfect USB DAC** & **32-bit Float** output + **64-bit Float DSP** (10-band ISO EQ, 9 AutoEQ presets, 5-band EQ/Extra Bass DSP fallback, `tanh` limiter, BS2B Crossfeed, TPDF dither) |
@@ -160,14 +160,14 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
 | **[Upgrade Guide (v2.1.0)](docs/UPGRADE-2.1.0.md)** | Complete `v2.0.3 → v2.1.0` upgrade summary, compatibility matrix, audio/security/architecture changes, and release checklist |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.2.1`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.2.2`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.2.1`** (`versionCode = 23`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.2.2`** (`versionCode = 24`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Next Architectural Milestones**: Consolidate secondary settings/customization Activities into Navigation Compose (Phase 6) and complete remaining Lint resource/accessibility cleanups.
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.

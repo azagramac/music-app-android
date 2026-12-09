@@ -141,33 +141,6 @@
                 android:layout_height="22dp"
                 android:contentDescription="@null"
                 android:scaleType="fitXY" />
-
-            <LinearLayout
-                android:id="@+id/widget_time_row"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:visibility="gone">
-
-                <Chronometer
-                    android:id="@+id/widget_time_elapsed"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/widget_m3_on_surface_variant"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
-
-                <TextView
-                    android:id="@+id/widget_time_total"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/widget_m3_on_surface_variant"
-                    android:textSize="11sp" />
-            </LinearLayout>
         </LinearLayout>
 
         <ImageView

@@ -565,6 +565,7 @@ class MusicService : MediaLibraryService() {
                                 }
                             }
                             val startPlay = pendingStartPlayOnReady
+                            pm.updatePlayingState(startPlay)
                             if (startPlay) {
                                 player.play()
                                 pm.startVisualizer()
@@ -573,7 +574,6 @@ class MusicService : MediaLibraryService() {
                                 player.pause()
                                 stopWidgetUpdateTimer()
                             }
-                            pm.updatePlayingState(startPlay)
                             updatePlaybackState()
                             syncGaplessNextTrack()
                             if (startPlay) {
