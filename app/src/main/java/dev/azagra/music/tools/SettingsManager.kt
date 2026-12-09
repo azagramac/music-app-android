@@ -204,6 +204,7 @@ class SettingsManager(context: Context) {
     var isAutoResumeAndroidAutoEnabled: Boolean by audio::isAutoResumeAndroidAutoEnabled
     var autoResumeDelaySeconds: Int by audio::autoResumeDelaySeconds
     var remoteAudioCacheSizeMb: Int by audio::remoteAudioCacheSizeMb
+    var allowPrefetchOnMetered: Boolean by audio::allowPrefetchOnMetered
     var isSleepTimerFadeOutEnabled: Boolean by audio::isSleepTimerFadeOutEnabled
     var isNothingGlyphEnabled: Boolean by audio::isNothingGlyphEnabled
     var nothingGlyphMode: Int by audio::nothingGlyphMode
@@ -237,6 +238,7 @@ class SettingsManager(context: Context) {
     var widgetShowFavoriteButton: Boolean by widgets::widgetShowFavoriteButton
     var widgetShowOutputBadge: Boolean by widgets::widgetShowOutputBadge
     var widgetPlayMorphOnPause: Boolean by widgets::widgetPlayMorphOnPause
+    var widgetPowerSaveInterval: Boolean by widgets::widgetPowerSaveInterval
 
     // ─── Scrobbling & Remote Sync ───
 

@@ -36,15 +36,14 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         @JvmField var a2: Double = 0.0,
     )
 
-    private class BiquadState {
-        @JvmField var z1: Double = 0.0
-        @JvmField var z2: Double = 0.0
-
-        fun reset() {
-            z1 = 0.0
-            z2 = 0.0
-        }
-    }
+    private class FlatBiquadBank(
+        @JvmField val b0: DoubleArray = DoubleArray(BAND_COUNT) { 1.0 },
+        @JvmField val b1: DoubleArray = DoubleArray(BAND_COUNT),
+        @JvmField val b2: DoubleArray = DoubleArray(BAND_COUNT),
+        @JvmField val a1: DoubleArray = DoubleArray(BAND_COUNT),
+        @JvmField val a2: DoubleArray = DoubleArray(BAND_COUNT),
+        @JvmField val activeBands: IntArray = IntArray(0),
+    )
 
     @Volatile private var eqEnabled: Boolean = false
     @Volatile private var bandGainsDb: FloatArray = FloatArray(BAND_COUNT)
@@ -85,9 +84,17 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     // Fast allocation-free xorshift64 PRNG for audio-thread TPDF dither
     private var rngState: Long = 0x9E3779B97F4A7C15UL.toLong()
 
-    // One BiquadCoeffs per band (shared across channels)
-    @Volatile private var bandCoeffs: Array<BiquadCoeffs> = Array(BAND_COUNT) { BiquadCoeffs() }
-    private var channelBandStates: Array<Array<BiquadState>> = emptyArray()
+    // Flat coefficient snapshot & flat per-channel biquad states (zero nested objects in hot loop)
+    @Volatile private var flatBank: FlatBiquadBank = FlatBiquadBank()
+    private var stateChannelCount: Int = 0
+    private var stateZ1: DoubleArray = DoubleArray(0)
+    private var stateZ2: DoubleArray = DoubleArray(0)
+
+    // Reusable scratch buffers on audio thread (zero per-queueInput allocations)
+    private var floatScratch: FloatArray = FloatArray(0)
+    private var shortScratch: ShortArray = ShortArray(0)
+    private var intScratch: IntArray = IntArray(0)
+    private var doubleScratch: DoubleArray = DoubleArray(0)
 
     // BS2B 1st-order low-pass + high-shelf state per stereo channel
     @Volatile private var bs2bA0Lo: Double = 0.0
@@ -102,6 +109,10 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
 
     private var currentSampleRateHz: Int = 48000
     private var lastEffectiveActive: Boolean = false
+
+    fun isEqOrCrossfeedActive(): Boolean = isEffectiveEqActive() || isEffectiveCrossfeedActive()
+
+    fun currentReplayGainDb(): Double = replayGainDb
 
     fun isDspActive(): Boolean =
         isEffectiveEqActive() || isEffectiveCrossfeedActive() || abs(replayGainDb) > 0.01
@@ -365,15 +376,20 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun onReset() {
-        channelBandStates = emptyArray()
+        stateChannelCount = 0
+        stateZ1 = DoubleArray(0)
+        stateZ2 = DoubleArray(0)
+        floatScratch = FloatArray(0)
+        shortScratch = ShortArray(0)
+        intScratch = IntArray(0)
+        doubleScratch = DoubleArray(0)
         resetFilterStates()
         snapReplayGainToTarget()
     }
 
     private fun resetFilterStates() {
-        for (chStates in channelBandStates) {
-            for (s in chStates) s.reset()
-        }
+        stateZ1.fill(0.0)
+        stateZ2.fill(0.0)
         xfeedLoL = 0.0
         xfeedLoR = 0.0
         xfeedHiZ1L = 0.0
@@ -409,9 +425,9 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         if (frameCount == 0) return
 
         val outputBuffer = replaceOutputBuffer(frameCount * outFrameSize)
-        val coeffs = bandCoeffs
-        val mask = activeEqMask
-        val eqOn = eqEnabled && mask != 0
+        val bank = flatBank
+        val activeBands = bank.activeBands
+        val eqOn = eqEnabled && activeBands.isNotEmpty()
         val preamp = if (eqOn) preampLinear else 1.0
         val headroom = configuredHeadroomLinear
         val xfeedOn = isEffectiveCrossfeedActive() && chCount == 2
@@ -438,58 +454,138 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
             }
         }
 
-        val frameSamples = DoubleArray(chCount)
+        val totalSamples = frameCount * chCount
 
-        for (frame in 0 until frameCount) {
-            val rgGain = if (rampRemainingFrames > 0) {
-                currentReplayGainLinear += rampStepLinear
-                rampRemainingFrames--
-                if (rampRemainingFrames == 0) {
-                    currentReplayGainLinear = replayGainTargetLinear
-                    rampStepLinear = 0.0
+        // Fast Path A: Gain-only FLOAT -> FLOAT (bulk FloatBuffer read/write, exact IEEE-754 order)
+        if (inEncoding == C.ENCODING_PCM_FLOAT && outEncoding == C.ENCODING_PCM_FLOAT && !eqOn && !xfeedOn) {
+            val fBuf = ensureFloatScratch(totalSamples)
+            inputBuffer.asFloatBuffer().get(fBuf, 0, totalSamples)
+            inputBuffer.position(inputBuffer.position() + frameCount * inFrameSize)
+
+            var idx = 0
+            for (frame in 0 until frameCount) {
+                val rgGain = nextReplayGainForFrame()
+                for (ch in 0 until chCount) {
+                    var sample = fBuf[idx].toDouble()
+                    if (rgGain != 1.0) sample *= rgGain
+                    if (headroom != 1.0) sample *= headroom
+                    fBuf[idx++] = softLimit(sample).toFloat()
                 }
-                currentReplayGainLinear
-            } else {
-                currentReplayGainLinear
             }
+            outputBuffer.asFloatBuffer().put(fBuf, 0, totalSamples)
+            outputBuffer.position(frameCount * outFrameSize)
+            outputBuffer.flip()
+            return
+        }
 
-            for (ch in 0 until chCount) {
-                var sample = when (inEncoding) {
-                    C.ENCODING_PCM_FLOAT -> inputBuffer.float.toDouble()
-                    C.ENCODING_PCM_32BIT -> inputBuffer.int.toDouble() / INT32_SCALE
-                    C.ENCODING_PCM_24BIT -> readInt24(inputBuffer).toDouble() / INT24_SCALE
-                    C.ENCODING_PCM_16BIT -> inputBuffer.short.toDouble() / INT16_SCALE
-                    else -> 0.0
-                }
+        // Fast Path B: Stereo FLOAT -> FLOAT with flat EQ and optional BS2B (exact IEEE-754 order)
+        if (inEncoding == C.ENCODING_PCM_FLOAT && outEncoding == C.ENCODING_PCM_FLOAT && chCount == 2) {
+            val fBuf = ensureFloatScratch(totalSamples)
+            inputBuffer.asFloatBuffer().get(fBuf, 0, totalSamples)
+            inputBuffer.position(inputBuffer.position() + frameCount * inFrameSize)
+
+            val b0Arr = bank.b0
+            val b1Arr = bank.b1
+            val b2Arr = bank.b2
+            val a1Arr = bank.a1
+            val a2Arr = bank.a2
+            val z1 = stateZ1
+            val z2 = stateZ2
+            val activeCount = activeBands.size
+
+            var idx = 0
+            for (frame in 0 until frameCount) {
+                val rgGain = nextReplayGainForFrame()
+                var sL = fBuf[idx].toDouble()
+                var sR = fBuf[idx + 1].toDouble()
 
                 if (rgGain != 1.0) {
-                    sample *= rgGain
+                    sL *= rgGain
+                    sR *= rgGain
                 }
-
                 if (headroom != 1.0) {
-                    sample *= headroom
+                    sL *= headroom
+                    sR *= headroom
                 }
+                if (eqOn) {
+                    sL *= preamp
+                    for (k in 0 until activeCount) {
+                        val b = activeBands[k]
+                        val y = b0Arr[b] * sL + z1[b]
+                        z1[b] = b1Arr[b] * sL - a1Arr[b] * y + z2[b]
+                        z2[b] = b2Arr[b] * sL - a2Arr[b] * y
+                        sL = y
+                    }
+                    sR *= preamp
+                    for (k in 0 until activeCount) {
+                        val b = activeBands[k]
+                        val stIdx = BAND_COUNT + b
+                        val y = b0Arr[b] * sR + z1[stIdx]
+                        z1[stIdx] = b1Arr[b] * sR - a1Arr[b] * y + z2[stIdx]
+                        z2[stIdx] = b2Arr[b] * sR - a2Arr[b] * y
+                        sR = y
+                    }
+                }
+                if (xfeedOn) {
+                    val hiOutL = hiA0 * sL + xfeedHiZ1L
+                    xfeedHiZ1L = hiA1 * sL - hiB1 * hiOutL
+                    val hiOutR = hiA0 * sR + xfeedHiZ1R
+                    xfeedHiZ1R = hiA1 * sR - hiB1 * hiOutR
 
+                    xfeedLoL = loA0 * sL - loB1 * xfeedLoL
+                    xfeedLoR = loA0 * sR - loB1 * xfeedLoR
+
+                    sL = (hiOutL + xfeedLoR) * 0.90
+                    sR = (hiOutR + xfeedLoL) * 0.90
+                }
+                fBuf[idx] = softLimit(sL).toFloat()
+                fBuf[idx + 1] = softLimit(sR).toFloat()
+                idx += 2
+            }
+            outputBuffer.asFloatBuffer().put(fBuf, 0, totalSamples)
+            outputBuffer.position(frameCount * outFrameSize)
+            outputBuffer.flip()
+            return
+        }
+
+        // General Path: bulk-read input encoding outside loop -> 64-bit DSP -> bulk-write output encoding
+        val samples = ensureDoubleScratch(totalSamples)
+        readInputBlockToDouble(inputBuffer, inEncoding, totalSamples, frameCount * inFrameSize, samples)
+
+        val b0Arr = bank.b0
+        val b1Arr = bank.b1
+        val b2Arr = bank.b2
+        val a1Arr = bank.a1
+        val a2Arr = bank.a2
+        val z1 = stateZ1
+        val z2 = stateZ2
+        val activeCount = activeBands.size
+
+        var baseIdx = 0
+        for (frame in 0 until frameCount) {
+            val rgGain = nextReplayGainForFrame()
+            for (ch in 0 until chCount) {
+                var sample = samples[baseIdx + ch]
+                if (rgGain != 1.0) sample *= rgGain
+                if (headroom != 1.0) sample *= headroom
                 if (eqOn) {
                     sample *= preamp
-                    val states = channelBandStates[ch]
-                    for (b in 0 until BAND_COUNT) {
-                        if ((mask and (1 shl b)) == 0) continue
-                        val c = coeffs[b]
-                        val s = states[b]
-                        val y = c.b0 * sample + s.z1
-                        s.z1 = c.b1 * sample - c.a1 * y + s.z2
-                        s.z2 = c.b2 * sample - c.a2 * y
+                    val chOffset = ch * BAND_COUNT
+                    for (k in 0 until activeCount) {
+                        val b = activeBands[k]
+                        val stIdx = chOffset + b
+                        val y = b0Arr[b] * sample + z1[stIdx]
+                        z1[stIdx] = b1Arr[b] * sample - a1Arr[b] * y + z2[stIdx]
+                        z2[stIdx] = b2Arr[b] * sample - a2Arr[b] * y
                         sample = y
                     }
                 }
-                frameSamples[ch] = sample
+                samples[baseIdx + ch] = sample
             }
 
             if (xfeedOn) {
-                val inL = frameSamples[0]
-                val inR = frameSamples[1]
-                // Direct path passes high-shelf boost; cross-path passes low-pass attenuation
+                val inL = samples[baseIdx]
+                val inR = samples[baseIdx + 1]
                 val hiOutL = hiA0 * inL + xfeedHiZ1L
                 xfeedHiZ1L = hiA1 * inL - hiB1 * hiOutL
                 val hiOutR = hiA0 * inR + xfeedHiZ1R
@@ -498,35 +594,139 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
                 xfeedLoL = loA0 * inL - loB1 * xfeedLoL
                 xfeedLoR = loA0 * inR - loB1 * xfeedLoR
 
-                frameSamples[0] = (hiOutL + xfeedLoR) * 0.90
-                frameSamples[1] = (hiOutR + xfeedLoL) * 0.90
+                samples[baseIdx] = (hiOutL + xfeedLoR) * 0.90
+                samples[baseIdx + 1] = (hiOutR + xfeedLoL) * 0.90
             }
 
             for (ch in 0 until chCount) {
-                val limited = softLimit(frameSamples[ch])
-                when (outEncoding) {
-                    C.ENCODING_PCM_FLOAT -> outputBuffer.putFloat(limited.toFloat())
-                    C.ENCODING_PCM_32BIT -> {
-                        val v = (limited * INT32_SCALE).coerceIn(-2147483648.0, 2147483647.0).roundToInt()
-                        outputBuffer.putInt(v)
-                    }
-                    C.ENCODING_PCM_24BIT -> {
-                        val v = (limited * INT24_SCALE).coerceIn(-8388608.0, 8388607.0).roundToInt()
-                        writeInt24(outputBuffer, v)
-                    }
-                    C.ENCODING_PCM_16BIT -> {
-                        val ditherLsb = if (useDither) nextTpdfLsb() else 0.0
-                        val v = (limited * INT16_SCALE + ditherLsb)
+                samples[baseIdx + ch] = softLimit(samples[baseIdx + ch])
+            }
+            baseIdx += chCount
+        }
+
+        writeDoubleBlockToOutput(outputBuffer, outEncoding, samples, totalSamples, frameCount * outFrameSize, useDither)
+        outputBuffer.flip()
+    }
+
+    private fun nextReplayGainForFrame(): Double {
+        return if (rampRemainingFrames > 0) {
+            currentReplayGainLinear += rampStepLinear
+            rampRemainingFrames--
+            if (rampRemainingFrames == 0) {
+                currentReplayGainLinear = replayGainTargetLinear
+                rampStepLinear = 0.0
+            }
+            currentReplayGainLinear
+        } else {
+            currentReplayGainLinear
+        }
+    }
+
+    private fun readInputBlockToDouble(
+        inputBuffer: ByteBuffer,
+        inEncoding: Int,
+        totalSamples: Int,
+        consumedBytes: Int,
+        dst: DoubleArray,
+    ) {
+        when (inEncoding) {
+            C.ENCODING_PCM_FLOAT -> {
+                val fBuf = ensureFloatScratch(totalSamples)
+                inputBuffer.asFloatBuffer().get(fBuf, 0, totalSamples)
+                inputBuffer.position(inputBuffer.position() + consumedBytes)
+                for (i in 0 until totalSamples) dst[i] = fBuf[i].toDouble()
+            }
+            C.ENCODING_PCM_32BIT -> {
+                val iBuf = ensureIntScratch(totalSamples)
+                inputBuffer.asIntBuffer().get(iBuf, 0, totalSamples)
+                inputBuffer.position(inputBuffer.position() + consumedBytes)
+                for (i in 0 until totalSamples) dst[i] = iBuf[i].toDouble() / INT32_SCALE
+            }
+            C.ENCODING_PCM_24BIT -> {
+                for (i in 0 until totalSamples) dst[i] = readInt24(inputBuffer).toDouble() / INT24_SCALE
+            }
+            C.ENCODING_PCM_16BIT -> {
+                val sBuf = ensureShortScratch(totalSamples)
+                inputBuffer.asShortBuffer().get(sBuf, 0, totalSamples)
+                inputBuffer.position(inputBuffer.position() + consumedBytes)
+                for (i in 0 until totalSamples) dst[i] = sBuf[i].toDouble() / INT16_SCALE
+            }
+            else -> dst.fill(0.0, 0, totalSamples)
+        }
+    }
+
+    private fun writeDoubleBlockToOutput(
+        outputBuffer: ByteBuffer,
+        outEncoding: Int,
+        src: DoubleArray,
+        totalSamples: Int,
+        writtenBytes: Int,
+        useDither: Boolean,
+    ) {
+        when (outEncoding) {
+            C.ENCODING_PCM_FLOAT -> {
+                val fBuf = ensureFloatScratch(totalSamples)
+                for (i in 0 until totalSamples) fBuf[i] = src[i].toFloat()
+                outputBuffer.asFloatBuffer().put(fBuf, 0, totalSamples)
+                outputBuffer.position(writtenBytes)
+            }
+            C.ENCODING_PCM_32BIT -> {
+                val iBuf = ensureIntScratch(totalSamples)
+                for (i in 0 until totalSamples) {
+                    iBuf[i] = (src[i] * INT32_SCALE).coerceIn(-2147483648.0, 2147483647.0).roundToInt()
+                }
+                outputBuffer.asIntBuffer().put(iBuf, 0, totalSamples)
+                outputBuffer.position(writtenBytes)
+            }
+            C.ENCODING_PCM_24BIT -> {
+                for (i in 0 until totalSamples) {
+                    val v = (src[i] * INT24_SCALE).coerceIn(-8388608.0, 8388607.0).roundToInt()
+                    writeInt24(outputBuffer, v)
+                }
+            }
+            C.ENCODING_PCM_16BIT -> {
+                val sBuf = ensureShortScratch(totalSamples)
+                if (useDither) {
+                    for (i in 0 until totalSamples) {
+                        val ditherLsb = nextTpdfLsb()
+                        sBuf[i] = (src[i] * INT16_SCALE + ditherLsb)
                             .coerceIn(-32768.0, 32767.0)
                             .roundToInt()
                             .toShort()
-                        outputBuffer.putShort(v)
                     }
-                    else -> Unit
+                } else {
+                    for (i in 0 until totalSamples) {
+                        sBuf[i] = (src[i] * INT16_SCALE)
+                            .coerceIn(-32768.0, 32767.0)
+                            .roundToInt()
+                            .toShort()
+                    }
                 }
+                outputBuffer.asShortBuffer().put(sBuf, 0, totalSamples)
+                outputBuffer.position(writtenBytes)
             }
+            else -> Unit
         }
-        outputBuffer.flip()
+    }
+
+    private fun ensureFloatScratch(size: Int): FloatArray {
+        if (floatScratch.size < size) floatScratch = FloatArray(size)
+        return floatScratch
+    }
+
+    private fun ensureShortScratch(size: Int): ShortArray {
+        if (shortScratch.size < size) shortScratch = ShortArray(size)
+        return shortScratch
+    }
+
+    private fun ensureIntScratch(size: Int): IntArray {
+        if (intScratch.size < size) intScratch = IntArray(size)
+        return intScratch
+    }
+
+    private fun ensureDoubleScratch(size: Int): DoubleArray {
+        if (doubleScratch.size < size) doubleScratch = DoubleArray(size)
+        return doubleScratch
     }
 
     private fun bytesPerSample(encoding: Int): Int = when (encoding) {
@@ -551,15 +751,23 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     private fun nextTpdfLsb(): Double = nextUniformUnit() - nextUniformUnit()
 
     private fun ensureChannelStates(chCount: Int) {
-        if (channelBandStates.size != chCount) {
-            channelBandStates = Array(chCount) { Array(BAND_COUNT) { BiquadState() } }
+        if (stateChannelCount != chCount) {
+            stateChannelCount = chCount
+            stateZ1 = DoubleArray(chCount * BAND_COUNT)
+            stateZ2 = DoubleArray(chCount * BAND_COUNT)
         }
     }
 
     private fun recalculateCoefficients(sampleRateHz: Int) {
         val sr = sampleRateHz.coerceAtLeast(8000).toDouble()
         val gains = bandGainsDb
-        val newCoeffs = Array(BAND_COUNT) { BiquadCoeffs() }
+        val b0Arr = DoubleArray(BAND_COUNT) { 1.0 }
+        val b1Arr = DoubleArray(BAND_COUNT)
+        val b2Arr = DoubleArray(BAND_COUNT)
+        val a1Arr = DoubleArray(BAND_COUNT)
+        val a2Arr = DoubleArray(BAND_COUNT)
+        val activeList = IntArray(BAND_COUNT)
+        var activeCount = 0
         var mask = 0
         var maxBoostDb = 0f
 
@@ -570,14 +778,27 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
             val fc = ParametricEqPresets.FREQUENCIES_HZ[i].toDouble()
             if (fc >= sr * 0.45) continue
             mask = mask or (1 shl i)
-            newCoeffs[i] = when (i) {
+            activeList[activeCount++] = i
+            val c = when (i) {
                 0 -> designLowShelf(sr, fc, gainDb.toDouble(), slope = 0.9)
                 BAND_COUNT - 1 -> designHighShelf(sr, fc, gainDb.toDouble(), slope = 0.9)
                 else -> designPeaking(sr, fc, gainDb.toDouble(), q = 1.41)
             }
+            b0Arr[i] = c.b0
+            b1Arr[i] = c.b1
+            b2Arr[i] = c.b2
+            a1Arr[i] = c.a1
+            a2Arr[i] = c.a2
         }
         activeEqMask = mask
-        bandCoeffs = newCoeffs
+        flatBank = FlatBiquadBank(
+            b0 = b0Arr,
+            b1 = b1Arr,
+            b2 = b2Arr,
+            a1 = a1Arr,
+            a2 = a2Arr,
+            activeBands = activeList.copyOf(activeCount),
+        )
 
         val preampDb = if (autoPreampEnabled && maxBoostDb > 0.2f) -maxBoostDb.toDouble() else 0.0
         preampLinear = 10.0.pow(preampDb / 20.0)

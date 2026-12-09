@@ -1,0 +1,40 @@
+# Baseline Profile for Music (dev.azagra.music)
+# Pre-compiles cold startup, playback service, 64-bit DSP hot loops, LibraryCache,
+# Android Auto browse delegate, Equalizer UI, and Expressive Widget rendering via ART speed-profile.
+
+# Cold startup & application lifecycle
+HSPLdev/azagra/music/MusicApplication;->**(**)**
+HSPLdev/azagra/music/core/PowerPolicy;->**(**)**
+HSPLdev/azagra/music/core/PowerPolicyState;->**(**)**
+HSPLdev/azagra/music/ui/activities/MainActivity;->**(**)**
+HSPLdev/azagra/music/ui/activities/EqualizerActivity;->**(**)**
+
+# Core playback service & manager
+HSPLdev/azagra/music/tools/MusicService;->**(**)**
+HSPLdev/azagra/music/tools/PlaybackManager;->**(**)**
+HSPLdev/azagra/music/tools/SettingsManager;->**(**)**
+
+# 64-bit Float DSP & audiophile routing hot paths
+HSPLdev/azagra/music/audio/HiResDspAudioProcessor;->**(**)**
+HSPLdev/azagra/music/audio/BalanceAudioProcessor;->**(**)**
+HSPLdev/azagra/music/audio/DirectOutputAudioSink;->**(**)**
+HSPLdev/azagra/music/audio/OutputDepthPolicy;->**(**)**
+HSPLdev/azagra/music/audio/AudioQualityTier;->**(**)**
+HSPLdev/azagra/music/audio/AdaptiveLoadControlFactory;->**(**)**
+HSPLdev/azagra/music/audio/ReplayGainCalculator;->**(**)**
+
+# In-memory library cache, Android Auto, and streaming cache
+HSPLdev/azagra/music/library/LibraryCache;->**(**)**
+HSPLdev/azagra/music/library/InMemorySongStore;->**(**)**
+HSPLdev/azagra/music/playback/AndroidAutoBrowseDelegate;->**(**)**
+HSPLdev/azagra/music/providers/RemoteAudioCacheManager;->**(**)**
+HSPLdev/azagra/music/providers/StableAudioCacheKey;->**(**)**
+
+# Expressive home screen widget
+HSPLdev/azagra/music/widget/WidgetRenderer;->**(**)**
+HSPLdev/azagra/music/widget/WidgetProgressRenderer;->**(**)**
+HSPLdev/azagra/music/widget/WidgetLayoutSelector;->**(**)**
+HSPLdev/azagra/music/tools/MusicWidgetProvider;->**(**)**
+
+# Hot UI player components
+HSPLdev/azagra/music/ui/player/PlayerComponentsKt;->**(**)**

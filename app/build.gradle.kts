@@ -49,8 +49,8 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 33
         targetSdk = 37
-        versionCode = 22
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.2.0"
+        versionCode = 23
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -164,6 +164,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer.smoothstreaming)
     implementation(libs.androidx.media3.exoplayer.midi)
     implementation(libs.androidx.media3.datasource)
+    implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.database)
     implementation(libs.androidx.media3.session)
     implementation(libs.nextlib.media3ext)
@@ -183,6 +184,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.profileinstaller)
 
     implementation(libs.gson)
     implementation(libs.jaudiotagger)

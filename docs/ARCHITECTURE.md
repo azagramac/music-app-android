@@ -1,6 +1,6 @@
 # Architecture Music
 
-This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.2.0`, `versionCode = 22`).
+This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.2.1`, `versionCode = 23`).
 
 ---
 
@@ -30,8 +30,8 @@ flowchart TD
 
     subgraph Data["Data, Local Scanner & Remote Providers"]
         Room["MusicDatabase (Room 3, Schema v9: SongOverride, Playlist, PlaybackStats, AudioAnalysis)"]
-        Local["MusicProvider + CueSheetParser + LyricsStorageManager"]
-        Remote["ProvidersManager + Subsonic/Jellyfin/Ampache + SimpleCache + ScrobbleManager"]
+        Local["MusicProvider + LibraryCache (RAM) + CueSheetParser + LyricsStorageManager"]
+        Remote["ProvidersManager + Subsonic/Jellyfin/Ampache + OkHttpDataSource + SimpleCache (StableKey) + ScrobbleManager"]
     end
 
     Activities --> Screens

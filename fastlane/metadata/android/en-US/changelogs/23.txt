@@ -1,0 +1,3 @@
+- Major battery, CPU & RAM overhaul (0 audio quality loss): PowerPolicy, dynamic local wakeMode, zero 200ms polling, 60s stats flush, screen-off Visualizer stop, and adaptive widget refresh without runBlocking.
+- In-memory LibraryCache & memoized Android Auto index eliminating FLAC micro-stutters with GPS, plus onTrimMemory and BT debounce.
+- OkHttpDataSource HTTP/2, token-free CacheKeyFactory, RAM-bounded LoadControl, flat-array 64-bit DSP fast paths, Baseline Profile, and smart OffloadPolicy.

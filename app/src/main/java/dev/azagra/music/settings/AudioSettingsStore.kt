@@ -43,7 +43,7 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putBoolean("is_smart_output_routing_enabled", value) }
 
     var isAutoCarEqEnabled: Boolean
-        get() = prefs.getBoolean("is_auto_car_eq_enabled", false)
+        get() = prefs.getBoolean("is_auto_car_eq_enabled", true)
         set(value) = prefs.edit { putBoolean("is_auto_car_eq_enabled", value) }
 
     var isRemoteRawLosslessEnabled: Boolean
@@ -227,6 +227,11 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
     var remoteAudioCacheSizeMb: Int
         get() = prefs.getInt("remote_audio_cache_size_mb", 2048).coerceAtLeast(0)
         set(value) = prefs.edit { putInt("remote_audio_cache_size_mb", value.coerceAtLeast(0)) }
+
+    /** Opt-in: allow remote track prefetch on metered mobile networks or Data Saver. */
+    var allowPrefetchOnMetered: Boolean
+        get() = prefs.getBoolean("allow_prefetch_on_metered", false)
+        set(value) = prefs.edit { putBoolean("allow_prefetch_on_metered", value) }
 
     var isSleepTimerFadeOutEnabled: Boolean
         get() = prefs.getBoolean("sleep_timer_fade_out", true)

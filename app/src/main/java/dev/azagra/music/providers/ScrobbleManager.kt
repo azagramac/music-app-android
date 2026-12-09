@@ -10,7 +10,9 @@ import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,14 +20,33 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.security.MessageDigest
 import java.util.TreeMap
+import java.util.concurrent.ConcurrentHashMap
+
+data class PendingScrobble(
+    val artist: String,
+    val title: String,
+    val album: String,
+    val durationMs: Long,
+    val trackNumber: Int,
+    val listenedAtSec: Long,
+    val providerId: String? = null,
+    val remoteId: String? = null,
+)
 
 /**
  * Handles ListenBrainz, Last.fm, Subsonic/Navidrome `scrobble.view` / `star.view`,
  * and standard Android Scrobble Intent broadcasts (Simple Last.fm Scrobbler / Pano Scrobbler).
+ *
+ * Includes 2.5 s debounce on "now playing" to avoid waking the radio on rapid skips,
+ * cached [SubsonicClient] reuse, and batch payload builders for ListenBrainz/Last.fm.
  */
 object ScrobbleManager {
     private const val TAG = "ScrobbleManager"
+    const val NOW_PLAYING_DEBOUNCE_MS = 2_500L
+    const val LASTFM_MAX_BATCH_SIZE = 50
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val subsonicClientCache = ConcurrentHashMap<String, Pair<Int, SubsonicClient>>()
+    @Volatile private var nowPlayingJob: Job? = null
 
     private val httpClient get() = SharedHttpClient.client
 
@@ -93,6 +114,58 @@ object ScrobbleManager {
         }.toString()
     }
 
+    fun buildListenBrainzImportPayloadJson(items: List<PendingScrobble>): String {
+        val payload = JsonArray()
+        for (item in items) {
+            val additionalInfo = JsonObject().apply {
+                addProperty("media_player", "Music")
+                if (item.durationMs > 0L) addProperty("duration_ms", item.durationMs)
+                if (item.trackNumber > 0) addProperty("tracknumber", item.trackNumber)
+            }
+            val meta = JsonObject().apply {
+                addProperty("artist_name", item.artist)
+                addProperty("track_name", item.title)
+                if (item.album.isNotBlank()) addProperty("release_name", item.album)
+                add("additional_info", additionalInfo)
+            }
+            payload.add(
+                JsonObject().apply {
+                    addProperty("listened_at", item.listenedAtSec)
+                    add("track_metadata", meta)
+                }
+            )
+        }
+        return JsonObject().apply {
+            addProperty("listen_type", "import")
+            add("payload", payload)
+        }.toString()
+    }
+
+    fun buildLastFmBatchScrobbleParams(
+        apiKey: String,
+        sessionKey: String,
+        items: List<PendingScrobble>,
+    ): Map<String, String> {
+        val params = LinkedHashMap<String, String>()
+        params["method"] = "track.scrobble"
+        params["api_key"] = apiKey
+        params["sk"] = sessionKey
+        items.take(LASTFM_MAX_BATCH_SIZE).forEachIndexed { i, item ->
+            params["artist[$i]"] = item.artist
+            params["track[$i]"] = item.title
+            if (item.album.isNotBlank()) params["album[$i]"] = item.album
+            params["timestamp[$i]"] = item.listenedAtSec.toString()
+        }
+        return params
+    }
+
+    private fun getOrCreateSubsonicClient(cfg: RemoteProviderConfig): SubsonicClient {
+        val sig = cfg.hashCode()
+        val existing = subsonicClientCache[cfg.id]
+        if (existing != null && existing.first == sig) return existing.second
+        return SubsonicClient(cfg).also { subsonicClientCache[cfg.id] = sig to it }
+    }
+
     fun onTrackStarted(context: Context, song: Song) {
         val appContext = context.applicationContext
         val settings = SettingsManager.getInstance(appContext)
@@ -100,10 +173,13 @@ object ScrobbleManager {
             sendScrobbleBroadcast(appContext, song, state = 0)
         }
 
-        scope.launch {
+        // Debounce network "now playing" by 2.5 s so rapid track skips never wake the radio
+        nowPlayingJob?.cancel()
+        nowPlayingJob = scope.launch {
+            delay(NOW_PLAYING_DEBOUNCE_MS)
             if (settings.isSubsonicSyncEnabled && song.providerId != null && !song.remoteId.isNullOrBlank()) {
                 findSubsonicConfig(appContext, song.providerId)?.let { cfg ->
-                    SubsonicClient(cfg).scrobble(song.remoteId, submission = false)
+                    getOrCreateSubsonicClient(cfg).scrobble(song.remoteId, submission = false)
                 }
             }
             val lbToken = settings.listenBrainzToken.trim()
@@ -140,7 +216,7 @@ object ScrobbleManager {
         scope.launch {
             if (settings.isSubsonicSyncEnabled && song.providerId != null && !song.remoteId.isNullOrBlank()) {
                 findSubsonicConfig(appContext, song.providerId)?.let { cfg ->
-                    SubsonicClient(cfg).scrobble(song.remoteId, submission = true)
+                    getOrCreateSubsonicClient(cfg).scrobble(song.remoteId, submission = true)
                 }
             }
             val lbToken = settings.listenBrainzToken.trim()
@@ -176,7 +252,7 @@ object ScrobbleManager {
         val remoteId = song.remoteId?.takeIf { it.isNotBlank() } ?: return
         scope.launch {
             findSubsonicConfig(appContext, providerId)?.let { cfg ->
-                SubsonicClient(cfg).setStarred(remoteId, isFavorite)
+                getOrCreateSubsonicClient(cfg).setStarred(remoteId, isFavorite)
             }
         }
     }

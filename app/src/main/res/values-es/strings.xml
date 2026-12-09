@@ -649,8 +649,8 @@
     <string name="songs_count_format">%1$d canciones</string>
 
     <!-- Motor de audio, Inspector y Pantalla completa -->
-    <string name="audio_offload_title">Descarga por hardware (Offload)</string>
-    <string name="audio_offload_desc">Delega la decodificación al DSP del hardware para ahorrar batería (inactivo con Salida Directa)</string>
+    <string name="audio_offload_title">Ahorro de batería inteligente (Offload)</string>
+    <string name="audio_offload_desc">Usa descarga por hardware con pantalla apagada en archivos locales cuando EQ, Crossfeed y USB directo están inactivos</string>
     <string name="audio_skip_silence_title">Saltar silencios</string>
     <string name="audio_skip_silence_desc">Omite automáticamente los tramos de silencio durante la reproducción</string>
     <string name="fullscreen_mode_title">Modo pantalla completa</string>
@@ -794,6 +794,10 @@
     <string name="app_update_check_desc">Comprobar nuevas versiones en GitHub Releases</string>
     <string name="app_update_checking">Comprobando en GitHub Releases…</string>
     <string name="app_update_up_to_date">Ya tienes la última versión</string>
+    <string name="widget_power_save_title">Refresco del widget en ahorro (5 s)</string>
+    <string name="widget_power_save_desc">Actualiza la barra del widget cada 5 s en vez de cada 1 s con pantalla encendida</string>
+    <string name="prefetch_metered_title">Precargar pistas remotas en red medida</string>
+    <string name="prefetch_metered_desc">Permitir precarga en segundo plano con datos móviles o Ahorro de datos</string>
     <string name="audio_smart_routing_title">Perfiles Inteligentes por Salida</string>
     <string name="audio_smart_routing_desc">Optimiza DAC directo por USB/cable, seguridad A2DP para Bluetooth LDAC/LHDC y modo coche en Android Auto</string>
     <string name="audio_auto_car_eq_title">Auto EQ para Android Auto</string>

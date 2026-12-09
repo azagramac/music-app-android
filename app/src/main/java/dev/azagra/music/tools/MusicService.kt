@@ -4,10 +4,13 @@ import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 
 import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.LibraryCache
 import dev.azagra.music.library.LyricsStorageManager
 import dev.azagra.music.playback.MusicAudioPlayerAdapter
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.library.normalizeForSearch
+import dev.azagra.music.core.PowerPolicy
+import dev.azagra.music.core.ScrobbleTimeTracker
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.playback.AndroidAutoBrowseDelegate
 import dev.azagra.music.playback.AudioRoutingController
@@ -28,12 +31,15 @@ import android.content.ContentUris
 import android.os.Bundle
 import android.os.Environment
 import dev.azagra.music.data.MusicDatabase
+import dev.azagra.music.audio.AdaptiveLoadControlFactory
 import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.BalanceAudioProcessor
 import dev.azagra.music.audio.BluetoothAudioInspector
 import dev.azagra.music.audio.DirectOutputAudioSink
 import dev.azagra.music.audio.HiResDspAudioProcessor
 import dev.azagra.music.audio.MusicRenderersFactory
+import dev.azagra.music.audio.OffloadDecision
+import dev.azagra.music.audio.OffloadPolicy
 import dev.azagra.music.audio.OutputDepthPolicy
 import dev.azagra.music.audio.OutputRoute
 import dev.azagra.music.audio.ParametricEqPresets
@@ -256,21 +262,36 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    private fun resolveCurrentOutputRoute(isCar: Boolean = isCarUiMode()): OutputRoute {
-        if (isCar) return OutputRoute.CAR_ANDROID_AUTO
-        val deviceType = currentAudioDeviceInfo?.type
-        val isUsbDevice = deviceType == AudioDeviceInfo.TYPE_USB_DEVICE ||
-            deviceType == AudioDeviceInfo.TYPE_USB_HEADSET ||
-            deviceType == AudioDeviceInfo.TYPE_USB_ACCESSORY
-        if (currentDirectOutputActive || (effectiveDirectOutputEnabled() && isUsbDevice)) {
-            return OutputRoute.DIRECT_USB
+    private fun resolveWakeModeForSong(song: Song?): Int {
+        val scheme = song?.uri?.scheme?.lowercase()
+        return if (scheme == "http" || scheme == "https" || scheme == "rtsp") {
+            C.WAKE_MODE_NETWORK
+        } else {
+            C.WAKE_MODE_LOCAL
         }
-        val isBtDevice = deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-            deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-            deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
-            (deviceType == null && bluetoothAudioInspector?.codecInfo?.value != null)
-        if (isBtDevice) return OutputRoute.BLUETOOTH
-        return OutputRoute.SPEAKER_OR_WIRED
+    }
+
+    private fun resolveCurrentOutputRoute(isCar: Boolean = isCarUiMode()): OutputRoute {
+        val route = when {
+            isCar -> OutputRoute.CAR_ANDROID_AUTO
+            else -> {
+                val deviceType = currentAudioDeviceInfo?.type
+                val isUsbDevice = deviceType == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    deviceType == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    deviceType == AudioDeviceInfo.TYPE_USB_ACCESSORY
+                if (currentDirectOutputActive || (effectiveDirectOutputEnabled() && isUsbDevice)) {
+                    OutputRoute.DIRECT_USB
+                } else {
+                    val isBtDevice = deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                        (deviceType == null && bluetoothAudioInspector?.codecInfo?.value != null)
+                    if (isBtDevice) OutputRoute.BLUETOOTH else OutputRoute.SPEAKER_OR_WIRED
+                }
+            }
+        }
+        PowerPolicy.setOutputRoute(route)
+        return route
     }
 
     private fun updateProcessorTrackContext(
@@ -344,6 +365,8 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private var routeReconfigureJob: Job? = null
+
     private fun syncOutputRouteContextAndReconfigureIfNeeded(isCar: Boolean = isCarUiMode()) {
         val route = resolveCurrentOutputRoute(isCar)
         val btCodec = bluetoothAudioInspector?.codecInfo?.value
@@ -358,13 +381,24 @@ class MusicService : MediaLibraryService() {
             bluetoothCodecName = btCodec?.codecName,
         )
         if (changedPrimary && isPlayerPrepared && !isCrossfading) {
-            reconfigureAudioEngine()
+            // Debounce (~800 ms) so rapid AudioDeviceInfo + BluetoothCodecInfo arrivals
+            // coalesce into a single engine reconfigure instead of tearing down ExoPlayer twice.
+            routeReconfigureJob?.cancel()
+            routeReconfigureJob = serviceScope.launch {
+                delay(800L)
+                if (isPlayerPrepared && !isCrossfading) {
+                    reconfigureAudioEngine()
+                }
+            }
         }
     }
 
     private fun syncHiResProcessorsFromSettings(isCar: Boolean = isCarUiMode()): Boolean {
         val userGains = HiResDspAudioProcessor.parseBandsCsv(settingsManager.floatEqBandsCsv)
-        val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled && !settingsManager.isFloatEqEnabled
+        // Hands-free car safety: when Android Auto is active and Auto Car EQ is enabled,
+        // automatically switch to the Car/Android Auto curve even if a headphone EQ is active,
+        // and restore the user's headphone EQ automatically on disconnect.
+        val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled
         var effectiveEqEnabled = settingsManager.isFloatEqEnabled || useAutoCarEq
         val effectiveGains = if (useAutoCarEq) {
             ParametricEqPresets.findById("car_android_auto").gainsDb.toFloatArray()
@@ -433,6 +467,7 @@ class MusicService : MediaLibraryService() {
             reconfigureAudioEngine()
         }
         applyReplayGainForSong(primaryHiResDspProcessor, activeSong, allowRamp = true)
+        syncSmartOffloadPolicy()
     }
 
     fun updatePreferredAudioDevice(deviceId: Int) {
@@ -541,6 +576,9 @@ class MusicService : MediaLibraryService() {
                             pm.updatePlayingState(startPlay)
                             updatePlaybackState()
                             syncGaplessNextTrack()
+                            if (startPlay) {
+                                startCrossfadeMonitor()
+                            }
 
                             val song = activeSong ?: pm.currentSong
                             if (song != null) {
@@ -574,8 +612,10 @@ class MusicService : MediaLibraryService() {
                     ?: return
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                player.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
+                startCrossfadeMonitor()
                 val curIdx = player.currentMediaItemIndex
                 if (curIdx > 0) {
                     runCatching { player.removeMediaItems(0, curIdx) }
@@ -588,6 +628,42 @@ class MusicService : MediaLibraryService() {
                     updateWidget()
                     pm.clearLyrics()
                     extractLyrics(nextSong)
+                }
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (exoPlayer !== player) return
+                when (reason) {
+                    Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> {
+                        if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+                            updatePlaybackState()
+                            PlaybackManager.getInstance(applicationContext).currentSong?.let { song ->
+                                PlaybackManager.getInstance(applicationContext).onSongLooped(song)
+                            }
+                            startCrossfadeMonitor()
+                        }
+                    }
+                    Player.DISCONTINUITY_REASON_SEEK -> {
+                        scrobbleTracker.onSeek(player.isPlaying)
+                        startCrossfadeMonitor()
+                    }
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (exoPlayer !== player) return
+                scrobbleTracker.onPlaybackStateChanged(isPlaying)
+                if (isPlaying) {
+                    startCrossfadeMonitor()
+                } else {
+                    monitorJob?.cancel()
+                    scrobbleJob?.cancel()
+                    glyphJob?.cancel()
+                    nothingGlyphController?.onPlaybackPaused()
                 }
             }
 
@@ -636,8 +712,49 @@ class MusicService : MediaLibraryService() {
     private fun effectiveDirectOutputEnabled(): Boolean =
         settingsManager.isExclusiveModeEnabled && !requiresAndroidAudioEffects()
 
-    private fun effectiveOffloadEnabled(): Boolean =
-        settingsManager.isOffloadEnabled && !requiresAndroidAudioEffects()
+    @Volatile private var lastOffloadDecision: OffloadDecision = OffloadDecision(useOffload = false)
+
+    private fun computeOffloadDecision(song: Song? = activeSong): OffloadDecision {
+        val pm = PlaybackManager.getInstance(applicationContext)
+        val policy = PowerPolicy.state.value
+        val route = resolveCurrentOutputRoute()
+        val isLocal = resolveWakeModeForSong(song) == C.WAKE_MODE_LOCAL
+        val dspDecision = primaryHiResDspProcessor.currentDecision()
+        val needsDitherOrHeadroom = dspDecision.applyDither || kotlin.math.abs(dspDecision.headroomDb) > 0.01
+        return OffloadPolicy.decide(
+            smartBatteryOffloadEnabled = settingsManager.isOffloadEnabled,
+            isScreenInteractive = policy.isScreenInteractive,
+            outputRoute = route,
+            isLocalSource = isLocal,
+            isCrossfadeOrAutomixActive = pm.isCrossfade || pm.isAutomix,
+            isVisualizerActive = pm.canRunVisualizer(),
+            hasLegacyAudioEffects = requiresAndroidAudioEffects(),
+            isEqOrCrossfeedActive = primaryHiResDspProcessor.isEqOrCrossfeedActive(),
+            isBalanceOffCenter = kotlin.math.abs(pm.balance - 0.5f) >= 0.005f,
+            needsDitherOrLossyHeadroom = needsDitherOrHeadroom,
+            replayGainDb = primaryHiResDspProcessor.currentReplayGainDb(),
+            isFormatSupportedByOffload = true,
+        )
+    }
+
+    private fun effectiveOffloadEnabled(): Boolean = computeOffloadDecision().useOffload
+
+    private fun syncSmartOffloadPolicy() {
+        val decision = computeOffloadDecision()
+        if (decision == lastOffloadDecision) return
+        lastOffloadDecision = decision
+        val directEnabled = effectiveDirectOutputEnabled()
+        val offloadPrefs = buildOffloadPreferences(directEnabled, decision.useOffload)
+        primaryTrackSelector?.let { selector ->
+            selector.setParameters(
+                selector.buildUponParameters().setAudioOffloadPreferences(offloadPrefs)
+            )
+        }
+        if (isPlayerPrepared && !isCrossfading) {
+            exoPlayer?.volume = (currentTargetVolume() * decision.volumeMultiplier).coerceIn(0f, 1f)
+        }
+        Log.d("MusicService", "OffloadPolicy -> useOffload=${decision.useOffload}, volMult=${decision.volumeMultiplier}")
+    }
 
     private fun syncAudioEngineForEffectsIfNeeded(): Boolean {
         if (exoPlayer == null) return false
@@ -726,12 +843,19 @@ class MusicService : MediaLibraryService() {
         }.getOrDefault(C.AUDIO_SESSION_ID_UNSET)
 
         val mediaSourceFactory = RemoteAudioCacheManager.buildMediaSourceFactory(applicationContext)
+        val isLocalSource = resolveWakeModeForSong(activeSong) == C.WAKE_MODE_LOCAL
+        val loadControl = AdaptiveLoadControlFactory.build(
+            context = applicationContext,
+            isLocalSource = isLocalSource,
+            isCarMode = isCarUiMode(),
+        )
         return ExoPlayer.Builder(applicationContext)
             .setAudioAttributes(buildMedia3AudioAttributes(), false)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(mediaSourceFactory)
             .setRenderersFactory(factory)
             .setTrackSelector(trackSelector)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setWakeMode(resolveWakeModeForSong(activeSong))
             .build().apply {
                 if (generatedSessionId != C.AUDIO_SESSION_ID_UNSET) {
                     setAudioSessionId(generatedSessionId)
@@ -757,6 +881,10 @@ class MusicService : MediaLibraryService() {
         val builder = MediaItem.Builder()
             .setMediaId(song.id.toString())
             .setUri(targetUri)
+        val scheme = targetUri.scheme?.lowercase()
+        if (scheme == "http" || scheme == "https") {
+            builder.setCustomCacheKey(RemoteAudioCacheManager.cacheKeyForSong(song))
+        }
         if (song.cueStartMs != null) {
             val clipping = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs(song.cueStartMs.coerceAtLeast(0L))
@@ -1211,15 +1339,17 @@ class MusicService : MediaLibraryService() {
         AudioAnalysisManager.getInstance(applicationContext).addOnTrackAnalyzedListener(rgListener)
         val callback = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
-                val isHeadsetAdded = addedDevices?.any {
-                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                val isWiredOrUsbAdded = addedDevices?.any {
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                         it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                         it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                        it.type == AudioDeviceInfo.TYPE_USB_DEVICE
                 } == true
-                if (isHeadsetAdded && !audioRoutingController.isSystemUiModeCar()) {
-                    connectedCarControllers.clear()
+                // Never clear connectedCarControllers on A2DP/BLE additions while Android Auto
+                // is connected (wireless AA connects BT simultaneously). Only clear on wired/USB
+                // when no car UI mode or active car session is present.
+                if (isWiredOrUsbAdded && !audioRoutingController.isSystemUiModeCar() && connectedCarControllers.isEmpty()) {
+                    Log.d("MusicService", "Wired/USB audio added without active car session")
                 }
                 applySmartRoutingAndCarMode()
                 if (settingsManager.isAutoResumeBluetoothEnabled) {
@@ -1244,6 +1374,12 @@ class MusicService : MediaLibraryService() {
         audioDeviceCallback = callback
         audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
         applySmartRoutingAndCarMode()
+
+        serviceScope.launch {
+            PowerPolicy.state.collect {
+                syncSmartOffloadPolicy()
+            }
+        }
 
         serviceScope.launch {
             PlaybackManager.getInstance(this@MusicService).refreshNotification.collect {
@@ -1776,18 +1912,22 @@ class MusicService : MediaLibraryService() {
     }
 
     fun applyOffloadSetting(enabled: Boolean) {
-        val directEnabled = settingsManager.isExclusiveModeEnabled
+        val directEnabled = effectiveDirectOutputEnabled()
         lastAppliedDirectOutputEnabled = directEnabled
         lastAppliedOffloadEnabled = enabled
-        val offloadPrefs = buildOffloadPreferences(directEnabled, enabled)
+        val decision = computeOffloadDecision()
+        lastOffloadDecision = decision
+        val offloadPrefs = buildOffloadPreferences(directEnabled, decision.useOffload)
         primaryTrackSelector?.let { selector ->
             selector.setParameters(
                 selector.buildUponParameters().setAudioOffloadPreferences(offloadPrefs)
             )
         }
+        // Secondary player is only used for crossfade, where offload is never eligible
+        val disabledOffload = buildOffloadPreferences(directEnabled, false)
         secondaryTrackSelector?.let { selector ->
             selector.setParameters(
-                selector.buildUponParameters().setAudioOffloadPreferences(offloadPrefs)
+                selector.buildUponParameters().setAudioOffloadPreferences(disabledOffload)
             )
         }
     }
@@ -1804,8 +1944,13 @@ class MusicService : MediaLibraryService() {
         restorePlayback(song, posMs, andPlay = wasPlaying)
     }
 
+    private var lastRemotePlaySongElapsedMs: Long = 0L
+    private var remotePrepareDebounceJob: Job? = null
+
     fun playSong(song: Song) {
         activeSong = song
+        remotePrepareDebounceJob?.cancel()
+        remotePrepareDebounceJob = null
         crossfadeJob?.cancel()
         crossfadeJob = null
         isNotificationDismissed = false
@@ -1841,15 +1986,36 @@ class MusicService : MediaLibraryService() {
             val pm = PlaybackManager.getInstance(applicationContext)
             syncHiResProcessorsFromSettings()
             applyReplayGainForSong(primaryHiResDspProcessor, song, allowRamp = false)
+            player.setWakeMode(resolveWakeModeForSong(song))
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = true
-            player.setMediaItem(buildMediaItemForSong(song))
-            player.prepare()
-            syncGaplessNextTrack()
+            val scheme = song.uri.scheme?.lowercase()
+            val isRemote = scheme == "http" || scheme == "https"
+            val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            val isRapidRemoteSkip = isRemote && (nowElapsed - lastRemotePlaySongElapsedMs) < 350L
+            if (isRemote) {
+                lastRemotePlaySongElapsedMs = nowElapsed
+            }
 
-            // Start monitor regardless of metadata
-            startCrossfadeMonitor()
+            if (isRapidRemoteSkip) {
+                // Coalesce rapid remote skips (350 ms) so skipping 10 tracks opens 1 HTTP stream;
+                // normal playback and all local tracks prepare immediately with 0 ms delay.
+                player.stop()
+                remotePrepareDebounceJob = serviceScope.launch {
+                    delay(350L)
+                    if (activeSong?.id != song.id) return@launch
+                    player.setMediaItem(buildMediaItemForSong(song))
+                    player.prepare()
+                    syncGaplessNextTrack()
+                    startCrossfadeMonitor()
+                }
+            } else {
+                player.setMediaItem(buildMediaItemForSong(song))
+                player.prepare()
+                syncGaplessNextTrack()
+                startCrossfadeMonitor()
+            }
         } catch (e: Exception) {
             Log.e("MusicService", "Error configuring ExoPlayer in playSong", e)
             releasePrimaryPlayer()
@@ -1869,82 +2035,119 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private val scrobbleTracker = ScrobbleTimeTracker()
     private var monitorJob: Job? = null
+    private var scrobbleJob: Job? = null
+    private var glyphJob: Job? = null
+
+    /**
+     * Event-driven scheduler replacing the legacy 200 ms polling loop:
+     * - Schedules a single one-shot crossfade/automix timer at (duration - fadeMs) only when active (<= 50 ms accuracy).
+     * - Uses monotonic [ScrobbleTimeTracker] + single one-shot timer for scrobble submission.
+     * - Runs Nothing Glyph updates at <= 1 Hz only when Glyph is enabled and not in Android Auto.
+     * - Loop detection is handled directly by [Player.Listener.onPositionDiscontinuity].
+     */
     private fun startCrossfadeMonitor() {
         monitorJob?.cancel()
-        monitorJob = serviceScope.launch {
-            var lastPos = 0L
-            while (isActive) {
-                val playbackManager = PlaybackManager.getInstance(applicationContext)
-                val mp = exoPlayer
-                if (mp != null && isPlayerPrepared && mp.isPlaying) {
-                    val currentPos = mp.currentPosition.coerceAtLeast(0L)
-                    val duration = mp.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
-                    val isLooping = mp.repeatMode == Player.REPEAT_MODE_ONE
+        scrobbleJob?.cancel()
+        glyphJob?.cancel()
 
-                    // Detect seamless loop wrap-around (position resetting from end to start)
-                    if (isLooping && duration > 1000L && lastPos > (duration * 0.8f) && currentPos < (duration * 0.2f)) {
-                        Log.d("MusicService", "Seamless loop wrap-around detected: $lastPos -> $currentPos ms")
-                        updatePlaybackState()
-                        playbackManager.currentSong?.let { song ->
-                            playbackManager.onSongLooped(song)
-                        }
-                    }
-                    lastPos = currentPos
+        val playbackManager = PlaybackManager.getInstance(applicationContext)
+        val mp = exoPlayer ?: return
+        val curTrack = activeSong ?: playbackManager.currentSong
+        val isPlayingNow = mp.isPlaying
+        val duration = mp.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: (curTrack?.duration ?: 0L)
 
-                    // Scrobble & Nothing Glyph Interface telemetry (throttled cleanly on 200ms loop)
-                    val curTrack = activeSong ?: playbackManager.currentSong
-                    if (curTrack != null) {
-                        if (lastStartedScrobbleSongId != curTrack.id) {
-                            lastStartedScrobbleSongId = curTrack.id
-                            lastSubmittedScrobbleSongId = null
-                            currentTrackStartedAtSec = System.currentTimeMillis() / 1000L
-                            currentTrackAccumulatedPlayMs = 0L
-                            ScrobbleManager.onTrackStarted(applicationContext, curTrack)
-                        } else {
-                            currentTrackAccumulatedPlayMs += 200L
-                        }
-                        val effectiveDurMs = duration.takeIf { it > 0L } ?: curTrack.duration
-                        if (lastSubmittedScrobbleSongId != curTrack.id &&
-                            ScrobbleManager.shouldScrobble(currentTrackAccumulatedPlayMs, effectiveDurMs)
-                        ) {
-                            lastSubmittedScrobbleSongId = curTrack.id
-                            ScrobbleManager.onTrackScrobbled(applicationContext, curTrack, currentTrackStartedAtSec)
-                        }
-                        val inAndroidAuto = lastCarModeActive
-                        if (settingsManager.isNothingGlyphEnabled && !inAndroidAuto && effectiveDurMs > 0L) {
-                            val progress = (currentPos.toFloat() / effectiveDurMs.toFloat()).coerceIn(0f, 1f)
-                            nothingGlyphController?.updatePlayback(true, progress, settingsManager.nothingGlyphMode)
-                        } else if (inAndroidAuto) {
-                            nothingGlyphController?.onPlaybackPaused()
-                        }
-                    }
+        // 1. Scrobble tracking via monotonic clock (zero polling)
+        if (curTrack != null) {
+            if (lastStartedScrobbleSongId != curTrack.id) {
+                lastStartedScrobbleSongId = curTrack.id
+                lastSubmittedScrobbleSongId = null
+                scrobbleTracker.onTrackStarted(curTrack.id, duration, isPlayingNow)
+                currentTrackStartedAtSec = scrobbleTracker.trackStartedAtEpochSec
+                ScrobbleManager.onTrackStarted(applicationContext, curTrack)
+            } else {
+                scrobbleTracker.updateDuration(duration)
+                scrobbleTracker.onPlaybackStateChanged(isPlayingNow)
+            }
 
-                    // If track is looping, skip crossfade so seamless loop is not interrupted
-                    if (isLooping || playbackManager.shouldLoopCurrentSong()) {
-                        delay(200)
-                        continue
-                    }
-
-                    if ((playbackManager.isCrossfade || playbackManager.isAutomix) && !isCrossfading) {
-                        val remaining = duration - currentPos
-                        val maxTriggerMs = if (settingsManager.isCrossfadeCustomDuration)
-                            settingsManager.crossfadeDurationSeconds * 1000L else 12000L
-
-                        // Only fire if we have enough time left and are nearing the end
-                        if (duration > maxTriggerMs && remaining in 1..maxTriggerMs && currentPos > (duration / 2)) {
-                            val nextSong = playbackManager.getNextSong()
-                            if (nextSong != null) {
-                                Log.d("MusicService", "Crossfade triggered with duration: $remaining ms")
-                                performCrossfade(nextSong, remaining)
+            if (isPlayingNow) {
+                val remainingScrobbleMs = scrobbleTracker.remainingUntilScrobbleMs()
+                if (remainingScrobbleMs != null) {
+                    val trackId = curTrack.id
+                    scrobbleJob = serviceScope.launch {
+                        if (remainingScrobbleMs > 0L) delay(remainingScrobbleMs)
+                        val active = activeSong ?: PlaybackManager.getInstance(applicationContext).currentSong
+                        if (active != null && active.id == trackId && !scrobbleTracker.isScrobbledFor(trackId)) {
+                            val elapsed = scrobbleTracker.currentAccumulatedPlayMs()
+                            val effDur = (exoPlayer?.duration?.takeIf { it != C.TIME_UNSET && it > 0L } ?: active.duration)
+                            if (ScrobbleManager.shouldScrobble(elapsed, effDur)) {
+                                scrobbleTracker.markScrobbled(trackId)
+                                lastSubmittedScrobbleSongId = trackId
+                                ScrobbleManager.onTrackScrobbled(applicationContext, active, scrobbleTracker.trackStartedAtEpochSec)
                             }
                         }
                     }
-                } else {
-                    lastPos = 0L
                 }
-                delay(200)
             }
+        }
+
+        if (!isPlayingNow || !isPlayerPrepared) return
+
+        // 2. Nothing Glyph updates at <= 1 Hz, only when enabled and not in Android Auto
+        if (dev.azagra.music.BuildConfig.HAS_NOTHING_GLYPH && settingsManager.isNothingGlyphEnabled && !lastCarModeActive && duration > 0L) {
+            glyphJob = serviceScope.launch {
+                while (isActive) {
+                    val player = exoPlayer
+                    if (player == null || !player.isPlaying || lastCarModeActive || !settingsManager.isNothingGlyphEnabled) {
+                        nothingGlyphController?.onPlaybackPaused()
+                        break
+                    }
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: duration
+                    if (dur > 0L) {
+                        val progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                        nothingGlyphController?.updatePlayback(true, progress, settingsManager.nothingGlyphMode)
+                    }
+                    delay(1000L)
+                }
+            }
+        } else if (lastCarModeActive) {
+            nothingGlyphController?.onPlaybackPaused()
+        }
+
+        // 3. One-shot scheduled crossfade / automix trigger (only when enabled & not looping)
+        val isLooping = mp.repeatMode == Player.REPEAT_MODE_ONE || playbackManager.shouldLoopCurrentSong()
+        if (isLooping || isCrossfading || (!playbackManager.isCrossfade && !playbackManager.isAutomix)) {
+            return
+        }
+
+        val currentPos = mp.currentPosition.coerceAtLeast(0L)
+        val maxTriggerMs = if (settingsManager.isCrossfadeCustomDuration) {
+            settingsManager.crossfadeDurationSeconds * 1000L
+        } else {
+            12_000L
+        }
+        if (duration <= maxTriggerMs) return
+
+        val triggerPosMs = (duration - maxTriggerMs).coerceAtLeast(duration / 2L)
+        val speed = mp.playbackParameters.speed.coerceAtLeast(0.25f)
+        val delayMs = ((triggerPosMs - currentPos) / speed).toLong().coerceAtLeast(0L)
+
+        monitorJob = serviceScope.launch {
+            if (delayMs > 0L) delay(delayMs)
+            val player = exoPlayer ?: return@launch
+            if (!isPlayerPrepared || !player.isPlaying || isCrossfading) return@launch
+            val pm = PlaybackManager.getInstance(applicationContext)
+            if (player.repeatMode == Player.REPEAT_MODE_ONE || pm.shouldLoopCurrentSong()) return@launch
+            if (!pm.isCrossfade && !pm.isAutomix) return@launch
+
+            val posNow = player.currentPosition.coerceAtLeast(0L)
+            val durNow = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: duration
+            val remaining = (durNow - posNow).coerceIn(1L, maxTriggerMs)
+            val nextSong = pm.getNextSong() ?: return@launch
+            Log.d("MusicService", "Event-driven crossfade triggered with duration: $remaining ms")
+            performCrossfade(nextSong, remaining)
         }
     }
 
@@ -1996,6 +2199,7 @@ class MusicService : MediaLibraryService() {
 
                 updateProcessorTrackContext(secondaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(secondaryHiResDspProcessor, nextSong, allowRamp = false)
+                sec.setWakeMode(resolveWakeModeForSong(nextSong))
                 sec.volume = 0f
                 sec.setMediaItem(buildMediaItemForSong(nextSong))
                 sec.prepare()
@@ -2104,8 +2308,10 @@ class MusicService : MediaLibraryService() {
                 playbackManager.isTransitioning = false
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                exoPlayer?.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
+                startCrossfadeMonitor()
                 PlaybackManager.getInstance(applicationContext).updateCurrentSongState(nextSong)
                 syncGaplessNextTrack()
 
@@ -2414,6 +2620,7 @@ class MusicService : MediaLibraryService() {
 
         try {
             val pm = PlaybackManager.getInstance(applicationContext)
+            player.setWakeMode(resolveWakeModeForSong(song))
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = andPlay
@@ -2664,7 +2871,22 @@ class MusicService : MediaLibraryService() {
     private fun showNotification(song: Song, isPlaying: Boolean, art: android.graphics.Bitmap? = null, keepForeground: Boolean = false) =
         notificationController.showNotification(song, isPlaying, art, keepForeground)
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            notificationController.invalidateWidgetArtCache()
+            dev.azagra.music.widget.WidgetProgressRenderer.clearCache()
+            ArtworkContentProvider.clearNegativeCache()
+        }
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) {
+            androidAutoBrowseDelegate.clearDerivedCache()
+        }
+    }
+
     override fun onDestroy() {
+        routeReconfigureJob?.cancel()
+        remotePrepareDebounceJob?.cancel()
+        LibraryCache.flushAllPendingWrites()
         activeSong = null
         becomingNoisyReceiver?.let { runCatching { unregisterReceiver(it) } }
         carModeReceiver?.let { runCatching { unregisterReceiver(it) } }
@@ -2684,8 +2906,13 @@ class MusicService : MediaLibraryService() {
         nothingGlyphController?.release()
         nothingGlyphController = null
         pauseTimeoutJob?.cancel()
+        monitorJob?.cancel()
+        scrobbleJob?.cancel()
+        glyphJob?.cancel()
         runSafeUnit("MusicService", "stopPlayersOnDestroy") {
-            PlaybackManager.getInstance(applicationContext).savePlaybackState(wasPlaying = false)
+            val pm = PlaybackManager.getInstance(applicationContext)
+            pm.flushStatsNow()
+            pm.savePlaybackState(wasPlaying = false)
             exoPlayer?.volume = 0f
             secondaryPlayer?.volume = 0f
             exoPlayer?.stop()

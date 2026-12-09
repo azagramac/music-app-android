@@ -33,6 +33,7 @@ import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
 import dev.azagra.music.tools.ArtworkContentProvider
 import dev.azagra.music.library.CharsetUtils
+import dev.azagra.music.library.LibraryCache
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.MusicService
 import dev.azagra.music.tools.PlaybackManager
@@ -72,6 +73,122 @@ internal class AndroidAutoBrowseDelegate(
     private val settingsManager: SettingsManager by lazy { SettingsManager.getInstance(appContext) }
 
     private val autoSearchCache = LinkedHashMap<String, List<MediaItem>>(16, 0.75f, true)
+
+    private data class DerivedAutoCacheKey(
+        val libraryVersion: Long,
+        val activeRemoteId: String?,
+        val hiddenFolders: Set<String>,
+        val volumeFilter: String?,
+    )
+
+    private class DerivedAutoIndex(
+        val key: DerivedAutoCacheKey,
+        val allSongs: List<Song>,
+        val songsById: Map<Long, Song>,
+        val sortedByDateDesc: List<Song>,
+        val folders: List<Pair<String, List<Song>>>,
+        val foldersMap: Map<String, List<Song>>,
+        val albums: List<Pair<String, List<Song>>>,
+        val albumsMap: Map<String, List<Song>>,
+        val artists: List<Pair<String, List<Song>>>,
+        val artistsMap: Map<String, List<Song>>,
+        val genres: List<Pair<String, List<Song>>>,
+        val genresMap: Map<String, List<Song>>,
+    )
+
+    @Volatile private var derivedIndex: DerivedAutoIndex? = null
+
+    fun clearDerivedCache() {
+        derivedIndex = null
+        synchronized(autoSearchCache) { autoSearchCache.clear() }
+    }
+
+    private suspend fun getOrBuildDerivedIndex(): Pair<DerivedAutoIndex, Boolean> = withContext(Dispatchers.IO) {
+        val providersManager = ProvidersManager.getInstance(appContext)
+        val activeRemote = providersManager.getActiveRemoteProvider()
+        val hiddenFolders = settingsManager.hiddenFolders
+        val volumeFilter = providersManager.getActiveLocalVolume()
+        val cacheKey = DerivedAutoCacheKey(
+            libraryVersion = LibraryCache.globalVersion(),
+            activeRemoteId = activeRemote?.id,
+            hiddenFolders = hiddenFolders,
+            volumeFilter = volumeFilter,
+        )
+        derivedIndex?.takeIf { it.key == cacheKey }?.let { return@withContext it to true }
+
+        val songs = loadAndroidAutoSongs()
+        val updatedKey = cacheKey.copy(libraryVersion = LibraryCache.globalVersion())
+        val byId = HashMap<Long, Song>(songs.size * 2)
+        for (s in songs) byId[s.id] = s
+
+        val byDateDesc = songs.sortedByDescending { it.dateAdded }
+
+        val songTrackOrder = Comparator<Song> { a, b ->
+            val d = a.discNumber.compareTo(b.discNumber)
+            if (d != 0) return@Comparator d
+            val t = a.trackNumber.compareTo(b.trackNumber)
+            if (t != 0) return@Comparator t
+            String.CASE_INSENSITIVE_ORDER.compare(a.title, b.title)
+        }
+        val artistSongOrder = Comparator<Song> { a, b ->
+            val alb = String.CASE_INSENSITIVE_ORDER.compare(a.album, b.album)
+            if (alb != 0) return@Comparator alb
+            songTrackOrder.compare(a, b)
+        }
+
+        val foldersGrouped = songs
+            .filter { it.folderName.isNotBlank() }
+            .groupBy { it.folderName.trim() }
+            .mapValues { (_, v) -> v.sortedWith(songTrackOrder) }
+        val foldersSorted = foldersGrouped.entries
+            .sortedWith { a, b -> String.CASE_INSENSITIVE_ORDER.compare(a.key, b.key) }
+            .map { it.key to it.value }
+        val foldersLookup = foldersGrouped.mapKeys { it.key.lowercase() }
+
+        val albumsGrouped = songs
+            .filter { it.album.isNotBlank() }
+            .groupBy { it.album.trim() }
+            .mapValues { (_, v) -> v.sortedWith(songTrackOrder) }
+        val albumsSorted = albumsGrouped.entries
+            .sortedWith { a, b -> String.CASE_INSENSITIVE_ORDER.compare(a.key, b.key) }
+            .map { it.key to it.value }
+        val albumsLookup = albumsGrouped.mapKeys { it.key.lowercase() }
+
+        val artistsGrouped = songs
+            .filter { it.artist.isNotBlank() }
+            .groupBy { it.artist.trim() }
+            .mapValues { (_, v) -> v.sortedWith(artistSongOrder) }
+        val artistsSorted = artistsGrouped.entries
+            .sortedWith { a, b -> String.CASE_INSENSITIVE_ORDER.compare(a.key, b.key) }
+            .map { it.key to it.value }
+        val artistsLookup = artistsGrouped.mapKeys { it.key.lowercase() }
+
+        val genresGrouped = songs
+            .mapNotNull { s -> s.genre?.trim()?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }?.let { it to s } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, v) -> v.sortedWith { a, b -> String.CASE_INSENSITIVE_ORDER.compare(a.title, b.title) } }
+        val genresSorted = genresGrouped.entries
+            .sortedWith { a, b -> String.CASE_INSENSITIVE_ORDER.compare(a.key, b.key) }
+            .map { it.key to it.value }
+        val genresLookup = genresGrouped.mapKeys { it.key.lowercase() }
+
+        val built = DerivedAutoIndex(
+            key = updatedKey,
+            allSongs = songs,
+            songsById = byId,
+            sortedByDateDesc = byDateDesc,
+            folders = foldersSorted,
+            foldersMap = foldersLookup,
+            albums = albumsSorted,
+            albumsMap = albumsLookup,
+            artists = artistsSorted,
+            artistsMap = artistsLookup,
+            genres = genresSorted,
+            genresMap = genresLookup,
+        )
+        derivedIndex = built
+        built to false
+    }
 
     private fun <T> Deferred<T>.asListenableFuture(): ListenableFuture<T> {
         val settable = SettableFuture.create<T>()
@@ -594,16 +711,20 @@ internal class AndroidAutoBrowseDelegate(
 
             val isAaBrowser = isAndroidAutoConnected() || MusicService.isAndroidAutoPackage(browser.packageName)
             return serviceScope.async(Dispatchers.IO) {
+                val startElapsed = android.os.SystemClock.elapsedRealtime()
                 val mediaItems = mutableListOf<MediaItem>()
                 val db = MusicDatabase.getDatabase(appContext)
+                var cacheHit = false
 
                 try {
-                    val allSongs = loadAndroidAutoSongs()
+                    val (index, wasHit) = getOrBuildDerivedIndex()
+                    cacheHit = wasHit
+                    val allSongs = index.allSongs
                     when {
                         parentId == "recent_root" -> {
                             val pm = PlaybackManager.getInstance(appContext)
                             val saved = pm.playbackStateSaver.restore()?.savedSong
-                            val recentCandidates = (listOfNotNull(pm.currentSong, saved) + pm.recentlyPlayed + allSongs.sortedByDescending { it.dateAdded })
+                            val recentCandidates = (listOfNotNull(pm.currentSong, saved) + pm.recentlyPlayed + index.sortedByDateDesc.take(20))
                                 .distinctBy { it.id }
                                 .take(10)
                             for (song in recentCandidates) {
@@ -612,7 +733,7 @@ internal class AndroidAutoBrowseDelegate(
                         }
                         parentId == "recents" -> {
                             val pm = PlaybackManager.getInstance(appContext)
-                            val recents = (pm.recentlyPlayed + allSongs.sortedByDescending { it.dateAdded })
+                            val recents = (pm.recentlyPlayed + index.sortedByDateDesc.take(60))
                                 .distinctBy { it.id }
                                 .take(50)
                             for (song in recents) {
@@ -622,18 +743,13 @@ internal class AndroidAutoBrowseDelegate(
                         parentId == "most_played" -> {
                             val topIds = db.playbackStatsDao().getTopByCountFlow("SONG", 50).first()
                                 .mapNotNull { it.id.removePrefix("SONG_").toLongOrNull() }
-                            val topSongs = topIds.mapNotNull { id -> allSongs.find { it.id == id } }
+                            val topSongs = topIds.mapNotNull { id -> index.songsById[id] }
                             for (song in topSongs) {
                                 mediaItems.add(createPlayableItem(song, "song_mostplayed_${song.id}", isAaBrowser))
                             }
                         }
                         parentId == "folders" -> {
-                            val groupedFolders = allSongs
-                                .filter { it.folderName.isNotBlank() }
-                                .groupBy { it.folderName.trim() }
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((folderName, folderSongs) in groupedFolders) {
+                            for ((folderName, folderSongs) in index.folders) {
                                 val first = folderSongs.firstOrNull()
                                 mediaItems.add(
                                     createBrowsableItem(
@@ -649,9 +765,7 @@ internal class AndroidAutoBrowseDelegate(
                         parentId.startsWith("folder_") -> {
                             val folderName = Uri.decode(parentId.removePrefix("folder_"))
                             val enc = Uri.encode(folderName)
-                            val folderSongs = allSongs
-                                .filter { it.folderName.trim().equals(folderName, ignoreCase = true) }
-                                .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
+                            val folderSongs = index.foldersMap[folderName.trim().lowercase()].orEmpty()
                             for (song in folderSongs) {
                                 mediaItems.add(createPlayableItem(song, "song_folder_${enc}_${song.id}", isAaBrowser))
                             }
@@ -694,12 +808,7 @@ internal class AndroidAutoBrowseDelegate(
                             }
                         }
                         parentId == "albums" -> {
-                            val groupedAlbums = allSongs
-                                .filter { it.album.isNotBlank() }
-                                .groupBy { it.album.trim() }
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((albumName, albumSongs) in groupedAlbums) {
+                            for ((albumName, albumSongs) in index.albums) {
                                 val first = albumSongs.firstOrNull()
                                 mediaItems.add(
                                     createBrowsableItem(
@@ -715,20 +824,13 @@ internal class AndroidAutoBrowseDelegate(
                         parentId.startsWith("album_") -> {
                             val albumName = Uri.decode(parentId.removePrefix("album_"))
                             val enc = Uri.encode(albumName)
-                            val albumSongs = allSongs
-                                .filter { it.album.trim().equals(albumName, ignoreCase = true) }
-                                .sortedWith(compareBy<Song>({ it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
+                            val albumSongs = index.albumsMap[albumName.trim().lowercase()].orEmpty()
                             for (song in albumSongs) {
                                 mediaItems.add(createPlayableItem(song, "song_album_${enc}_${song.id}", isAaBrowser))
                             }
                         }
                         parentId == "artists" -> {
-                            val groupedArtists = allSongs
-                                .filter { it.artist.isNotBlank() }
-                                .groupBy { it.artist.trim() }
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((artistName, artistSongs) in groupedArtists) {
+                            for ((artistName, artistSongs) in index.artists) {
                                 val first = artistSongs.firstOrNull()
                                 mediaItems.add(
                                     createBrowsableItem(
@@ -744,20 +846,13 @@ internal class AndroidAutoBrowseDelegate(
                         parentId.startsWith("artist_") -> {
                             val artistName = Uri.decode(parentId.removePrefix("artist_"))
                             val enc = Uri.encode(artistName)
-                            val artistSongs = allSongs
-                                .filter { it.artist.trim().equals(artistName, ignoreCase = true) }
-                                .sortedWith(compareBy<Song>({ it.album.lowercase() }, { it.discNumber }, { it.trackNumber }, { it.title.lowercase() }))
+                            val artistSongs = index.artistsMap[artistName.trim().lowercase()].orEmpty()
                             for (song in artistSongs) {
                                 mediaItems.add(createPlayableItem(song, "song_artist_${enc}_${song.id}", isAaBrowser))
                             }
                         }
                         parentId == "genres" -> {
-                            val groupedGenres = allSongs
-                                .mapNotNull { s -> s.genre?.trim()?.takeIf { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }?.let { it to s } }
-                                .groupBy({ it.first }, { it.second })
-                                .entries
-                                .sortedBy { it.key.lowercase() }
-                            for ((genreName, genreSongs) in groupedGenres) {
+                            for ((genreName, genreSongs) in index.genres) {
                                 val first = genreSongs.firstOrNull()
                                 mediaItems.add(
                                     createBrowsableItem(
@@ -773,9 +868,7 @@ internal class AndroidAutoBrowseDelegate(
                         parentId.startsWith("genre_") -> {
                             val genreName = Uri.decode(parentId.removePrefix("genre_"))
                             val enc = Uri.encode(genreName)
-                            val genreSongs = allSongs
-                                .filter { it.genre?.trim()?.equals(genreName, ignoreCase = true) == true }
-                                .sortedBy { it.title.lowercase() }
+                            val genreSongs = index.genresMap[genreName.trim().lowercase()].orEmpty()
                             for (song in genreSongs) {
                                 mediaItems.add(createPlayableItem(song, "song_genre_${enc}_${song.id}", isAaBrowser))
                             }
@@ -799,7 +892,7 @@ internal class AndroidAutoBrowseDelegate(
                             val playlists = db.playlistDao().getAllPlaylists()
                             for (playlist in playlists) {
                                 val firstPlSongId = db.playlistDao().getSongIdsForPlaylist(playlist.id).firstOrNull()
-                                val firstPlSong = firstPlSongId?.let { id -> allSongs.find { it.id == id } }
+                                val firstPlSong = firstPlSongId?.let { id -> index.songsById[id] }
                                 mediaItems.add(
                                     createBrowsableItem(
                                         mediaId = "playlist_${playlist.id}",
@@ -814,7 +907,7 @@ internal class AndroidAutoBrowseDelegate(
                             val playlistId = parentId.removePrefix("playlist_").toLongOrNull()
                             if (playlistId != null) {
                                 val songIds = db.playlistDao().getSongIdsForPlaylist(playlistId)
-                                val playlistSongs = songIds.mapNotNull { id -> allSongs.find { it.id == id } }
+                                val playlistSongs = songIds.mapNotNull { id -> index.songsById[id] }
                                 for (song in playlistSongs) {
                                     mediaItems.add(createPlayableItem(song, "song_playlist_${playlistId}_${song.id}", isAaBrowser))
                                 }
@@ -825,6 +918,8 @@ internal class AndroidAutoBrowseDelegate(
                     e.printStackTrace()
                 }
                 val paged = paginate(mediaItems, page, pageSize)
+                val elapsedMs = android.os.SystemClock.elapsedRealtime() - startElapsed
+                Log.d("AndroidAutoBrowse", "onGetChildren($parentId, page=$page) -> ${paged.size}/${mediaItems.size} items in ${elapsedMs}ms (cacheHit=$cacheHit)")
                 LibraryResult.ofItemList(ImmutableList.copyOf(paged), params)
             }.asListenableFuture()
         }

@@ -5,8 +5,10 @@ permissions:
 
 on:
   push:
+    tags:
+      - 'v*'
+  pull_request:
     branches:
-      - develop
       - master
       - main
     paths:
@@ -16,11 +18,6 @@ on:
       - 'settings.gradle.kts'
       - 'fastlane/**'
       - '.github/workflows/fdroid-check.yml'
-  pull_request:
-    branches:
-      - develop
-      - master
-      - main
   workflow_dispatch:
 
 concurrency:
@@ -96,8 +93,8 @@ jobs:
           AAPT2=$(find "${ANDROID_HOME}/build-tools" -name "aapt2" | sort -V | tail -n 1 || true)
           if [ -n "${AAPT2}" ]; then
             MANIFEST_DUMP=$("${AAPT2}" dump xmltree "${FOSS_APK}" --file AndroidManifest.xml || true)
-            if echo "${MANIFEST_DUMP}" | grep -qE "com\.nothing\.ketchum|NothingKey"; then
-              echo "::error title=FOSS Audit::Proprietary Nothing permission or metadata leaked into FOSS APK!"
+            if echo "${MANIFEST_DUMP}" | grep -qE "com\.nothing\.ketchum|NothingKey|REQUEST_INSTALL_PACKAGES"; then
+              echo "::error title=FOSS Audit::Proprietary Nothing or non-FOSS self-updater permission leaked into FOSS APK!"
               exit 1
             fi
           fi

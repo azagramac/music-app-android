@@ -4,9 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Process
 import android.util.Log
+import dev.azagra.music.core.PowerPolicy
 import dev.azagra.music.data.AudioAnalysis
 import dev.azagra.music.data.MusicDatabase
+import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import kotlinx.coroutines.CancellationException
@@ -236,6 +239,7 @@ class AudioAnalysisManager private constructor(context: Context) {
     private fun ensureWorkerRunning() {
         if (workerJob?.isActive == true) return
         workerJob = scope.launch {
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
             try {
                 while (isActive) {
                     val (song, isPriority) = queueMutex.withLock {
@@ -247,10 +251,18 @@ class AudioAnalysisManager private constructor(context: Context) {
                     }
                     if (song == null) break
 
-                    // For low-priority library scans, honor "only while charging" setting
-                    if (!isPriority && !forceAllowOnBattery && settings.replayGainAnalyzeOnlyCharging && !isDeviceCharging()) {
+                    // Enforce PowerPolicy (blocks during car playback, thermal >= MODERATE,
+                    // power saver, battery < 20% unplugged, or charging-only; manual override still works)
+                    val policyState = PowerPolicy.state.value
+                    val isPlayingNow = PlaybackManager.getInstance(appContext).isPlaying
+                    val allowed = policyState.canRunBackgroundAnalysis(
+                        onlyChargingSetting = !isPriority && settings.replayGainAnalyzeOnlyCharging,
+                        isPlaying = isPlayingNow,
+                        manualOverride = forceAllowOnBattery,
+                    )
+                    if (!allowed) {
                         queueMutex.withLock {
-                            libraryQueue.addFirst(song)
+                            if (isPriority) priorityQueue.addFirst(song) else libraryQueue.addFirst(song)
                         }
                         _progress.value = _progress.value.copy(
                             isRunning = false,

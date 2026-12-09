@@ -3184,10 +3184,10 @@ fun AudioDetailsBottomSheet(
                             }
                             val dspSummary = if (playbackManager.isHiResDspActive) {
                                 buildList {
-                                    if (playbackManager.isFloatEqEnabled && playbackManager.floatEqGains.any { abs(it) > 0.05f }) {
-                                        add("64-bit Float EQ")
-                                    } else if (playbackManager.isCarModeActive && playbackManager.isAutoCarEqEnabled) {
+                                    if (playbackManager.isCarModeActive && playbackManager.isAutoCarEqEnabled) {
                                         add("Auto Car EQ")
+                                    } else if (playbackManager.isFloatEqEnabled && playbackManager.floatEqGains.any { abs(it) > 0.05f }) {
+                                        add("64-bit Float EQ")
                                     }
                                     if (playbackManager.crossfeedMode != 0 && !playbackManager.isCarModeActive) {
                                         add("BS2B Crossfeed")
