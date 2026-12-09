@@ -24,6 +24,7 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaStyleNotificationHelper
 import dev.azagra.music.R
 import dev.azagra.music.core.PowerPolicy
+import dev.azagra.music.core.PowerPolicyState
 import dev.azagra.music.core.runSafeOrNull
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.tools.ArtworkContentProvider
@@ -290,19 +291,68 @@ internal class PlaybackNotificationController(
         widgetUpdateJob?.cancel()
         widgetUpdateJob = serviceScope.launch {
             PowerPolicy.state.collectLatest { policy ->
-                val intervalMs = policy.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
-                if (intervalMs <= 0L) {
+                val baseInterval = policy.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
+                if (baseInterval <= 0L) {
                     return@collectLatest
                 }
+                val tickMs = if (baseInterval == PowerPolicyState.WIDGET_INTERVAL_NORMAL_MS) {
+                    WIDGET_PROGRESS_SMOOTH_TICK_MS
+                } else {
+                    baseInterval
+                }
                 while (isActive) {
-                    val currentInterval = PowerPolicy.state.value.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
-                    if (currentInterval <= 0L) break
+                    val currentBase = PowerPolicy.state.value.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
+                    if (currentBase <= 0L) break
                     if (isPlaying()) {
-                        updateWidget()
+                        updateWidgetProgressOnly()
                     }
-                    delay(currentInterval)
+                    delay(tickMs)
                 }
             }
+        }
+    }
+
+    /**
+     * Lightweight progress-only partial update for Expressive widget instances (~15 KB bitmap via
+     * [AppWidgetManager.partiallyUpdateAppWidget]) so the Material 3 wavy progress bar animates
+     * smoothly without re-sending album artwork or full layouts over Binder.
+     */
+    private fun updateWidgetProgressOnly() {
+        val song = getCurrentSong() ?: return
+        val playing = isPlaying()
+        val settingsManager = getSettings()
+        val posMs = getCurrentPositionMs().toLong().coerceAtLeast(0L)
+        val durMs = getDurationMs().toLong().takeIf { it > 0L } ?: song.duration
+
+        val appWidgetManager = AppWidgetManager.getInstance(appContext)
+        val expressiveIds = appWidgetManager.getAppWidgetIds(
+            ComponentName(appContext, MusicWidgetProvider::class.java)
+        )
+        if (expressiveIds.isEmpty()) return
+
+        val phaseRad = if (playing) {
+            ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
+        } else {
+            0f
+        }
+        val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
+            song = song,
+            isPlaying = playing,
+            positionMs = posMs,
+            durationMs = durMs,
+            outputIconRes = getOutputIconRes(),
+            albumArt = null,
+            wavePhaseRad = phaseRad,
+        )
+        for (appWidgetId in expressiveIds) {
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val partialViews = dev.azagra.music.widget.WidgetRenderer.buildProgressOnlyRemoteViews(
+                context = appContext,
+                options = options,
+                snapshot = snapshot,
+                settings = settingsManager,
+            )
+            appWidgetManager.partiallyUpdateAppWidget(appWidgetId, partialViews)
         }
     }
 
@@ -325,15 +375,21 @@ internal class PlaybackNotificationController(
         val song = getCurrentSong()
         val playing = isPlaying()
         val settingsManager = getSettings()
+        val posMs = getCurrentPositionMs().toLong().coerceAtLeast(0L)
+        val durMs = getDurationMs().toLong().takeIf { it > 0L } ?: (song?.duration ?: 0L)
 
         serviceScope.launch {
             val appWidgetManager = AppWidgetManager.getInstance(appContext)
-            val componentName = ComponentName(appContext, MusicWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            val expressiveIds = appWidgetManager.getAppWidgetIds(
+                ComponentName(appContext, MusicWidgetProvider::class.java)
+            )
+            val classicIds = appWidgetManager.getAppWidgetIds(
+                ComponentName(appContext, dev.azagra.music.widget.ClassicMusicWidgetProvider::class.java)
+            )
 
-            if (appWidgetIds.isEmpty()) return@launch
+            if (expressiveIds.isEmpty() && classicIds.isEmpty()) return@launch
 
-            if (settingsManager.widgetStyle == 0) {
+            if (expressiveIds.isNotEmpty()) {
                 if (song != null && (lastSongForRounded != song || cachedRoundedArt == null)) {
                     val art = fetchAlbumArt(song)
                     if (art != null) {
@@ -359,22 +415,27 @@ internal class PlaybackNotificationController(
                 val snapshot = dev.azagra.music.widget.WidgetPlaybackSnapshot(
                     song = song,
                     isPlaying = playing,
-                    positionMs = pm.currentPosition().toLong(),
-                    durationMs = pm.duration().toLong().takeIf { it > 0L } ?: (song?.duration ?: 0L),
+                    positionMs = posMs,
+                    durationMs = durMs,
                     outputIconRes = getOutputIconRes(),
                     albumArt = cachedRoundedArt,
                     wavePhaseRad = phaseRad,
                 )
-                val expressiveViews = dev.azagra.music.widget.WidgetRenderer.buildExpressiveRemoteViews(
-                    context = appContext,
-                    snapshot = snapshot,
-                    settings = settingsManager,
-                )
-                for (appWidgetId in appWidgetIds) {
+                for (appWidgetId in expressiveIds) {
+                    val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+                    val expressiveViews = dev.azagra.music.widget.WidgetRenderer.buildExpressiveRemoteViewsForInstance(
+                        context = appContext,
+                        options = options,
+                        snapshot = snapshot,
+                        settings = settingsManager,
+                    )
                     appWidgetManager.updateAppWidget(appWidgetId, expressiveViews)
                 }
-                return@launch
             }
+
+            if (classicIds.isEmpty()) return@launch
+
+            val appWidgetIds = classicIds
 
             if (song != null && (lastSongForRounded != song || cachedRoundedArt == null)) {
                 val art = fetchAlbumArt(song)
@@ -488,5 +549,9 @@ internal class PlaybackNotificationController(
                 appWidgetManager.updateAppWidget(appWidgetId, views)
             }
         }
+    }
+
+    companion object {
+        private const val WIDGET_PROGRESS_SMOOTH_TICK_MS = 350L
     }
 }

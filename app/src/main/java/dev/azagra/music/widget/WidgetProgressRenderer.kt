@@ -16,7 +16,7 @@ import kotlin.math.sin
  * - Curved arc wavy track + radial rounded thumb + thin remaining arc (CIRCLE).
  */
 object WidgetProgressRenderer {
-    private const val MAX_CACHED_BITMAPS = 8
+    private const val MAX_CACHED_BITMAPS = 24
     private val bitmapCache = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean {
             return size > MAX_CACHED_BITMAPS
@@ -46,8 +46,8 @@ object WidgetProgressRenderer {
         val w = widthPx.coerceAtLeast(32)
         val h = heightPx.coerceAtLeast(16)
         val p = progressFraction.coerceIn(0f, 1f)
-        val quantizedProgress = (p * 200f).toInt()
-        val quantizedPhase = if (isPlaying) ((phaseRad / (2.0 * PI)) * 12.0).toInt() else 0
+        val quantizedProgress = (p * 300f).toInt()
+        val quantizedPhase = if (isPlaying) ((phaseRad / (2.0 * PI)) * 24.0).toInt() else 0
         val cacheKey = "L:$w:$h:$quantizedProgress:$activeColor:$trackColor:$isPlaying:$quantizedPhase"
         synchronized(this) {
             bitmapCache[cacheKey]?.takeIf { !it.isRecycled }?.let { return it }
@@ -133,8 +133,8 @@ object WidgetProgressRenderer {
     ): Bitmap {
         val size = sizePx.coerceAtLeast(160)
         val p = progressFraction.coerceIn(0f, 1f)
-        val quantizedProgress = (p * 200f).toInt()
-        val quantizedPhase = if (isPlaying) ((phaseRad / (2.0 * PI)) * 12.0).toInt() else 0
+        val quantizedProgress = (p * 300f).toInt()
+        val quantizedPhase = if (isPlaying) ((phaseRad / (2.0 * PI)) * 24.0).toInt() else 0
         val cacheKey = "A:$size:$quantizedProgress:$activeColor:$trackColor:$isPlaying:$quantizedPhase"
         synchronized(this) {
             bitmapCache[cacheKey]?.takeIf { !it.isRecycled }?.let { return it }

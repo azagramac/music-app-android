@@ -1,0 +1,5 @@
+Music 2.2.3 — Dual Home Screen Widgets & Smooth Progress
+
+• Two launcher widgets: Music · Expressive and Music · Classic appear independently in Android's picker, plus a direct "Add to Home Screen" button in Widget Settings.
+• Smooth M3 wavy progress: switched to lightweight partial widget updates (~3 fps when unlocked, 0 wakeups screen-off) reading ExoPlayer position directly.
+• Fixed portrait 4x2/4x3 widget sizing, restored the top-right output/Cast icon, and aligned the 4x2 preview.

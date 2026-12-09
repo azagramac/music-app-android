@@ -659,11 +659,15 @@ class MusicService : MediaLibraryService() {
                 scrobbleTracker.onPlaybackStateChanged(isPlaying)
                 if (isPlaying) {
                     startCrossfadeMonitor()
+                    startWidgetUpdateTimer()
+                    updateWidget()
                 } else {
                     monitorJob?.cancel()
                     scrobbleJob?.cancel()
                     glyphJob?.cancel()
                     nothingGlyphController?.onPlaybackPaused()
+                    stopWidgetUpdateTimer()
+                    updateWidget()
                 }
             }
 

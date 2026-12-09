@@ -513,70 +513,74 @@ fun ExpressiveWidgetLivePreview(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(176.dp)
+                        .height(126.dp)
                         .clip(RoundedCornerShape(28.dp))
                         .background(containerColor)
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Default.GraphicEq, contentDescription = null, tint = accent, modifier = Modifier.size(26.dp))
-                        if (settingsManager.widgetShowOutputBadge) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(outputBg),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(Icons.Default.Speaker, contentDescription = null, tint = onOutput, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                        Icon(
+                            Icons.Default.GraphicEq,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Jams", color = onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text("Android", color = onSurfaceVariant, fontSize = 14.sp, maxLines = 1)
+                            Text("Jams", color = onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Android", color = onSurfaceVariant, fontSize = 12.sp, maxLines = 1)
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(58.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
                                 .background(playBg),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Default.Pause, contentDescription = null, tint = onPlay, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Default.Pause, contentDescription = null, tint = onPlay, modifier = Modifier.size(22.dp))
+                        }
+                        if (settingsManager.widgetShowOutputBadge) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(outputBg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Default.Speaker, contentDescription = null, tint = onOutput, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Image(
-                                bitmap = linearWave,
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(20.dp),
-                                contentScale = ContentScale.FillBounds,
-                            )
-                        }
-                        Icon(Icons.Default.SkipNext, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.SkipPrevious, contentDescription = null, tint = onSurface, modifier = Modifier.size(20.dp))
+                        Image(
+                            bitmap = linearWave,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(18.dp),
+                            contentScale = ContentScale.FillBounds,
+                        )
+                        Icon(Icons.Default.SkipNext, contentDescription = null, tint = onSurface, modifier = Modifier.size(20.dp))
                         if (settingsManager.widgetShowPlaylistButton) {
-                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, tint = onSurface, modifier = Modifier.size(20.dp))
                         }
                         if (settingsManager.widgetShowFavoriteButton) {
-                            Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = onSurface, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = onSurface, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
