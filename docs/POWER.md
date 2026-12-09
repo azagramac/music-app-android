@@ -88,17 +88,18 @@ All observations below were verified directly against the current repository (`M
 
 ---
 
-## 4. ART Compilation Reference (`speed-profile` vs `speed`)
+## 4. ART Compilation Reference (`speed-profile` vs `speed`) & Crossfade Cost
 
-- **With Baseline Profiles (Phase 4)**: Android compiles hot paths automatically on install/update using `speed-profile`, which **persists across app updates**.
+- **With Baseline Profiles (`app/src/main/baseline-prof.txt` + `androidx.profileinstaller:1.4.1`)**: AGP compiles the baseline profile into `assets/dexopt/baseline.prof`, and Android pre-compiles hot startup, playback, 64-bit DSP, `LibraryCache`, Android Auto, EQ, and widget classes using `speed-profile` automatically on install — **persisting across app updates**.
 - **Manual verification & override via ADB**:
   ```bash
-  # Check current ART compilation status
+  # Check current ART compilation status (expect status=speed-profile after install/update)
   adb shell dumpsys package dev.azagra.music | grep -A 3 "Dexopt state:"
 
-  # Apply profile-guided compilation (persists with Baseline Profile on updates)
+  # Apply profile-guided compilation (persists across updates thanks to baseline-prof.txt)
   adb shell cmd package compile -m speed-profile -f dev.azagra.music
 
   # Optional full AOT compilation (maximum speed, resets after each APK update)
   adb shell cmd package compile -m speed -f dev.azagra.music
   ```
+- **Secondary ExoPlayer Crossfade Measurement Note**: Creating/releasing the secondary `ExoPlayer` during crossfade is intentionally kept unchanged unless Perfetto traces show a measurable spike during transitions, avoiding unnecessary idle memory retention when crossfade is inactive.

@@ -184,6 +184,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.profileinstaller)
 
     implementation(libs.gson)
     implementation(libs.jaudiotagger)
