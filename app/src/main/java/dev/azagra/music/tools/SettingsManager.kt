@@ -237,6 +237,7 @@ class SettingsManager(context: Context) {
     var widgetShowFavoriteButton: Boolean by widgets::widgetShowFavoriteButton
     var widgetShowOutputBadge: Boolean by widgets::widgetShowOutputBadge
     var widgetPlayMorphOnPause: Boolean by widgets::widgetPlayMorphOnPause
+    var widgetPowerSaveInterval: Boolean by widgets::widgetPowerSaveInterval
 
     // ─── Scrobbling & Remote Sync ───
 

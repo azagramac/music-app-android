@@ -794,6 +794,8 @@
     <string name="app_update_check_desc">Comprobar nuevas versiones en GitHub Releases</string>
     <string name="app_update_checking">Comprobando en GitHub Releases…</string>
     <string name="app_update_up_to_date">Ya tienes la última versión</string>
+    <string name="widget_power_save_title">Refresco del widget en ahorro (5 s)</string>
+    <string name="widget_power_save_desc">Actualiza la barra del widget cada 5 s en vez de cada 1 s con pantalla encendida</string>
     <string name="audio_smart_routing_title">Perfiles Inteligentes por Salida</string>
     <string name="audio_smart_routing_desc">Optimiza DAC directo por USB/cable, seguridad A2DP para Bluetooth LDAC/LHDC y modo coche en Android Auto</string>
     <string name="audio_auto_car_eq_title">Auto EQ para Android Auto</string>

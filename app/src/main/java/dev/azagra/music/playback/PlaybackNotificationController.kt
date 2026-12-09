@@ -23,6 +23,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaStyleNotificationHelper
 import dev.azagra.music.R
+import dev.azagra.music.core.PowerPolicy
 import dev.azagra.music.core.runSafeOrNull
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.tools.ArtworkContentProvider
@@ -286,14 +287,18 @@ internal class PlaybackNotificationController(
 
     fun startWidgetUpdateTimer() {
         widgetUpdateJob?.cancel()
-        val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
         widgetUpdateJob = serviceScope.launch {
-            while (isActive) {
-                if (isPlaying() && powerManager.isInteractive) {
-                    updateWidget()
+            PowerPolicy.state.collect { policy ->
+                val intervalMs = policy.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
+                if (intervalMs <= 0L) {
+                    return@collect
                 }
-                val intervalMs = if (getSettings().widgetStyle == 0) 500L else 1000L
-                delay(intervalMs)
+                while (isActive && isPlaying()) {
+                    val currentInterval = PowerPolicy.state.value.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
+                    if (currentInterval <= 0L) break
+                    updateWidget()
+                    delay(currentInterval)
+                }
             }
         }
     }

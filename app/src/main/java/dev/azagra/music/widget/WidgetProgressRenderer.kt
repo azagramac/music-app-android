@@ -16,9 +16,21 @@ import kotlin.math.sin
  * - Curved arc wavy track + radial rounded thumb + thin remaining arc (CIRCLE).
  */
 object WidgetProgressRenderer {
+    private const val MAX_CACHED_BITMAPS = 8
+    private val bitmapCache = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean {
+            return size > MAX_CACHED_BITMAPS
+        }
+    }
+
+    @Synchronized
+    fun clearCache() {
+        bitmapCache.clear()
+    }
 
     /**
-     * Draws the linear Material 3 Expressive wavy progress bar into a compact ARGB_8888 Bitmap.
+     * Draws the linear Material 3 Expressive wavy progress bar into a compact ARGB_8888 Bitmap,
+     * caching by quantized progress/phase step to avoid per-tick allocations.
      */
     fun drawLinearWavyProgress(
         widthPx: Int,
@@ -34,6 +46,12 @@ object WidgetProgressRenderer {
         val w = widthPx.coerceAtLeast(32)
         val h = heightPx.coerceAtLeast(16)
         val p = progressFraction.coerceIn(0f, 1f)
+        val quantizedProgress = (p * 200f).toInt()
+        val quantizedPhase = if (isPlaying) ((phaseRad / (2.0 * PI)) * 12.0).toInt() else 0
+        val cacheKey = "L:$w:$h:$quantizedProgress:$activeColor:$trackColor:$isPlaying:$quantizedPhase"
+        synchronized(this) {
+            bitmapCache[cacheKey]?.takeIf { !it.isRecycled }?.let { return it }
+        }
 
         val bmp = createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -95,6 +113,9 @@ object WidgetProgressRenderer {
         }
         canvas.drawLine(thumbX, centerY - thumbHalfH, thumbX, centerY + thumbHalfH, thumbPaint)
 
+        synchronized(this) {
+            bitmapCache[cacheKey] = bmp
+        }
         return bmp
     }
 
@@ -112,6 +133,12 @@ object WidgetProgressRenderer {
     ): Bitmap {
         val size = sizePx.coerceAtLeast(160)
         val p = progressFraction.coerceIn(0f, 1f)
+        val quantizedProgress = (p * 200f).toInt()
+        val quantizedPhase = if (isPlaying) ((phaseRad / (2.0 * PI)) * 12.0).toInt() else 0
+        val cacheKey = "A:$size:$quantizedProgress:$activeColor:$trackColor:$isPlaying:$quantizedPhase"
+        synchronized(this) {
+            bitmapCache[cacheKey]?.takeIf { !it.isRecycled }?.let { return it }
+        }
         val bmp = createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
@@ -184,6 +211,9 @@ object WidgetProgressRenderer {
         }
         canvas.drawLine(x1, y1, x2, y2, thumbPaint)
 
+        synchronized(this) {
+            bitmapCache[cacheKey] = bmp
+        }
         return bmp
     }
 }

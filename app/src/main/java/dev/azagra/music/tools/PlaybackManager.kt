@@ -6,6 +6,7 @@ import dev.azagra.music.playback.PlaybackStateSaver
 import dev.azagra.music.playback.PlaybackUiState
 import dev.azagra.music.playback.SavedPlaybackState
 import android.content.*
+import dev.azagra.music.core.PowerPolicy
 import dev.azagra.music.core.runSafeUnit
 import android.content.IntentFilter
 import android.os.Build
@@ -331,6 +332,18 @@ class PlaybackManager private constructor(private val context: Context) {
     private val managerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var statsJob: Job? = null
     private var pendingStatsTimeMs: Long = 0
+
+    init {
+        managerScope.launch {
+            PowerPolicy.state.collect {
+                if (!canRunVisualizer()) {
+                    stopVisualizer()
+                } else if (visualizer == null && isPlaying) {
+                    startVisualizer()
+                }
+            }
+        }
+    }
     
     var sleepTimerMinutes by mutableIntStateOf(0) // 0 means off
     var sleepTimerRemainingMs by mutableLongStateOf(0L)
@@ -730,19 +743,25 @@ class PlaybackManager private constructor(private val context: Context) {
         preloadSurroundingArtwork()
     }
 
+    fun canRunVisualizer(): Boolean {
+        val visualizerEnabled = isFullPlayerVisualizerEnabled || isMiniPlayerVisualizerEnabled
+        val hasPerm = androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val isMusicPlaying = isPlaying || (musicService?.isPlaying() == true)
+        return PowerPolicy.state.value.canRunVisualizer(
+            hasRecordAudioPermission = hasPerm,
+            visualizerSettingEnabled = visualizerEnabled,
+            isPlaying = isMusicPlaying,
+        )
+    }
+
     fun startVisualizer() {
-        if (!isFullPlayerVisualizerEnabled && !isMiniPlayerVisualizerEnabled) {
+        if (!canRunVisualizer()) {
             stopVisualizer()
             return
         }
-
-        // Check permission before starting
-        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            return
-        }
-
-        val isMusicPlaying = isPlaying || (musicService?.isPlaying() == true)
-        if (!isMusicPlaying) return
 
         val sessionId = musicService?.getAudioSessionId() ?: 0
         if (sessionId == 0) return
@@ -757,15 +776,15 @@ class PlaybackManager private constructor(private val context: Context) {
             visualizer = Visualizer(sessionId).apply {
                 val range = Visualizer.getCaptureSizeRange()
                 captureSize = 512.coerceIn(range[0], range[1])
+                // Cap capture rate to <= 20 Hz (20,000 mHz) and capture FFT only (halves HAL work)
+                val targetRateMHz = minOf(Visualizer.getMaxCaptureRate(), 20_000)
 
                 setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(v: Visualizer?, data: ByteArray?, samplingRate: Int) {
-                        processVisualizerData(data, isFft = false)
-                    }
+                    override fun onWaveFormDataCapture(v: Visualizer?, data: ByteArray?, samplingRate: Int) = Unit
                     override fun onFftDataCapture(v: Visualizer?, data: ByteArray?, samplingRate: Int) {
                         processVisualizerData(data, isFft = true)
                     }
-                }, Visualizer.getMaxCaptureRate(), true, true)
+                }, targetRateMHz, false, true)
                 enabled = true
             }
         } catch (e: Exception) {
@@ -1195,27 +1214,52 @@ class PlaybackManager private constructor(private val context: Context) {
         settings.activeCategory = ""
     }
 
+    private var statsLastTickElapsedMs: Long = 0L
+
+    private fun accumulateElapsedStatsInMemory() {
+        val last = statsLastTickElapsedMs
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        if (last <= 0L) {
+            statsLastTickElapsedMs = nowElapsed
+            return
+        }
+        val deltaMs = (nowElapsed - last).coerceAtLeast(0L)
+        statsLastTickElapsedMs = nowElapsed
+        if (deltaMs == 0L) return
+
+        val nowWall = System.currentTimeMillis()
+        if (!isSameDay(nowWall, settings.lastStatsResetTimestamp)) {
+            pendingStatsTimeMs = 0L
+            dailyListeningTime = 0L
+            settings.dailyListeningTime = 0L
+            settings.lastStatsResetTimestamp = nowWall
+        } else {
+            pendingStatsTimeMs += deltaMs
+            dailyListeningTime += deltaMs
+        }
+    }
+
     private fun startStatsTracking() {
         if (statsJob != null) return
+        statsLastTickElapsedMs = android.os.SystemClock.elapsedRealtime()
         statsJob = managerScope.launch {
             while (isActive) {
-                delay(1000)
-                val now = System.currentTimeMillis()
-                if (!isSameDay(now, settings.lastStatsResetTimestamp)) {
-                    pendingStatsTimeMs = 0
-                    dailyListeningTime = 0
-                    settings.dailyListeningTime = 0
-                    settings.lastStatsResetTimestamp = now
-                } else {
-                    pendingStatsTimeMs += 1000
-                    dailyListeningTime += 1000
-                    settings.dailyListeningTime = dailyListeningTime
-                }
+                delay(60_000L)
+                accumulateElapsedStatsInMemory()
+                settings.dailyListeningTime = dailyListeningTime
             }
         }
     }
 
+    fun flushStatsNow() {
+        accumulateElapsedStatsInMemory()
+        settings.dailyListeningTime = dailyListeningTime
+        flushPendingStats()
+    }
+
     private fun flushPendingStats() {
+        accumulateElapsedStatsInMemory()
+        settings.dailyListeningTime = dailyListeningTime
         if (pendingStatsTimeMs == 0L) return
         val song = currentSong
         if (song != null) {
@@ -1249,6 +1293,11 @@ class PlaybackManager private constructor(private val context: Context) {
     private fun stopStatsTracking() {
         statsJob?.cancel()
         statsJob = null
+        if (statsLastTickElapsedMs > 0L) {
+            accumulateElapsedStatsInMemory()
+            settings.dailyListeningTime = dailyListeningTime
+            statsLastTickElapsedMs = 0L
+        }
     }
 
     private fun updatePlaybackStats(type: String, id: String, timeMs: Long = 0, incrementCount: Boolean = false) {

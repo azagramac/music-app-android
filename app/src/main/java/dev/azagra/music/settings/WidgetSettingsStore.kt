@@ -115,4 +115,9 @@ class WidgetSettingsStore(private val prefs: SharedPreferences) {
     var widgetPlayMorphOnPause: Boolean
         get() = prefs.getBoolean("widget_play_morph_on_pause", true)
         set(value) = prefs.edit { putBoolean("widget_play_morph_on_pause", value) }
+
+    /** Power-saving widget refresh mode: updates every 5 s instead of 1 s while screen is on. */
+    var widgetPowerSaveInterval: Boolean
+        get() = prefs.getBoolean("widget_power_save_interval", false)
+        set(value) = prefs.edit { putBoolean("widget_power_save_interval", value) }
 }

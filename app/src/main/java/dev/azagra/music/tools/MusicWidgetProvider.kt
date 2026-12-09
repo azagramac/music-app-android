@@ -278,7 +278,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
             views.setImageViewResource(R.id.widget_next, R.drawable.ic_widget_next)
         }
 
-        fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
+        suspend fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
             val playbackManager = PlaybackManager.getInstance(context)
             if (playbackManager.currentSong == null && !playbackManager.stateRestored) {
                 try {
@@ -293,8 +293,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
 
             if (settingsManager.widgetStyle == 0) {
                 val roundedArt = currentSong?.let { song ->
-                    runBlocking(Dispatchers.IO) { fetchAlbumArt(context, song) }
-                        ?.let { getRoundedCornerBitmap(it, 28) }
+                    fetchAlbumArt(context, song)?.let { getRoundedCornerBitmap(it, 28) }
                 }
                 val phaseRad = if (isPlaying) {
                     ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
@@ -338,9 +337,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 views.setImageViewResource(R.id.widget_output_icon, getOutputIconRes(context))
                 views.setTextViewText(R.id.widget_output_text, getOutputName(context))
 
-                val art = runBlocking(Dispatchers.IO) {
-                    fetchAlbumArt(context, currentSong)
-                }
+                val art = fetchAlbumArt(context, currentSong)
                 if (art != null) {
                     val coverBitmap = when {
                         settingsManager.widgetCircularCover && settingsManager.widgetVinylCover ->

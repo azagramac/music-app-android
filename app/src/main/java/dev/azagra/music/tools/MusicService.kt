@@ -8,6 +8,8 @@ import dev.azagra.music.library.LyricsStorageManager
 import dev.azagra.music.playback.MusicAudioPlayerAdapter
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.library.normalizeForSearch
+import dev.azagra.music.core.PowerPolicy
+import dev.azagra.music.core.ScrobbleTimeTracker
 import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.playback.AndroidAutoBrowseDelegate
 import dev.azagra.music.playback.AudioRoutingController
@@ -256,21 +258,36 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    private fun resolveCurrentOutputRoute(isCar: Boolean = isCarUiMode()): OutputRoute {
-        if (isCar) return OutputRoute.CAR_ANDROID_AUTO
-        val deviceType = currentAudioDeviceInfo?.type
-        val isUsbDevice = deviceType == AudioDeviceInfo.TYPE_USB_DEVICE ||
-            deviceType == AudioDeviceInfo.TYPE_USB_HEADSET ||
-            deviceType == AudioDeviceInfo.TYPE_USB_ACCESSORY
-        if (currentDirectOutputActive || (effectiveDirectOutputEnabled() && isUsbDevice)) {
-            return OutputRoute.DIRECT_USB
+    private fun resolveWakeModeForSong(song: Song?): Int {
+        val scheme = song?.uri?.scheme?.lowercase()
+        return if (scheme == "http" || scheme == "https" || scheme == "rtsp") {
+            C.WAKE_MODE_NETWORK
+        } else {
+            C.WAKE_MODE_LOCAL
         }
-        val isBtDevice = deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-            deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-            deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
-            (deviceType == null && bluetoothAudioInspector?.codecInfo?.value != null)
-        if (isBtDevice) return OutputRoute.BLUETOOTH
-        return OutputRoute.SPEAKER_OR_WIRED
+    }
+
+    private fun resolveCurrentOutputRoute(isCar: Boolean = isCarUiMode()): OutputRoute {
+        val route = when {
+            isCar -> OutputRoute.CAR_ANDROID_AUTO
+            else -> {
+                val deviceType = currentAudioDeviceInfo?.type
+                val isUsbDevice = deviceType == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    deviceType == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    deviceType == AudioDeviceInfo.TYPE_USB_ACCESSORY
+                if (currentDirectOutputActive || (effectiveDirectOutputEnabled() && isUsbDevice)) {
+                    OutputRoute.DIRECT_USB
+                } else {
+                    val isBtDevice = deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        deviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                        (deviceType == null && bluetoothAudioInspector?.codecInfo?.value != null)
+                    if (isBtDevice) OutputRoute.BLUETOOTH else OutputRoute.SPEAKER_OR_WIRED
+                }
+            }
+        }
+        PowerPolicy.setOutputRoute(route)
+        return route
     }
 
     private fun updateProcessorTrackContext(
@@ -544,6 +561,9 @@ class MusicService : MediaLibraryService() {
                             pm.updatePlayingState(startPlay)
                             updatePlaybackState()
                             syncGaplessNextTrack()
+                            if (startPlay) {
+                                startCrossfadeMonitor()
+                            }
 
                             val song = activeSong ?: pm.currentSong
                             if (song != null) {
@@ -577,8 +597,10 @@ class MusicService : MediaLibraryService() {
                     ?: return
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                player.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
+                startCrossfadeMonitor()
                 val curIdx = player.currentMediaItemIndex
                 if (curIdx > 0) {
                     runCatching { player.removeMediaItems(0, curIdx) }
@@ -591,6 +613,42 @@ class MusicService : MediaLibraryService() {
                     updateWidget()
                     pm.clearLyrics()
                     extractLyrics(nextSong)
+                }
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (exoPlayer !== player) return
+                when (reason) {
+                    Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> {
+                        if (player.repeatMode == Player.REPEAT_MODE_ONE) {
+                            updatePlaybackState()
+                            PlaybackManager.getInstance(applicationContext).currentSong?.let { song ->
+                                PlaybackManager.getInstance(applicationContext).onSongLooped(song)
+                            }
+                            startCrossfadeMonitor()
+                        }
+                    }
+                    Player.DISCONTINUITY_REASON_SEEK -> {
+                        scrobbleTracker.onSeek(player.isPlaying)
+                        startCrossfadeMonitor()
+                    }
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (exoPlayer !== player) return
+                scrobbleTracker.onPlaybackStateChanged(isPlaying)
+                if (isPlaying) {
+                    startCrossfadeMonitor()
+                } else {
+                    monitorJob?.cancel()
+                    scrobbleJob?.cancel()
+                    glyphJob?.cancel()
+                    nothingGlyphController?.onPlaybackPaused()
                 }
             }
 
@@ -734,7 +792,7 @@ class MusicService : MediaLibraryService() {
             .setMediaSourceFactory(mediaSourceFactory)
             .setRenderersFactory(factory)
             .setTrackSelector(trackSelector)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .setWakeMode(resolveWakeModeForSong(activeSong))
             .build().apply {
                 if (generatedSessionId != C.AUDIO_SESSION_ID_UNSET) {
                     setAudioSessionId(generatedSessionId)
@@ -1844,6 +1902,7 @@ class MusicService : MediaLibraryService() {
             val pm = PlaybackManager.getInstance(applicationContext)
             syncHiResProcessorsFromSettings()
             applyReplayGainForSong(primaryHiResDspProcessor, song, allowRamp = false)
+            player.setWakeMode(resolveWakeModeForSong(song))
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = true
@@ -1872,82 +1931,119 @@ class MusicService : MediaLibraryService() {
         }
     }
 
+    private val scrobbleTracker = ScrobbleTimeTracker()
     private var monitorJob: Job? = null
+    private var scrobbleJob: Job? = null
+    private var glyphJob: Job? = null
+
+    /**
+     * Event-driven scheduler replacing the legacy 200 ms polling loop:
+     * - Schedules a single one-shot crossfade/automix timer at (duration - fadeMs) only when active (<= 50 ms accuracy).
+     * - Uses monotonic [ScrobbleTimeTracker] + single one-shot timer for scrobble submission.
+     * - Runs Nothing Glyph updates at <= 1 Hz only when Glyph is enabled and not in Android Auto.
+     * - Loop detection is handled directly by [Player.Listener.onPositionDiscontinuity].
+     */
     private fun startCrossfadeMonitor() {
         monitorJob?.cancel()
-        monitorJob = serviceScope.launch {
-            var lastPos = 0L
-            while (isActive) {
-                val playbackManager = PlaybackManager.getInstance(applicationContext)
-                val mp = exoPlayer
-                if (mp != null && isPlayerPrepared && mp.isPlaying) {
-                    val currentPos = mp.currentPosition.coerceAtLeast(0L)
-                    val duration = mp.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: 0L
-                    val isLooping = mp.repeatMode == Player.REPEAT_MODE_ONE
+        scrobbleJob?.cancel()
+        glyphJob?.cancel()
 
-                    // Detect seamless loop wrap-around (position resetting from end to start)
-                    if (isLooping && duration > 1000L && lastPos > (duration * 0.8f) && currentPos < (duration * 0.2f)) {
-                        Log.d("MusicService", "Seamless loop wrap-around detected: $lastPos -> $currentPos ms")
-                        updatePlaybackState()
-                        playbackManager.currentSong?.let { song ->
-                            playbackManager.onSongLooped(song)
-                        }
-                    }
-                    lastPos = currentPos
+        val playbackManager = PlaybackManager.getInstance(applicationContext)
+        val mp = exoPlayer ?: return
+        val curTrack = activeSong ?: playbackManager.currentSong
+        val isPlayingNow = mp.isPlaying
+        val duration = mp.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: (curTrack?.duration ?: 0L)
 
-                    // Scrobble & Nothing Glyph Interface telemetry (throttled cleanly on 200ms loop)
-                    val curTrack = activeSong ?: playbackManager.currentSong
-                    if (curTrack != null) {
-                        if (lastStartedScrobbleSongId != curTrack.id) {
-                            lastStartedScrobbleSongId = curTrack.id
-                            lastSubmittedScrobbleSongId = null
-                            currentTrackStartedAtSec = System.currentTimeMillis() / 1000L
-                            currentTrackAccumulatedPlayMs = 0L
-                            ScrobbleManager.onTrackStarted(applicationContext, curTrack)
-                        } else {
-                            currentTrackAccumulatedPlayMs += 200L
-                        }
-                        val effectiveDurMs = duration.takeIf { it > 0L } ?: curTrack.duration
-                        if (lastSubmittedScrobbleSongId != curTrack.id &&
-                            ScrobbleManager.shouldScrobble(currentTrackAccumulatedPlayMs, effectiveDurMs)
-                        ) {
-                            lastSubmittedScrobbleSongId = curTrack.id
-                            ScrobbleManager.onTrackScrobbled(applicationContext, curTrack, currentTrackStartedAtSec)
-                        }
-                        val inAndroidAuto = lastCarModeActive
-                        if (settingsManager.isNothingGlyphEnabled && !inAndroidAuto && effectiveDurMs > 0L) {
-                            val progress = (currentPos.toFloat() / effectiveDurMs.toFloat()).coerceIn(0f, 1f)
-                            nothingGlyphController?.updatePlayback(true, progress, settingsManager.nothingGlyphMode)
-                        } else if (inAndroidAuto) {
-                            nothingGlyphController?.onPlaybackPaused()
-                        }
-                    }
+        // 1. Scrobble tracking via monotonic clock (zero polling)
+        if (curTrack != null) {
+            if (lastStartedScrobbleSongId != curTrack.id) {
+                lastStartedScrobbleSongId = curTrack.id
+                lastSubmittedScrobbleSongId = null
+                scrobbleTracker.onTrackStarted(curTrack.id, duration, isPlayingNow)
+                currentTrackStartedAtSec = scrobbleTracker.trackStartedAtEpochSec
+                ScrobbleManager.onTrackStarted(applicationContext, curTrack)
+            } else {
+                scrobbleTracker.updateDuration(duration)
+                scrobbleTracker.onPlaybackStateChanged(isPlayingNow)
+            }
 
-                    // If track is looping, skip crossfade so seamless loop is not interrupted
-                    if (isLooping || playbackManager.shouldLoopCurrentSong()) {
-                        delay(200)
-                        continue
-                    }
-
-                    if ((playbackManager.isCrossfade || playbackManager.isAutomix) && !isCrossfading) {
-                        val remaining = duration - currentPos
-                        val maxTriggerMs = if (settingsManager.isCrossfadeCustomDuration)
-                            settingsManager.crossfadeDurationSeconds * 1000L else 12000L
-
-                        // Only fire if we have enough time left and are nearing the end
-                        if (duration > maxTriggerMs && remaining in 1..maxTriggerMs && currentPos > (duration / 2)) {
-                            val nextSong = playbackManager.getNextSong()
-                            if (nextSong != null) {
-                                Log.d("MusicService", "Crossfade triggered with duration: $remaining ms")
-                                performCrossfade(nextSong, remaining)
+            if (isPlayingNow) {
+                val remainingScrobbleMs = scrobbleTracker.remainingUntilScrobbleMs()
+                if (remainingScrobbleMs != null) {
+                    val trackId = curTrack.id
+                    scrobbleJob = serviceScope.launch {
+                        if (remainingScrobbleMs > 0L) delay(remainingScrobbleMs)
+                        val active = activeSong ?: PlaybackManager.getInstance(applicationContext).currentSong
+                        if (active != null && active.id == trackId && !scrobbleTracker.isScrobbledFor(trackId)) {
+                            val elapsed = scrobbleTracker.currentAccumulatedPlayMs()
+                            val effDur = (exoPlayer?.duration?.takeIf { it != C.TIME_UNSET && it > 0L } ?: active.duration)
+                            if (ScrobbleManager.shouldScrobble(elapsed, effDur)) {
+                                scrobbleTracker.markScrobbled(trackId)
+                                lastSubmittedScrobbleSongId = trackId
+                                ScrobbleManager.onTrackScrobbled(applicationContext, active, scrobbleTracker.trackStartedAtEpochSec)
                             }
                         }
                     }
-                } else {
-                    lastPos = 0L
                 }
-                delay(200)
             }
+        }
+
+        if (!isPlayingNow || !isPlayerPrepared) return
+
+        // 2. Nothing Glyph updates at <= 1 Hz, only when enabled and not in Android Auto
+        if (dev.azagra.music.BuildConfig.HAS_NOTHING_GLYPH && settingsManager.isNothingGlyphEnabled && !lastCarModeActive && duration > 0L) {
+            glyphJob = serviceScope.launch {
+                while (isActive) {
+                    val player = exoPlayer
+                    if (player == null || !player.isPlaying || lastCarModeActive || !settingsManager.isNothingGlyphEnabled) {
+                        nothingGlyphController?.onPlaybackPaused()
+                        break
+                    }
+                    val pos = player.currentPosition.coerceAtLeast(0L)
+                    val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: duration
+                    if (dur > 0L) {
+                        val progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                        nothingGlyphController?.updatePlayback(true, progress, settingsManager.nothingGlyphMode)
+                    }
+                    delay(1000L)
+                }
+            }
+        } else if (lastCarModeActive) {
+            nothingGlyphController?.onPlaybackPaused()
+        }
+
+        // 3. One-shot scheduled crossfade / automix trigger (only when enabled & not looping)
+        val isLooping = mp.repeatMode == Player.REPEAT_MODE_ONE || playbackManager.shouldLoopCurrentSong()
+        if (isLooping || isCrossfading || (!playbackManager.isCrossfade && !playbackManager.isAutomix)) {
+            return
+        }
+
+        val currentPos = mp.currentPosition.coerceAtLeast(0L)
+        val maxTriggerMs = if (settingsManager.isCrossfadeCustomDuration) {
+            settingsManager.crossfadeDurationSeconds * 1000L
+        } else {
+            12_000L
+        }
+        if (duration <= maxTriggerMs) return
+
+        val triggerPosMs = (duration - maxTriggerMs).coerceAtLeast(duration / 2L)
+        val speed = mp.playbackParameters.speed.coerceAtLeast(0.25f)
+        val delayMs = ((triggerPosMs - currentPos) / speed).toLong().coerceAtLeast(0L)
+
+        monitorJob = serviceScope.launch {
+            if (delayMs > 0L) delay(delayMs)
+            val player = exoPlayer ?: return@launch
+            if (!isPlayerPrepared || !player.isPlaying || isCrossfading) return@launch
+            val pm = PlaybackManager.getInstance(applicationContext)
+            if (player.repeatMode == Player.REPEAT_MODE_ONE || pm.shouldLoopCurrentSong()) return@launch
+            if (!pm.isCrossfade && !pm.isAutomix) return@launch
+
+            val posNow = player.currentPosition.coerceAtLeast(0L)
+            val durNow = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: duration
+            val remaining = (durNow - posNow).coerceIn(1L, maxTriggerMs)
+            val nextSong = pm.getNextSong() ?: return@launch
+            Log.d("MusicService", "Event-driven crossfade triggered with duration: $remaining ms")
+            performCrossfade(nextSong, remaining)
         }
     }
 
@@ -1999,6 +2095,7 @@ class MusicService : MediaLibraryService() {
 
                 updateProcessorTrackContext(secondaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(secondaryHiResDspProcessor, nextSong, allowRamp = false)
+                sec.setWakeMode(resolveWakeModeForSong(nextSong))
                 sec.volume = 0f
                 sec.setMediaItem(buildMediaItemForSong(nextSong))
                 sec.prepare()
@@ -2107,8 +2204,10 @@ class MusicService : MediaLibraryService() {
                 playbackManager.isTransitioning = false
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                exoPlayer?.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
+                startCrossfadeMonitor()
                 PlaybackManager.getInstance(applicationContext).updateCurrentSongState(nextSong)
                 syncGaplessNextTrack()
 
@@ -2417,6 +2516,7 @@ class MusicService : MediaLibraryService() {
 
         try {
             val pm = PlaybackManager.getInstance(applicationContext)
+            player.setWakeMode(resolveWakeModeForSong(song))
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = andPlay
@@ -2687,8 +2787,13 @@ class MusicService : MediaLibraryService() {
         nothingGlyphController?.release()
         nothingGlyphController = null
         pauseTimeoutJob?.cancel()
+        monitorJob?.cancel()
+        scrobbleJob?.cancel()
+        glyphJob?.cancel()
         runSafeUnit("MusicService", "stopPlayersOnDestroy") {
-            PlaybackManager.getInstance(applicationContext).savePlaybackState(wasPlaying = false)
+            val pm = PlaybackManager.getInstance(applicationContext)
+            pm.flushStatsNow()
+            pm.savePlaybackState(wasPlaying = false)
             exoPlayer?.volume = 0f
             secondaryPlayer?.volume = 0f
             exoPlayer?.stop()

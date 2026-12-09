@@ -793,6 +793,8 @@
     <string name="app_update_check_desc">Check GitHub Releases for a newer version</string>
     <string name="app_update_checking">Checking GitHub Releases…</string>
     <string name="app_update_up_to_date">You are already on the latest version</string>
+    <string name="widget_power_save_title">Widget power-save refresh (5 s)</string>
+    <string name="widget_power_save_desc">Refresh widget progress every 5 s instead of 1 s while screen is on</string>
     <string name="audio_smart_routing_title">Smart Output Profile Routing</string>
     <string name="audio_smart_routing_desc">Auto-tunes Direct DAC for USB/wired, Hi-Res A2DP safety for LDAC/LHDC Bluetooth, and Car Mode for Android Auto</string>
     <string name="audio_auto_car_eq_title">Auto Car EQ in Android Auto</string>
