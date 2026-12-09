@@ -228,6 +228,11 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         get() = prefs.getInt("remote_audio_cache_size_mb", 2048).coerceAtLeast(0)
         set(value) = prefs.edit { putInt("remote_audio_cache_size_mb", value.coerceAtLeast(0)) }
 
+    /** Opt-in: allow remote track prefetch on metered mobile networks or Data Saver. */
+    var allowPrefetchOnMetered: Boolean
+        get() = prefs.getBoolean("allow_prefetch_on_metered", false)
+        set(value) = prefs.edit { putBoolean("allow_prefetch_on_metered", value) }
+
     var isSleepTimerFadeOutEnabled: Boolean
         get() = prefs.getBoolean("sleep_timer_fade_out", true)
         set(value) = prefs.edit { putBoolean("sleep_timer_fade_out", value) }

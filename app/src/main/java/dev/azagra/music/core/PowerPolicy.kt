@@ -32,7 +32,13 @@ data class PowerPolicyState(
     val isCharging: Boolean = false,
     val batteryPercent: Int = 100,
     val isMeteredNetwork: Boolean = false,
+    val isDataSaverActive: Boolean = false,
 ) {
+    fun canPrefetchRemoteAudio(allowOnMeteredSetting: Boolean): Boolean {
+        if (isDataSaverActive && !allowOnMeteredSetting) return false
+        if (isMeteredNetwork && !allowOnMeteredSetting) return false
+        return true
+    }
     /**
      * Single source of truth for whether the audio [android.media.audiofx.Visualizer] may run.
      */
@@ -117,6 +123,9 @@ object PowerPolicy {
                 isCharging = charging,
                 batteryPercent = pct,
                 isMeteredNetwork = runCatching { connectivityManager?.isActiveNetworkMetered ?: false }.getOrDefault(false),
+                isDataSaverActive = runCatching {
+                    connectivityManager?.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+                }.getOrDefault(false),
             )
         }
 
@@ -170,17 +179,25 @@ object PowerPolicy {
             }
         }
 
-        // Metered network callback
+        // Metered network & Data Saver callback
         runCatching {
             connectivityManager?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
                     val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-                    _state.update { it.copy(isMeteredNetwork = metered) }
+                    val dataSaver = runCatching {
+                        connectivityManager.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+                    }.getOrDefault(false)
+                    _state.update { it.copy(isMeteredNetwork = metered, isDataSaverActive = dataSaver) }
                 }
 
                 override fun onLost(network: Network) {
                     _state.update {
-                        it.copy(isMeteredNetwork = runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(false))
+                        it.copy(
+                            isMeteredNetwork = runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(false),
+                            isDataSaverActive = runCatching {
+                                connectivityManager.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+                            }.getOrDefault(false),
+                        )
                     }
                 }
             })

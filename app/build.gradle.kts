@@ -164,6 +164,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer.smoothstreaming)
     implementation(libs.androidx.media3.exoplayer.midi)
     implementation(libs.androidx.media3.datasource)
+    implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.database)
     implementation(libs.androidx.media3.session)
     implementation(libs.nextlib.media3ext)

@@ -9,16 +9,19 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheEvictor
+import androidx.media3.datasource.cache.CacheKeyFactory
 import androidx.media3.datasource.cache.CacheSpan
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import dev.azagra.music.BuildConfig
+import dev.azagra.music.core.PowerPolicy
 import dev.azagra.music.security.NetworkSecurityHelper
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
@@ -147,15 +150,30 @@ object RemoteAudioCacheManager {
         }
     }
 
+    private val cacheKeyFactory = CacheKeyFactory { dataSpec ->
+        dataSpec.key?.takeIf { it.isNotBlank() }
+            ?: StableAudioCacheKey.buildStableCacheKey(dataSpec.uri.toString())
+    }
+
+    private fun buildOkHttpUpstreamFactory(): OkHttpDataSource.Factory =
+        OkHttpDataSource.Factory(SharedHttpClient.client)
+            .setUserAgent("Music/${BuildConfig.VERSION_NAME} (Android)")
+
+    fun cacheKeyForSong(song: Song): String =
+        StableAudioCacheKey.buildStableCacheKey(
+            url = song.uri.toString(),
+            providerId = song.providerId,
+            remoteId = song.remoteId,
+        )
+
     fun buildMediaSourceFactory(context: Context): MediaSource.Factory {
         val appContext = context.applicationContext
-        val httpUpstream = DefaultHttpDataSource.Factory()
-            .setUserAgent("Music/1.5 (Android)")
-            .setAllowCrossProtocolRedirects(true)
+        val httpUpstream = buildOkHttpUpstreamFactory()
         val localFactory = DefaultDataSource.Factory(appContext)
         val cache = getOrCreateCache(appContext)
         val remoteCacheFactory = CacheDataSource.Factory()
             .setCache(cache)
+            .setCacheKeyFactory(cacheKeyFactory)
             .setUpstreamDataSourceFactory(httpUpstream)
             .setCacheReadDataSourceFactory(DefaultDataSource.Factory(appContext))
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
@@ -173,30 +191,42 @@ object RemoteAudioCacheManager {
 
     fun prefetchSong(context: Context, song: Song) {
         val appContext = context.applicationContext
-        if (SettingsManager.getInstance(appContext).remoteAudioCacheSizeMb <= 0) return
+        val settings = SettingsManager.getInstance(appContext)
+        if (settings.remoteAudioCacheSizeMb <= 0) return
+        if (!PowerPolicy.state.value.canPrefetchRemoteAudio(settings.allowPrefetchOnMetered)) {
+            return
+        }
         val scheme = song.uri.scheme?.lowercase() ?: return
         if (scheme != "http" && scheme != "https") return
-        val keyUrl = song.uri.toString()
-        if (!NetworkSecurityHelper.isCleartextAllowedForUrl(keyUrl)) return
-        if (activePrefetches[keyUrl]?.isActive == true) return
+        val rawUrl = song.uri.toString()
+        if (!NetworkSecurityHelper.isCleartextAllowedForUrl(rawUrl)) return
 
-        activePrefetches[keyUrl] = cacheScope.launch {
+        val stableKey = cacheKeyForSong(song)
+        if (activePrefetches[stableKey]?.isActive == true) return
+
+        activePrefetches[stableKey] = cacheScope.launch {
             runCatching {
                 val cache = getOrCreateCache(appContext)
-                val httpUpstream = DefaultHttpDataSource.Factory()
-                    .setUserAgent("Music/1.5 (Android)")
-                    .setAllowCrossProtocolRedirects(true)
+                if (cache.getCachedSpans(stableKey).isNotEmpty()) {
+                    return@runCatching
+                }
+                val httpUpstream = buildOkHttpUpstreamFactory()
                 val cacheDs = CacheDataSource.Factory()
                     .setCache(cache)
+                    .setCacheKeyFactory(cacheKeyFactory)
                     .setUpstreamDataSourceFactory(httpUpstream)
                     .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
                     .createDataSource()
-                val writer = CacheWriter(cacheDs, DataSpec(song.uri), null, null)
+                val dataSpec = DataSpec.Builder()
+                    .setUri(song.uri)
+                    .setKey(stableKey)
+                    .build()
+                val writer = CacheWriter(cacheDs, dataSpec, null, null)
                 writer.cache()
             }.onFailure {
                 Log.d(TAG, "Prefetch skipped for ${song.title}: ${it.message}")
             }
-            activePrefetches.remove(keyUrl)
+            activePrefetches.remove(stableKey)
         }
     }
 

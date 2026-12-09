@@ -31,6 +31,7 @@ import android.content.ContentUris
 import android.os.Bundle
 import android.os.Environment
 import dev.azagra.music.data.MusicDatabase
+import dev.azagra.music.audio.AdaptiveLoadControlFactory
 import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.BalanceAudioProcessor
 import dev.azagra.music.audio.BluetoothAudioInspector
@@ -798,8 +799,15 @@ class MusicService : MediaLibraryService() {
         }.getOrDefault(C.AUDIO_SESSION_ID_UNSET)
 
         val mediaSourceFactory = RemoteAudioCacheManager.buildMediaSourceFactory(applicationContext)
+        val isLocalSource = resolveWakeModeForSong(activeSong) == C.WAKE_MODE_LOCAL
+        val loadControl = AdaptiveLoadControlFactory.build(
+            context = applicationContext,
+            isLocalSource = isLocalSource,
+            isCarMode = isCarUiMode(),
+        )
         return ExoPlayer.Builder(applicationContext)
             .setAudioAttributes(buildMedia3AudioAttributes(), false)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(mediaSourceFactory)
             .setRenderersFactory(factory)
             .setTrackSelector(trackSelector)
@@ -829,6 +837,10 @@ class MusicService : MediaLibraryService() {
         val builder = MediaItem.Builder()
             .setMediaId(song.id.toString())
             .setUri(targetUri)
+        val scheme = targetUri.scheme?.lowercase()
+        if (scheme == "http" || scheme == "https") {
+            builder.setCustomCacheKey(RemoteAudioCacheManager.cacheKeyForSong(song))
+        }
         if (song.cueStartMs != null) {
             val clipping = MediaItem.ClippingConfiguration.Builder()
                 .setStartPositionMs(song.cueStartMs.coerceAtLeast(0L))
@@ -1878,8 +1890,13 @@ class MusicService : MediaLibraryService() {
         restorePlayback(song, posMs, andPlay = wasPlaying)
     }
 
+    private var lastRemotePlaySongElapsedMs: Long = 0L
+    private var remotePrepareDebounceJob: Job? = null
+
     fun playSong(song: Song) {
         activeSong = song
+        remotePrepareDebounceJob?.cancel()
+        remotePrepareDebounceJob = null
         crossfadeJob?.cancel()
         crossfadeJob = null
         isNotificationDismissed = false
@@ -1919,12 +1936,32 @@ class MusicService : MediaLibraryService() {
             player.repeatMode = if (pm.shouldLoopCurrentSong()) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
             player.volume = currentTargetVolume()
             player.playWhenReady = true
-            player.setMediaItem(buildMediaItemForSong(song))
-            player.prepare()
-            syncGaplessNextTrack()
+            val scheme = song.uri.scheme?.lowercase()
+            val isRemote = scheme == "http" || scheme == "https"
+            val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            val isRapidRemoteSkip = isRemote && (nowElapsed - lastRemotePlaySongElapsedMs) < 350L
+            if (isRemote) {
+                lastRemotePlaySongElapsedMs = nowElapsed
+            }
 
-            // Start monitor regardless of metadata
-            startCrossfadeMonitor()
+            if (isRapidRemoteSkip) {
+                // Coalesce rapid remote skips (350 ms) so skipping 10 tracks opens 1 HTTP stream;
+                // normal playback and all local tracks prepare immediately with 0 ms delay.
+                player.stop()
+                remotePrepareDebounceJob = serviceScope.launch {
+                    delay(350L)
+                    if (activeSong?.id != song.id) return@launch
+                    player.setMediaItem(buildMediaItemForSong(song))
+                    player.prepare()
+                    syncGaplessNextTrack()
+                    startCrossfadeMonitor()
+                }
+            } else {
+                player.setMediaItem(buildMediaItemForSong(song))
+                player.prepare()
+                syncGaplessNextTrack()
+                startCrossfadeMonitor()
+            }
         } catch (e: Exception) {
             Log.e("MusicService", "Error configuring ExoPlayer in playSong", e)
             releasePrimaryPlayer()
@@ -2794,6 +2831,7 @@ class MusicService : MediaLibraryService() {
 
     override fun onDestroy() {
         routeReconfigureJob?.cancel()
+        remotePrepareDebounceJob?.cancel()
         LibraryCache.flushAllPendingWrites()
         activeSong = null
         becomingNoisyReceiver?.let { runCatching { unregisterReceiver(it) } }
