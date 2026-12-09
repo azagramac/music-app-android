@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.SizeF
@@ -44,15 +45,25 @@ object WidgetRenderer {
     private const val REQ_ADD_PLAYLIST = 1007
 
     /**
-     * Resolves the exact [WidgetVariant] for a single widget instance from its launcher size options.
+     * Resolves the exact [WidgetVariant] for a single widget instance from its launcher size options,
+     * using portrait dimensions (`MIN_WIDTH` x `MAX_HEIGHT`) in portrait orientation and
+     * landscape dimensions (`MAX_WIDTH` x `MIN_HEIGHT`) in landscape orientation.
      */
-    fun resolveVariant(options: Bundle?, settings: SettingsManager): WidgetVariant {
-        val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
-        val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
-        if (minW <= 0 || minH <= 0) return WidgetVariant.WIDE
+    fun resolveVariant(context: Context, options: Bundle?, settings: SettingsManager): WidgetVariant {
+        if (options == null) return WidgetVariant.WIDE
+        val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+        val minH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+
+        val widthDp = if (isLandscape) (if (maxW > 0) maxW else minW) else (if (minW > 0) minW else maxW)
+        val heightDp = if (isLandscape) (if (minH > 0) minH else maxH) else (if (maxH > 0) maxH else minH)
+
+        if (widthDp <= 0 || heightDp <= 0) return WidgetVariant.WIDE
         return WidgetLayoutSelector.select(
-            widthDp = minW.toFloat(),
-            heightDp = minH.toFloat(),
+            widthDp = widthDp.toFloat(),
+            heightDp = heightDp.toFloat(),
             smallShapeIsCircle = settings.widgetSmallShapeCircle,
         )
     }
@@ -67,7 +78,7 @@ object WidgetRenderer {
         snapshot: WidgetPlaybackSnapshot,
         settings: SettingsManager,
     ): RemoteViews {
-        val variant = resolveVariant(options, settings)
+        val variant = resolveVariant(context, options, settings)
         val palette = WidgetColors.resolve(context, settings)
         val useNativeSystemTokens = WidgetColors.canUseNativeSystemTokens(settings)
         return buildVariant(
@@ -90,7 +101,7 @@ object WidgetRenderer {
         snapshot: WidgetPlaybackSnapshot,
         settings: SettingsManager,
     ): RemoteViews {
-        val variant = resolveVariant(options, settings)
+        val variant = resolveVariant(context, options, settings)
         val palette = WidgetColors.resolve(context, settings)
         val hasSong = snapshot.song != null
         val isPlaying = snapshot.isPlaying && hasSong
