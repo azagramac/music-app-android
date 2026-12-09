@@ -49,8 +49,8 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 33
         targetSdk = 37
-        versionCode = 23
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.2.1"
+        versionCode = 24
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")

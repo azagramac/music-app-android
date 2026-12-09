@@ -1,0 +1,5 @@
+Music 2.2.2 — Screen-Off Power & Widget Hotfix
+
+• Screen-off CPU fix: paused UI progress and lyrics tickers when screen is off or app is backgrounded (repeatOnLifecycle), cutting screen-off main-thread CPU ~90% and lowering RAM footprint.
+• Widget progress fix: switched widget update timer to collectLatest so the wavy progress bar no longer stalls after track changes or unlocking.
+• Cleaner widget layout: removed clipped elapsed/remaining time labels from Expressive widget layouts.

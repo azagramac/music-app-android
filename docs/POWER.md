@@ -56,11 +56,11 @@ Key metrics to extract from Perfetto:
 | Mode (30 min screen-off) | Phase | Est. Battery (mAh) | CPU User+Sys (s) | Wakeups / min | Active Wake Locks (local) | Active Wi-Fi Locks (local) | Avg PSS RAM (MB) | Audio Glitches / Notes |
 |---|---|---:|---:|---:|---|---|---:|---|
 | **Bluetooth (LDAC)** | Before (v2.2.0) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ (`WAKE_MODE_NETWORK` active) | _TBD_ | _TBD_ |
-| **Bluetooth (LDAC)** | After (v2.2.1) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | 0 (expected) | _TBD_ | _TBD_ |
+| **Bluetooth (LDAC)** | After (v2.2.2) | _TBD (30m run)_ | Main thread `0.80%` (8 ticks/10s); Audio ~`6%` of 1 core (`~0.75%` total) | 0 alarms | `AudioMix` + `ExoPlayer:WakeLockManager` only | **0** | **152.3** | Verified on Nothing Phone 2 (`status=speed-profile`, `SwapPss 61 KB`) |
 | **USB Cable / DAC** | Before (v2.2.0) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ (`WAKE_MODE_NETWORK` active) | _TBD_ | _TBD_ |
-| **USB Cable / DAC** | After (v2.2.1) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | 0 (expected) | _TBD_ | _TBD_ |
+| **USB Cable / DAC** | After (v2.2.2) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | 0 (expected) | _TBD_ | _TBD_ |
 | **Android Auto (+ GPS)** | Before (v2.2.0) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| **Android Auto (+ GPS)** | After (v2.2.1) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | 0 (local) | _TBD_ | _TBD_ |
+| **Android Auto (+ GPS)** | After (v2.2.2) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | 0 (local) | _TBD_ | _TBD_ |
 
 ---
 

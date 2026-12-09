@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -288,15 +289,17 @@ internal class PlaybackNotificationController(
     fun startWidgetUpdateTimer() {
         widgetUpdateJob?.cancel()
         widgetUpdateJob = serviceScope.launch {
-            PowerPolicy.state.collect { policy ->
+            PowerPolicy.state.collectLatest { policy ->
                 val intervalMs = policy.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
                 if (intervalMs <= 0L) {
-                    return@collect
+                    return@collectLatest
                 }
-                while (isActive && isPlaying()) {
+                while (isActive) {
                     val currentInterval = PowerPolicy.state.value.widgetUpdateIntervalMs(getSettings().widgetPowerSaveInterval)
                     if (currentInterval <= 0L) break
-                    updateWidget()
+                    if (isPlaying()) {
+                        updateWidget()
+                    }
                     delay(currentInterval)
                 }
             }

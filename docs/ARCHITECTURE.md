@@ -1,6 +1,6 @@
 # Architecture Music
 
-This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.2.1`, `versionCode = 23`).
+This document describes the overall architecture, package structure, state management, persistence layer, manifest components, dependency stack, and design decisions of **Music** (`v2.2.2`, `versionCode = 24`).
 
 ---
 
