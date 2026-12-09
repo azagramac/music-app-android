@@ -227,7 +227,7 @@ fun DiscreteStepSlider(
                 start = Offset(left, cy),
                 end = Offset(right, cy),
                 strokeWidth = 3.dp.toPx(),
-                cap = StrokeCap.ROUND,
+                cap = StrokeCap.Round,
             )
             // Active track
             if (clampedIndex > 0) {
@@ -236,7 +236,7 @@ fun DiscreteStepSlider(
                     start = Offset(left, cy),
                     end = Offset(selectedX, cy),
                     strokeWidth = 3.5.dp.toPx(),
-                    cap = StrokeCap.ROUND,
+                    cap = StrokeCap.Round,
                 )
             }
             // Step dots

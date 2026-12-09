@@ -157,7 +157,7 @@ fun RotaryEffectDialCard(
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
-                        style = Stroke(width = strokePx, cap = StrokeCap.ROUND),
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round),
                     )
 
                     val clamped = fraction.coerceIn(0f, 1f)
@@ -172,7 +172,7 @@ fun RotaryEffectDialCard(
                                 useCenter = false,
                                 topLeft = topLeft,
                                 size = arcSize,
-                                style = Stroke(width = activeStrokePx, cap = StrokeCap.ROUND),
+                                style = Stroke(width = activeStrokePx, cap = StrokeCap.Round),
                             )
                         }
                     } else if (clamped > 0.005f) {
@@ -183,7 +183,7 @@ fun RotaryEffectDialCard(
                             useCenter = false,
                             topLeft = topLeft,
                             size = arcSize,
-                            style = Stroke(width = activeStrokePx, cap = StrokeCap.ROUND),
+                            style = Stroke(width = activeStrokePx, cap = StrokeCap.Round),
                         )
                     }
 

@@ -141,7 +141,7 @@ fun EqSplineCurveSlider(
                             latestOnDragFinished?.invoke()
                         },
                         onDoubleTap = { offset ->
-                            if (!latestEnabled) return@detectDoubleTap
+                            if (!latestEnabled) return@detectTapGestures
                             val band = EqMathUtils.xToBandIndex(offset.x, leftX, rightX, latestGains.size)
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             latestOnBandChange(band, 0f)
