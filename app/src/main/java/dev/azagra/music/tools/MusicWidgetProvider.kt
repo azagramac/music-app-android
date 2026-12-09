@@ -291,28 +291,49 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val isPlaying = playbackManager.isPlaying
             val settingsManager = SettingsManager.getInstance(context)
 
-            if (settingsManager.widgetStyle == 0) {
-                val roundedArt = currentSong?.let { song ->
-                    fetchAlbumArt(context, song)?.let { getRoundedCornerBitmap(it, 28) }
-                }
-                val phaseRad = if (isPlaying) {
-                    ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
-                } else {
-                    0f
-                }
-                val snapshot = WidgetPlaybackSnapshot(
-                    song = currentSong,
-                    isPlaying = isPlaying,
-                    positionMs = playbackManager.currentPosition().toLong(),
-                    durationMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
-                    outputIconRes = getOutputIconRes(context),
-                    albumArt = roundedArt,
-                    wavePhaseRad = phaseRad,
-                )
-                val responsiveViews = WidgetRenderer.buildExpressiveRemoteViews(context, snapshot, settingsManager)
-                appWidgetManager.updateAppWidget(appWidgetId, responsiveViews)
-                return
+            val roundedArt = currentSong?.let { song ->
+                fetchAlbumArt(context, song)?.let { getRoundedCornerBitmap(it, 28) }
             }
+            val phaseRad = if (isPlaying) {
+                ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
+            } else {
+                0f
+            }
+            val snapshot = WidgetPlaybackSnapshot(
+                song = currentSong,
+                isPlaying = isPlaying,
+                positionMs = playbackManager.currentPosition().toLong(),
+                durationMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
+                outputIconRes = getOutputIconRes(context),
+                albumArt = roundedArt,
+                wavePhaseRad = phaseRad,
+            )
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val expressiveViews = WidgetRenderer.buildExpressiveRemoteViewsForInstance(
+                context = context,
+                options = options,
+                snapshot = snapshot,
+                settings = settingsManager,
+            )
+            appWidgetManager.updateAppWidget(appWidgetId, expressiveViews)
+        }
+
+        suspend fun updateClassicAppWidget(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
+        ) {
+            val playbackManager = PlaybackManager.getInstance(context)
+            if (playbackManager.currentSong == null && !playbackManager.stateRestored) {
+                try {
+                    playbackManager.restorePlaybackState()
+                } catch (e: Exception) {
+                    android.util.Log.e("MusicWidget", "Failed to restore playback state: ${e.message}", e)
+                }
+            }
+            val currentSong = playbackManager.currentSong
+            val isPlaying = playbackManager.isPlaying
+            val settingsManager = SettingsManager.getInstance(context)
 
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             val layoutResId = getWidgetLayoutResId(context, options)
@@ -387,10 +408,15 @@ class MusicWidgetProvider : AppWidgetProvider() {
         }
 
         fun requestWidgetUpdate(context: Context) {
-            val broadcastIntent = Intent("dev.azagra.music.WIDGET_UPDATE").apply {
+            val expressiveIntent = Intent("dev.azagra.music.WIDGET_UPDATE").apply {
                 component = ComponentName(context, MusicWidgetProvider::class.java)
             }
-            context.sendBroadcast(broadcastIntent)
+            context.sendBroadcast(expressiveIntent)
+
+            val classicIntent = Intent("dev.azagra.music.WIDGET_UPDATE").apply {
+                component = ComponentName(context, dev.azagra.music.widget.ClassicMusicWidgetProvider::class.java)
+            }
+            context.sendBroadcast(classicIntent)
         }
 
         fun getServicePendingIntent(

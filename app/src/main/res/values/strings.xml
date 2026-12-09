@@ -903,6 +903,10 @@
     <string name="widget_style_section">Widget Style</string>
     <string name="widget_style_expressive">Expressive (M3)</string>
     <string name="widget_style_classic">Classic</string>
+    <string name="widget_label_expressive">Music · Expressive</string>
+    <string name="widget_label_classic">Music · Classic</string>
+    <string name="widget_add_to_home">Add to Home Screen</string>
+    <string name="widget_add_to_home_unsupported">Add the widget from your launcher\'s widget picker</string>
     <string name="widget_small_shape_title">Compact Shape (2×2)</string>
     <string name="widget_small_shape_circle">Circle</string>
     <string name="widget_small_shape_rounded">Rounded</string>

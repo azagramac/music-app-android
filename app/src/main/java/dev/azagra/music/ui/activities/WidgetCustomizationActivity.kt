@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Check
@@ -546,6 +547,38 @@ fun WidgetCustomizationScreen(
                     label = { Text(stringResource(R.string.widget_style_classic)) },
                     modifier = Modifier.weight(1f),
                 )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            FilledTonalButton(
+                onClick = {
+                    val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)
+                    val provider = if (widgetStyle == 0) {
+                        android.content.ComponentName(context, MusicWidgetProvider::class.java)
+                    } else {
+                        android.content.ComponentName(context, dev.azagra.music.widget.ClassicMusicWidgetProvider::class.java)
+                    }
+                    if (appWidgetManager.isRequestPinAppWidgetSupported) {
+                        appWidgetManager.requestPinAppWidget(provider, null, null)
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.widget_add_to_home_unsupported),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AddToHomeScreen,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.widget_add_to_home))
             }
 
             Spacer(modifier = Modifier.height(12.dp))

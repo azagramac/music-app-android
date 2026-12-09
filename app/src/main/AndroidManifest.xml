@@ -312,6 +312,7 @@
 
         <receiver
             android:name=".tools.MusicWidgetProvider"
+            android:label="@string/widget_label_expressive"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -320,6 +321,19 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/music_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ClassicMusicWidgetProvider"
+            android:label="@string/widget_label_classic"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="dev.azagra.music.WIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/music_widget_classic_info" />
         </receiver>
 
         <service

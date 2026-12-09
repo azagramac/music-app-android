@@ -1,10 +1,12 @@
 package dev.azagra.music.widget
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -40,6 +42,126 @@ object WidgetRenderer {
     private const val REQ_FAVORITE = 1005
     private const val REQ_OUTPUT = 1006
     private const val REQ_ADD_PLAYLIST = 1007
+
+    /**
+     * Resolves the exact [WidgetVariant] for a single widget instance from its launcher size options.
+     */
+    fun resolveVariant(options: Bundle?, settings: SettingsManager): WidgetVariant {
+        val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+        val minH = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+        if (minW <= 0 || minH <= 0) return WidgetVariant.WIDE
+        return WidgetLayoutSelector.select(
+            widthDp = minW.toFloat(),
+            heightDp = minH.toFloat(),
+            smallShapeIsCircle = settings.widgetSmallShapeCircle,
+        )
+    }
+
+    /**
+     * Builds a single-variant full [RemoteViews] tailored to one widget instance's actual size,
+     * avoiding 6x Binder payload bloat from multi-size RemoteViews maps on every update.
+     */
+    fun buildExpressiveRemoteViewsForInstance(
+        context: Context,
+        options: Bundle?,
+        snapshot: WidgetPlaybackSnapshot,
+        settings: SettingsManager,
+    ): RemoteViews {
+        val variant = resolveVariant(options, settings)
+        val palette = WidgetColors.resolve(context, settings)
+        val useNativeSystemTokens = WidgetColors.canUseNativeSystemTokens(settings)
+        return buildVariant(
+            context = context,
+            variant = variant,
+            snapshot = snapshot,
+            settings = settings,
+            palette = palette,
+            useNativeSystemTokens = useNativeSystemTokens,
+        )
+    }
+
+    /**
+     * Builds a lightweight partial [RemoteViews] containing ONLY the wavy progress bar bitmap
+     * for [AppWidgetManager.partiallyUpdateAppWidget] during active playback ticks (~15 KB vs full card).
+     */
+    fun buildProgressOnlyRemoteViews(
+        context: Context,
+        options: Bundle?,
+        snapshot: WidgetPlaybackSnapshot,
+        settings: SettingsManager,
+    ): RemoteViews {
+        val variant = resolveVariant(options, settings)
+        val palette = WidgetColors.resolve(context, settings)
+        val hasSong = snapshot.song != null
+        val isPlaying = snapshot.isPlaying && hasSong
+        val progressFraction = if (hasSong) snapshot.progressFraction else 0f
+        val phase = if (isPlaying) snapshot.wavePhaseRad else 0f
+        val views = RemoteViews(context.packageName, layoutResFor(variant))
+        views.setImageViewBitmap(
+            R.id.widget_progress_image,
+            renderProgressBitmap(variant, progressFraction, isPlaying, phase, palette),
+        )
+        return views
+    }
+
+    private fun layoutResFor(variant: WidgetVariant): Int = when (variant) {
+        WidgetVariant.WIDE -> R.layout.music_widget_expressive_wide
+        WidgetVariant.LARGE -> R.layout.music_widget_expressive_large
+        WidgetVariant.SQUARE -> R.layout.music_widget_expressive_square
+        WidgetVariant.CIRCLE -> R.layout.music_widget_expressive_circle
+        WidgetVariant.TALL -> R.layout.music_widget_expressive_tall
+        WidgetVariant.STRIP -> R.layout.music_widget_expressive_strip
+    }
+
+    private fun renderProgressBitmap(
+        variant: WidgetVariant,
+        progressFraction: Float,
+        isPlaying: Boolean,
+        phase: Float,
+        palette: WidgetPalette,
+    ): Bitmap = when (variant) {
+        WidgetVariant.CIRCLE -> WidgetProgressRenderer.drawArcWavyProgress(
+            sizePx = 320,
+            progressFraction = progressFraction,
+            activeColor = palette.progressActive,
+            trackColor = palette.progressTrack,
+            isPlaying = isPlaying,
+            phaseRad = phase,
+        )
+        WidgetVariant.STRIP -> WidgetProgressRenderer.drawLinearWavyProgress(
+            widthPx = 320,
+            heightPx = 18,
+            progressFraction = progressFraction,
+            activeColor = palette.progressActive,
+            trackColor = palette.progressTrack,
+            isPlaying = isPlaying,
+            wavelengthPx = 28f,
+            amplitudePx = 3.5f,
+            phaseRad = phase,
+        )
+        WidgetVariant.SQUARE -> WidgetProgressRenderer.drawLinearWavyProgress(
+            widthPx = 200,
+            heightPx = 28,
+            progressFraction = progressFraction,
+            activeColor = palette.progressActive,
+            trackColor = palette.progressTrack,
+            isPlaying = isPlaying,
+            wavelengthPx = 30f,
+            amplitudePx = 5.0f,
+            phaseRad = phase,
+        )
+        WidgetVariant.WIDE, WidgetVariant.LARGE, WidgetVariant.TALL -> WidgetProgressRenderer.drawLinearWavyProgress(
+            widthPx = 320,
+            heightPx = 30,
+            progressFraction = progressFraction,
+            activeColor = palette.progressActive,
+            trackColor = palette.progressTrack,
+            isPlaying = isPlaying,
+            wavelengthPx = 36f,
+            amplitudePx = 5.5f,
+            phaseRad = phase,
+        )
+    }
 
     fun buildExpressiveRemoteViews(
         context: Context,
@@ -80,14 +202,7 @@ object WidgetRenderer {
         palette: WidgetPalette,
         useNativeSystemTokens: Boolean,
     ): RemoteViews {
-        val layoutRes = when (variant) {
-            WidgetVariant.WIDE -> R.layout.music_widget_expressive_wide
-            WidgetVariant.LARGE -> R.layout.music_widget_expressive_large
-            WidgetVariant.SQUARE -> R.layout.music_widget_expressive_square
-            WidgetVariant.CIRCLE -> R.layout.music_widget_expressive_circle
-            WidgetVariant.TALL -> R.layout.music_widget_expressive_tall
-            WidgetVariant.STRIP -> R.layout.music_widget_expressive_strip
-        }
+        val layoutRes = layoutResFor(variant)
 
         val views = RemoteViews(context.packageName, layoutRes)
         val song = snapshot.song
@@ -151,49 +266,7 @@ object WidgetRenderer {
         // 5. Animated wavy progress bar (linear or arc)
         val progressFraction = if (hasSong) snapshot.progressFraction else 0f
         val phase = if (isPlaying) snapshot.wavePhaseRad else 0f
-        val progressBitmap = when (variant) {
-            WidgetVariant.CIRCLE -> WidgetProgressRenderer.drawArcWavyProgress(
-                sizePx = 320,
-                progressFraction = progressFraction,
-                activeColor = palette.progressActive,
-                trackColor = palette.progressTrack,
-                isPlaying = isPlaying,
-                phaseRad = phase,
-            )
-            WidgetVariant.STRIP -> WidgetProgressRenderer.drawLinearWavyProgress(
-                widthPx = 320,
-                heightPx = 18,
-                progressFraction = progressFraction,
-                activeColor = palette.progressActive,
-                trackColor = palette.progressTrack,
-                isPlaying = isPlaying,
-                wavelengthPx = 28f,
-                amplitudePx = 3.5f,
-                phaseRad = phase,
-            )
-            WidgetVariant.SQUARE -> WidgetProgressRenderer.drawLinearWavyProgress(
-                widthPx = 200,
-                heightPx = 28,
-                progressFraction = progressFraction,
-                activeColor = palette.progressActive,
-                trackColor = palette.progressTrack,
-                isPlaying = isPlaying,
-                wavelengthPx = 30f,
-                amplitudePx = 5.0f,
-                phaseRad = phase,
-            )
-            WidgetVariant.WIDE, WidgetVariant.LARGE, WidgetVariant.TALL -> WidgetProgressRenderer.drawLinearWavyProgress(
-                widthPx = 320,
-                heightPx = 30,
-                progressFraction = progressFraction,
-                activeColor = palette.progressActive,
-                trackColor = palette.progressTrack,
-                isPlaying = isPlaying,
-                wavelengthPx = 36f,
-                amplitudePx = 5.5f,
-                phaseRad = phase,
-            )
-        }
+        val progressBitmap = renderProgressBitmap(variant, progressFraction, isPlaying, phase, palette)
         views.setImageViewBitmap(R.id.widget_progress_image, progressBitmap)
 
         // 6. Secondary actions: Add to Playlist & Favorite (WIDE, LARGE & TALL)

@@ -904,6 +904,10 @@
     <string name="widget_style_section">Estilo del widget</string>
     <string name="widget_style_expressive">Expresivo (M3)</string>
     <string name="widget_style_classic">Clásico</string>
+    <string name="widget_label_expressive">Music · Expresivo</string>
+    <string name="widget_label_classic">Music · Clásico</string>
+    <string name="widget_add_to_home">Añadir al escritorio</string>
+    <string name="widget_add_to_home_unsupported">Añade el widget desde el selector de widgets del escritorio</string>
     <string name="widget_small_shape_title">Forma en tamaño pequeño (2×2)</string>
     <string name="widget_small_shape_circle">Círculo</string>
     <string name="widget_small_shape_rounded">Redondeado</string>
