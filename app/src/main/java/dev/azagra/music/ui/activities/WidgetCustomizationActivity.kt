@@ -551,6 +551,7 @@ fun WidgetCustomizationScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
+            val addToHomeUnsupportedMsg = stringResource(R.string.widget_add_to_home_unsupported)
             FilledTonalButton(
                 onClick = {
                     val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context)
@@ -564,7 +565,7 @@ fun WidgetCustomizationScreen(
                     } else {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.widget_add_to_home_unsupported),
+                            addToHomeUnsupportedMsg,
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     }
