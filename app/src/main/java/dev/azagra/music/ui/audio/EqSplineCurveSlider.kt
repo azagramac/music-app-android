@@ -39,16 +39,28 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
 /**
- * Shared audiophile accent tokens (Hi-Res gold matching the track badge in PlayerComponents.kt).
+ * Shared audiophile accent tokens:
+ * - Hi-Res gold matching the track badge in PlayerComponents.kt
+ * - Ear BT blue (#4285F4)
+ * - Android Auto green (#A4C639)
  */
 object EqThemeTokens {
     val HiResGoldDark = Color(0xFFFFC107)
     val HiResGoldLight = Color(0xFFB27900)
     val HiResGoldBorderStart = Color(0xFFFFD54F)
     val HiResGoldBorderEnd = Color(0xFFFFA000)
+    val EarBtBlue = Color(0xFF4285F4)
+    val AndroidAutoGreen = Color(0xFFA4C639)
 
     fun hiResAccent(isDarkTheme: Boolean): Color =
         if (isDarkTheme) HiResGoldDark else HiResGoldLight
+
+    fun presetAccent(presetId: String?, isDarkTheme: Boolean, fallback: Color): Color = when (presetId) {
+        dev.azagra.music.audio.ParametricEqPresets.ID_EAR_BT -> EarBtBlue
+        dev.azagra.music.audio.ParametricEqPresets.ID_HI_RES -> hiResAccent(isDarkTheme)
+        dev.azagra.music.audio.ParametricEqPresets.ID_ANDROID_AUTO -> AndroidAutoGreen
+        else -> fallback
+    }
 }
 
 /**

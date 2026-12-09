@@ -119,10 +119,20 @@ fun HeroEqualizerCard(
     val autoCarOverrideActive = engineMode == EqEngineMode.DSP_64BIT && isCarModeActive && isAutoCarEqEnabled
     val effectivePresetId = if (autoCarOverrideActive) ParametricEqPresets.ID_ANDROID_AUTO else floatPresetId
     val matchedFloatPreset = ParametricEqPresets.PRESETS.firstOrNull { it.id == effectivePresetId }
-    val isHiResSelected = engineMode == EqEngineMode.DSP_64BIT && matchedFloatPreset?.isHiResHighlight == true
+    val hasProfileAccent = engineMode == EqEngineMode.DSP_64BIT &&
+        effectivePresetId in setOf(
+            ParametricEqPresets.ID_EAR_BT,
+            ParametricEqPresets.ID_HI_RES,
+            ParametricEqPresets.ID_ANDROID_AUTO,
+        )
 
-    val hiResGold = EqThemeTokens.hiResAccent(isDarkTheme)
-    val cardAccent = if (isHiResSelected) hiResGold else dynamicAccent
+    val cardAccent = if (engineMode == EqEngineMode.DSP_64BIT) {
+        EqThemeTokens.presetAccent(effectivePresetId, isDarkTheme, dynamicAccent)
+    } else {
+        dynamicAccent
+    }
+    val useDarkThumbOnAccent = engineMode == EqEngineMode.DSP_64BIT &&
+        (effectivePresetId == ParametricEqPresets.ID_HI_RES || effectivePresetId == ParametricEqPresets.ID_ANDROID_AUTO)
 
     val cardBg = if (hasBlur && hasSong) {
         if (isDarkTheme) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.16f)
@@ -134,8 +144,8 @@ fun HeroEqualizerCard(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val cardBorder = if (isHiResSelected) {
-        BorderStroke(1.dp, hiResGold.copy(alpha = 0.50f))
+    val cardBorder = if (hasProfileAccent) {
+        BorderStroke(1.dp, cardAccent.copy(alpha = 0.50f))
     } else if (hasBlur && hasSong) {
         BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
     } else {
@@ -211,7 +221,7 @@ fun HeroEqualizerCard(
                             }
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = if (isHiResSelected) Color.Black else MaterialTheme.colorScheme.onPrimary,
+                            checkedThumbColor = if (useDarkThumbOnAccent) Color.Black else MaterialTheme.colorScheme.onPrimary,
                             checkedTrackColor = cardAccent,
                         ),
                     )
@@ -291,28 +301,18 @@ fun HeroEqualizerCard(
                         singleLine = true,
                         enabled = false,
                         label = { Text(stringResource(R.string.hires_dsp_presets)) },
-                        leadingIcon = if (isHiResSelected) {
-                            {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(hiResGold),
-                                )
-                            }
-                        } else null,
                         trailingIcon = {
                             Icon(
                                 imageVector = if (presetMenuExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                tint = if (canSelectPreset) (if (isHiResSelected) hiResGold else textSecondaryColor) else textSecondaryColor.copy(alpha = 0.4f),
+                                tint = if (canSelectPreset) (if (hasProfileAccent) cardAccent else textSecondaryColor) else textSecondaryColor.copy(alpha = 0.4f),
                             )
                         },
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            disabledTextColor = if (canSelectPreset) (if (isHiResSelected) hiResGold else textColor) else textColor.copy(alpha = 0.55f),
-                            disabledBorderColor = if (canSelectPreset) (if (isHiResSelected) hiResGold.copy(alpha = 0.6f) else textSecondaryColor.copy(alpha = 0.35f)) else textSecondaryColor.copy(alpha = 0.22f),
-                            disabledLabelColor = if (isHiResSelected) hiResGold else textSecondaryColor,
+                            disabledTextColor = if (canSelectPreset) (if (hasProfileAccent) cardAccent else textColor) else textColor.copy(alpha = 0.55f),
+                            disabledBorderColor = if (canSelectPreset) (if (hasProfileAccent) cardAccent.copy(alpha = 0.6f) else textSecondaryColor.copy(alpha = 0.35f)) else textSecondaryColor.copy(alpha = 0.22f),
+                            disabledLabelColor = if (hasProfileAccent) cardAccent else textSecondaryColor,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -326,33 +326,27 @@ fun HeroEqualizerCard(
                     ) {
                         if (engineMode == EqEngineMode.DSP_64BIT) {
                             ParametricEqPresets.PRESETS.forEach { preset ->
-                                val isPresetHiRes = preset.isHiResHighlight
+                                val presetColor = EqThemeTokens.presetAccent(
+                                    presetId = preset.id,
+                                    isDarkTheme = isDarkTheme,
+                                    fallback = MaterialTheme.colorScheme.onSurface,
+                                )
+                                val isColoredPreset = preset.id != ParametricEqPresets.ID_FLAT
                                 val isSelected = preset.id == effectivePresetId
                                 DropdownMenuItem(
                                     text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (isPresetHiRes) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(9.dp)
-                                                        .clip(CircleShape)
-                                                        .background(hiResGold),
-                                                )
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                            }
-                                            Text(
-                                                text = preset.name,
-                                                color = if (isPresetHiRes) hiResGold else MaterialTheme.colorScheme.onSurface,
-                                                fontWeight = if (isSelected || isPresetHiRes) FontWeight.Bold else FontWeight.Normal,
-                                            )
-                                        }
+                                        Text(
+                                            text = preset.name,
+                                            color = if (isColoredPreset) presetColor else MaterialTheme.colorScheme.onSurface,
+                                            fontWeight = if (isSelected || isColoredPreset) FontWeight.Bold else FontWeight.Normal,
+                                        )
                                     },
                                     trailingIcon = if (isSelected) {
                                         {
                                             Icon(
                                                 imageVector = Icons.Default.Check,
                                                 contentDescription = null,
-                                                tint = if (isPresetHiRes) hiResGold else dynamicAccent,
+                                                tint = if (isColoredPreset) presetColor else dynamicAccent,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }
@@ -527,11 +521,14 @@ fun ActiveAudioRouteBanner(
     modifier: Modifier = Modifier,
 ) {
     val autoCarActive = isCarModeActive && isAutoCarEqEnabled
-    val activePreset = ParametricEqPresets.PRESETS.firstOrNull {
-        it.id == if (autoCarActive) ParametricEqPresets.ID_ANDROID_AUTO else floatPresetId
-    }
+    val effectiveId = if (autoCarActive) ParametricEqPresets.ID_ANDROID_AUTO else floatPresetId
+    val activePreset = ParametricEqPresets.PRESETS.firstOrNull { it.id == effectiveId }
     val isHiRes = activePreset?.isHiResHighlight == true && (floatEqEnabled || autoCarActive)
-    val accent = if (isHiRes) EqThemeTokens.hiResAccent(isDarkTheme) else dynamicAccent
+    val accent = if (floatEqEnabled || autoCarActive) {
+        EqThemeTokens.presetAccent(effectiveId, isDarkTheme, dynamicAccent)
+    } else {
+        dynamicAccent
+    }
 
     val icon = when {
         isCarModeActive -> Icons.Default.DirectionsCar
