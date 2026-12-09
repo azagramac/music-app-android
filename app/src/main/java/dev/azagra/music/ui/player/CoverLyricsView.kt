@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -103,11 +106,18 @@ fun CoverLyricsView(
     val rawLyrics = playbackManager.currentLyrics
     val lyricsLines = remember(rawLyrics, song.id) { parseLyrics(rawLyrics) }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isPlaying = playbackManager.isPlaying
     var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
-    LaunchedEffect(song.id, playbackManager.isPlaying) {
-        while (true) {
-            currentProgress = playbackManager.getProgress()
-            delay(50)
+    LaunchedEffect(song.id, isPlaying, lifecycleOwner) {
+        currentProgress = playbackManager.getProgress()
+        if (isPlaying) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    currentProgress = playbackManager.getProgress()
+                    delay(50)
+                }
+            }
         }
     }
     val currentPositionMs = (song.duration * currentProgress).toLong()

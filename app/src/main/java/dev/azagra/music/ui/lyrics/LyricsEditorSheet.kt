@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -178,13 +181,19 @@ fun LyricsEditorSheet(
         return sb.toString().trim()
     }
 
-    // Playback progress ticker for live sync
+    // Playback progress ticker for live sync (only while visible, on sync tab, and playing)
+    val lifecycleOwner = LocalLifecycleOwner.current
     var currentProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
     val isPlaying = playbackManager.isPlaying
-    LaunchedEffect(selectedTab) {
-        while (selectedTab == 1) {
-            currentProgress = playbackManager.getProgress()
-            delay(50)
+    LaunchedEffect(selectedTab, isPlaying, lifecycleOwner) {
+        currentProgress = playbackManager.getProgress()
+        if (selectedTab == 1 && isPlaying) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (selectedTab == 1) {
+                    currentProgress = playbackManager.getProgress()
+                    delay(50)
+                }
+            }
         }
     }
 
