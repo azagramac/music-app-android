@@ -939,4 +939,16 @@
     <string name="widget_override_play">Botón play</string>
     <string name="widget_override_output">Salida</string>
     <string name="widget_override_accent">Acento</string>
+    <!-- Unified Equalizer v2.3.0 -->
+    <string name="eq_menu_more">Más opciones del ecualizador</string>
+    <string name="eq_mode_64bit">DSP 64-bit (10 bandas)</string>
+    <string name="eq_mode_5band">EQ del sistema (5 bandas)</string>
+    <string name="eq_badge_64bit">64-bit · 10 bandas</string>
+    <string name="eq_badge_5band">Sistema 5 bandas</string>
+    <string name="eq_badge_auto_car">Auto · Android Auto</string>
+    <string name="eq_preset_custom">Personalizado</string>
+    <string name="eq_crossfeed_short">Crossfeed</string>
+    <string name="eq_crossfeed_car_short">Crossfeed · Auto desact.</string>
+    <string name="eq_route_banner_car_auto">Android Auto conectado · Perfil Android Auto aplicado automáticamente</string>
+    <string name="eq_route_banner_bitperfect">Salida directa · Bypass Bit-Perfect</string>
 </resources>

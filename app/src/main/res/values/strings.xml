@@ -938,4 +938,16 @@
     <string name="widget_override_play">Play button</string>
     <string name="widget_override_output">Output</string>
     <string name="widget_override_accent">Accent</string>
+    <!-- Unified Equalizer v2.3.0 -->
+    <string name="eq_menu_more">More equalizer options</string>
+    <string name="eq_mode_64bit">64-bit DSP (10-Band)</string>
+    <string name="eq_mode_5band">System EQ (5-Band)</string>
+    <string name="eq_badge_64bit">64-bit · 10-Band</string>
+    <string name="eq_badge_5band">5-Band System</string>
+    <string name="eq_badge_auto_car">Auto · Android Auto</string>
+    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_crossfeed_short">Crossfeed</string>
+    <string name="eq_crossfeed_car_short">Crossfeed · Auto off</string>
+    <string name="eq_route_banner_car_auto">Android Auto connected · Auto-applied Android Auto profile</string>
+    <string name="eq_route_banner_bitperfect">Direct output · Bit-Perfect Bypass</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dangerous
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -53,6 +54,9 @@ import dev.azagra.music.audio.ParametricEqPresets
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
+import dev.azagra.music.ui.audio.ActiveAudioRouteBanner
+import dev.azagra.music.ui.audio.EqEngineMode
+import dev.azagra.music.ui.audio.HeroEqualizerCard
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.BouncySwitch
 import dev.azagra.music.ui.components.rememberBlurSheetColors
@@ -160,6 +164,16 @@ fun EqualizerScreen(onBack: () -> Unit) {
     var showSaveDialog by remember { mutableStateOf(false) }
     var showVolumeBoostDialog by remember { mutableStateOf(false) }
     var saveDialogName by remember { mutableStateOf("") }
+    var showOverflowMenu by remember { mutableStateOf(false) }
+    var eqEngineMode by remember {
+        mutableStateOf(
+            if (!playbackManager.isFloatEqEnabled && playbackManager.isEqEnabled) {
+                EqEngineMode.SYSTEM_5BAND
+            } else {
+                EqEngineMode.DSP_64BIT
+            }
+        )
+    }
     val isEnabled = playbackManager.isEqEnabled
     val activePreset = playbackManager.activeEqPresetName
     val isCustom = playbackManager.isCustomPreset(activePreset)
@@ -251,7 +265,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                 LargeTopAppBar(
                     title = {
                         Text(
-                            "EQ",
+                            stringResource(R.string.section_equalizer),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineLarge,
                             color = if (hasBlurBackground && currentSong != null) Color.White else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary)
@@ -279,22 +293,87 @@ fun EqualizerScreen(onBack: () -> Unit) {
                         }
                     },
                     actions = {
-                        IconButton(
-                            onClick = { playbackManager.toggleEq() },
-                            modifier = Modifier.bounceClick()
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (hasBlurBackground && currentSong != null) (if (playbackManager.isEqEnabled) (if (useCustomControlsColor) activePrimary else Color.White) else Color.White.copy(alpha = 0.15f)) else (if (playbackManager.isEqEnabled) (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                modifier = Modifier.size(40.dp)
+                        Box {
+                            IconButton(
+                                onClick = { showOverflowMenu = true },
+                                modifier = Modifier.bounceClick()
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.Default.PowerSettingsNew,
-                                        contentDescription = stringResource(R.string.cd_activate_eq),
-                                        tint = if (hasBlurBackground && currentSong != null) (if (playbackManager.isEqEnabled) (if (useCustomControlsColor) Color.White else Color.Black) else Color.White) else (if (playbackManager.isEqEnabled) MaterialTheme.colorScheme.onPrimary else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary)),
-                                        modifier = Modifier.size(24.dp)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.Default.MoreVert,
+                                            contentDescription = stringResource(R.string.eq_menu_more),
+                                            tint = if (hasBlurBackground && currentSong != null) Color.White else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primary),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.eq_mode_64bit)) },
+                                    trailingIcon = if (eqEngineMode == EqEngineMode.DSP_64BIT) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, tint = iconTintPrimary) }
+                                    } else null,
+                                    onClick = {
+                                        eqEngineMode = EqEngineMode.DSP_64BIT
+                                        showOverflowMenu = false
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.eq_mode_5band)) },
+                                    trailingIcon = if (eqEngineMode == EqEngineMode.SYSTEM_5BAND) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, tint = iconTintPrimary) }
+                                    } else null,
+                                    onClick = {
+                                        eqEngineMode = EqEngineMode.SYSTEM_5BAND
+                                        showOverflowMenu = false
+                                    }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.restore_defaults)) },
+                                    leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        if (eqEngineMode == EqEngineMode.DSP_64BIT) {
+                                            playbackManager.resetFloatEq()
+                                        } else {
+                                            playbackManager.resetEq()
+                                        }
+                                    }
+                                )
+                                if (eqEngineMode == EqEngineMode.SYSTEM_5BAND && isEnabled) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.cd_save_preset)) },
+                                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            val saved = playbackManager.getSavedCustomPresets()
+                                            var counter = 1
+                                            val existingNames = saved.map { it.first }.toSet()
+                                            while (existingNames.contains("Custom $counter")) counter++
+                                            saveDialogName = "Custom $counter"
+                                            showSaveDialog = true
+                                        }
                                     )
+                                    if (isCustom) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.cd_delete_preset), color = MaterialTheme.colorScheme.error) },
+                                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                playbackManager.deleteCustomEqPreset(activePreset)
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -315,436 +394,105 @@ fun EqualizerScreen(onBack: () -> Unit) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 8.dp)
             ) {
-                // Section 0: 64-bit Float Hi-Res Parametric EQ & BS2B Crossfeed
-                EqSection(
-                    title = stringResource(R.string.hires_dsp_section),
-                    textColor = sectionHeaderColor
-                ) {
-                    EqCard(
-                        hasBlur = hasBlurBackground,
-                        isDark = isDarkTheme,
-                        hasSong = currentSong != null
-                    ) {
-                        val floatEqEnabled = playbackManager.isFloatEqEnabled
-                        val floatPresetId = playbackManager.floatEqPresetId
-                        val floatGains = playbackManager.floatEqGains
-                        val autoPreamp = playbackManager.isFloatEqAutoPreamp
-                        val crossfeedMode = playbackManager.crossfeedMode
-                        val dspActive = playbackManager.isHiResDspActive
+                // Live Output Route & Automatic Profile Banner
+                ActiveAudioRouteBanner(
+                    isCarModeActive = playbackManager.isCarModeActive,
+                    isAutoCarEqEnabled = playbackManager.isAutoCarEqEnabled,
+                    bluetoothCodecInfo = playbackManager.bluetoothCodecInfo,
+                    floatEqEnabled = playbackManager.isFloatEqEnabled,
+                    floatPresetId = playbackManager.floatEqPresetId,
+                    isHiResDspActive = playbackManager.isHiResDspActive,
+                    isDarkTheme = isDarkTheme,
+                    hasBlur = hasBlurBackground,
+                    hasSong = currentSong != null,
+                    dynamicAccent = activePrimary,
+                )
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.hires_dsp_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = if (dspActive) stringResource(R.string.hires_dsp_active) else stringResource(R.string.hires_dsp_bypassed),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (dspActive) activePrimary else textSecondaryColor
-                                )
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { playbackManager.resetFloatEq() },
-                                    modifier = Modifier.size(36.dp).bounceClick()
-                                ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = stringResource(R.string.restore_defaults),
-                                        tint = iconTintPrimary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(4.dp))
-                                BouncySwitch(
-                                    checked = floatEqEnabled,
-                                    onCheckedChange = { playbackManager.toggleFloatEq(it) },
-                                    thumbContent = {
-                                        Icon(
-                                            imageVector = if (floatEqEnabled) Icons.Default.Check else Icons.Default.Close,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                                        )
-                                    }
-                                )
-                            }
-                        }
+                Spacer(modifier = Modifier.height(14.dp))
 
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.hires_dsp_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = textSecondaryColor
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.hires_dsp_presets),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = textSecondaryColor
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(ParametricEqPresets.PRESETS) { preset ->
-                                val selected = floatPresetId == preset.id
-                                FilterChip(
-                                    selected = selected,
-                                    onClick = { playbackManager.applyFloatEqPreset(preset.id) },
-                                    label = { Text(preset.name) },
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(HiResDspAudioProcessor.BAND_COUNT) { bandIdx ->
-                                val label = ParametricEqPresets.FREQUENCY_LABELS.getOrElse(bandIdx) { "$bandIdx" }
-                                val dbVal = floatGains.getOrElse(bandIdx) { 0f }
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.width(50.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (floatEqEnabled) textColor else textSecondaryColor
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Box(
-                                        modifier = Modifier.height(150.dp).width(48.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Slider(
-                                            value = ((dbVal + 12f) / 24f).coerceIn(0f, 1f),
-                                            onValueChange = { norm ->
-                                                val snapped = ((norm * 24f - 12f) * 2f).roundToInt() / 2f
-                                                playbackManager.setFloatEqBand(bandIdx, snapped)
-                                            },
-                                            enabled = floatEqEnabled,
-                                            colors = sliderColors,
-                                            modifier = Modifier
-                                                .requiredWidth(150.dp)
-                                                .requiredHeight(48.dp)
-                                                .rotate(270f)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = String.format(java.util.Locale.US, "%+.1f", dbVal),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = textSecondaryColor
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = dividerColor, modifier = Modifier.padding(vertical = 12.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(
-                                    text = stringResource(R.string.hires_dsp_auto_preamp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = stringResource(R.string.hires_dsp_auto_preamp_desc),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = textSecondaryColor
-                                )
-                            }
-                            BouncySwitch(
-                                checked = autoPreamp,
-                                onCheckedChange = { playbackManager.updateFloatEqAutoPreamp(it) },
-                                thumbContent = {
-                                    Icon(
-                                        imageVector = if (autoPreamp) Icons.Default.Check else Icons.Default.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        }
-
-                        HorizontalDivider(color = dividerColor, modifier = Modifier.padding(vertical = 12.dp))
-
-                        Text(
-                            text = stringResource(R.string.crossfeed_title),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = textColor
-                        )
-                        if (playbackManager.isCarModeActive) {
-                            Text(
-                                text = stringResource(R.string.crossfeed_car_bypass),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = activePrimary
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        val crossfeedModes = listOf(
-                            HiResDspAudioProcessor.CROSSFEED_OFF to stringResource(R.string.crossfeed_off),
-                            HiResDspAudioProcessor.CROSSFEED_GENTLE to stringResource(R.string.crossfeed_gentle),
-                            HiResDspAudioProcessor.CROSSFEED_STANDARD to stringResource(R.string.crossfeed_standard),
-                            HiResDspAudioProcessor.CROSSFEED_CMOY to stringResource(R.string.crossfeed_cmoy),
-                        )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(crossfeedModes) { (mode, label) ->
-                                FilterChip(
-                                    selected = crossfeedMode == mode,
-                                    onClick = { playbackManager.updateCrossfeedMode(mode) },
-                                    label = { Text(label) },
-                                )
+                // Unified Hero Equalizer Card (64-bit 10-band DSP by default; optional System 5-band via menu)
+                val numBands = playbackManager.eqBandsCount
+                val bandRange = playbackManager.eqBandsRange
+                val friendlyNames = listOf(
+                    stringResource(R.string.band_sub_bass),
+                    stringResource(R.string.band_bass),
+                    stringResource(R.string.band_mid),
+                    stringResource(R.string.band_presence),
+                    stringResource(R.string.band_brilliance),
+                )
+                LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, playbackManager.isEqEnabled, eqEngineMode) {
+                    if (eqEngineMode == EqEngineMode.SYSTEM_5BAND) {
+                        playbackManager.refreshEqState()
+                        if (playbackManager.currentSong != null || playbackManager.isPlaying) {
+                            var attempts = 0
+                            while ((playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) && attempts < 50) {
+                                delay(200)
+                                playbackManager.refreshEqState()
+                                if (playbackManager.eqBandsCount > 0 && playbackManager.eqBandsRange != null) break
+                                attempts++
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // Section 1: Graphic Equalizer Card
-                EqSection(
-                    title = stringResource(R.string.section_equalizer),
-                    textColor = sectionHeaderColor
-                ) {
-                    EqCard(
-                        hasBlur = hasBlurBackground,
-                        isDark = isDarkTheme,
-                        hasSong = currentSong != null
-                    ) {
-                        val numBands = playbackManager.eqBandsCount
-                        val bandRange = playbackManager.eqBandsRange
-                        val friendlyNames = listOf(
-                            stringResource(R.string.band_sub_bass),
-                            stringResource(R.string.band_bass),
-                            stringResource(R.string.band_mid),
-                            stringResource(R.string.band_presence),
-                            stringResource(R.string.band_brilliance)
-                        )
-
-                        LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, playbackManager.isEqEnabled) {
-                            playbackManager.refreshEqState()
-                            if (playbackManager.currentSong != null || playbackManager.isPlaying) {
-                                var attempts = 0
-                                while ((playbackManager.eqBandsCount <= 0 || playbackManager.eqBandsRange == null) && attempts < 50) {
-                                    delay(200)
-                                    playbackManager.refreshEqState()
-                                    if (playbackManager.eqBandsCount > 0 && playbackManager.eqBandsRange != null) break
-                                    attempts++
-                                }
-                            }
-                        }
-
-                        // Equalizer Header Actions inside Card
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = activePreset,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isEnabled) textColor else textSecondaryColor
-                                )
-                                Text(
-                                    text = if (isEnabled) stringResource(R.string.cd_activate_eq) else stringResource(R.string.option_repeat_off),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = textSecondaryColor
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isCustom) {
-                                    IconButton(
-                                        onClick = { playbackManager.deleteCustomEqPreset(activePreset) },
-                                        enabled = isEnabled,
-                                        modifier = Modifier.size(36.dp).bounceClick()
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = stringResource(R.string.cd_delete_preset),
-                                            tint = if (isEnabled) MaterialTheme.colorScheme.error else textSecondaryColor,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        val saved = playbackManager.getSavedCustomPresets()
-                                        var counter = 1
-                                        val existingNames = saved.map { it.first }.toSet()
-                                        while (existingNames.contains("Custom $counter")) {
-                                            counter++
-                                        }
-                                        saveDialogName = "Custom $counter"
-                                        showSaveDialog = true
-                                    },
-                                    enabled = isEnabled,
-                                    modifier = Modifier.size(36.dp).bounceClick()
-                                ) {
-                                    Icon(
-                                        Icons.Default.Add,
-                                        contentDescription = stringResource(R.string.cd_save_preset),
-                                        tint = if (isEnabled) iconTintPrimary else textSecondaryColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                IconButton(
-                                    onClick = { playbackManager.resetEq() },
-                                    enabled = isEnabled,
-                                    modifier = Modifier.size(36.dp).bounceClick()
-                                ) {
-                                    Icon(
-                                        Icons.Default.Refresh,
-                                        contentDescription = stringResource(R.string.restore_defaults),
-                                        tint = if (isEnabled) iconTintPrimary else textSecondaryColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        if (numBands > 0 && bandRange != null) {
-                            val minLevel = bandRange[0]
-                            val maxLevel = bandRange[1]
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly
-                            ) {
-                                for (i in 0 until numBands) {
-                                    val freq = playbackManager.getEqCenterFreq(i.toShort())
-                                    val freqLabel = if (freq >= 1000000) "${freq / 1000000}k" else "${freq / 1000}"
-                                    val displayLabel = friendlyNames.getOrElse(i) { freqLabel }
-                                    val level = playbackManager.eqBandLevels.getOrElse(i) { 0.toShort() }
-                                    val value = ((level - minLevel).toFloat() / (maxLevel - minLevel).toFloat()).coerceIn(0f, 1f)
-
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            displayLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isEnabled) textColor else textSecondaryColor
-                                        )
-                                        Spacer(modifier = Modifier.height(14.dp))
-                                        Box(
-                                            modifier = Modifier.height(160.dp).width(56.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Slider(
-                                                value = value,
-                                                onValueChange = { newVal ->
-                                                    val newLevel = (minLevel + newVal * (maxLevel - minLevel)).toInt().toShort()
-                                                    playbackManager.setEqBandLevel(i.toShort(), newLevel)
-                                                },
-                                                enabled = isEnabled,
-                                                colors = sliderColors,
-                                                modifier = Modifier
-                                                    .requiredWidth(160.dp)
-                                                    .rotate(-90f)
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.height(14.dp))
-                                        val dbLabel = if (level > 0) "+${level / 100}" else "${level / 100}"
-                                        Text(
-                                            dbLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isEnabled) textColor else textSecondaryColor
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            val builtInPresets = playbackManager.getEqPresets()
-                            val savedPresets = playbackManager.getSavedCustomPresets()
-                            if (builtInPresets.isNotEmpty() || savedPresets.isNotEmpty()) {
-                                LazyRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    items(builtInPresets.size) { index ->
-                                        val name = builtInPresets[index]
-                                        val isActive = name == activePreset
-                                        FilterChip(
-                                            selected = isActive,
-                                            onClick = { playbackManager.applyEqPreset(index.toShort()) },
-                                            label = { Text(name) },
-                                            enabled = isEnabled,
-                                            border = null,
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = if (hasBlurBackground && currentSong != null) (if (useCustomControlsColor) activePrimary else Color.White.copy(alpha = 0.35f)) else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primaryContainer),
-                                                selectedLabelColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                                                containerColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                labelColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            ),
-                                            modifier = Modifier.bounceClick()
-                                        )
-                                    }
-                                    if (savedPresets.isNotEmpty()) {
-                                        item {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                        }
-                                    }
-                                    items(savedPresets.size) { index ->
-                                        val name = savedPresets[index].first
-                                        val levels = savedPresets[index].second
-                                        val isActive = name == activePreset
-                                        FilterChip(
-                                            selected = isActive,
-                                            onClick = { playbackManager.applyCustomPreset(name, levels) },
-                                            label = { Text(name) },
-                                            enabled = isEnabled,
-                                            border = null,
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = if (hasBlurBackground && currentSong != null) (if (useCustomControlsColor) activePrimary else Color.White.copy(alpha = 0.35f)) else (if (useCustomControlsColor) activePrimary else MaterialTheme.colorScheme.primaryContainer),
-                                                selectedLabelColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                                                containerColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                                labelColor = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                            ),
-                                            modifier = Modifier.bounceClick()
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            Box(
-                                modifier = Modifier.height(140.dp).fillMaxWidth(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    stringResource(R.string.eq_empty_hint),
-                                    color = textSecondaryColor
-                                )
-                            }
-                        }
+                val systemMinDb = (bandRange?.getOrNull(0)?.toFloat() ?: -1500f) / 100f
+                val systemMaxDb = (bandRange?.getOrNull(1)?.toFloat() ?: 1500f) / 100f
+                val systemBandGainsDb = if (numBands > 0 && bandRange != null) {
+                    List(numBands) { idx ->
+                        (playbackManager.eqBandLevels.getOrElse(idx) { 0.toShort() }.toFloat()) / 100f
                     }
-                }
+                } else emptyList()
+                val systemBandLabels = if (numBands > 0 && bandRange != null) {
+                    List(numBands) { idx ->
+                        val freq = playbackManager.getEqCenterFreq(idx.toShort())
+                        val freqLabel = if (freq >= 1000000) "${freq / 1000000}k" else "${freq / 1000}"
+                        friendlyNames.getOrElse(idx) { freqLabel }
+                    }
+                } else emptyList()
+
+                HeroEqualizerCard(
+                    engineMode = eqEngineMode,
+                    isDarkTheme = isDarkTheme,
+                    hasBlur = hasBlurBackground,
+                    hasSong = currentSong != null,
+                    dynamicAccent = activePrimary,
+                    textColor = textColor,
+                    textSecondaryColor = textSecondaryColor,
+                    floatEqEnabled = playbackManager.isFloatEqEnabled,
+                    floatPresetId = playbackManager.floatEqPresetId,
+                    floatGains = playbackManager.floatEqGains,
+                    autoPreamp = playbackManager.isFloatEqAutoPreamp,
+                    crossfeedMode = playbackManager.crossfeedMode,
+                    isCarModeActive = playbackManager.isCarModeActive,
+                    isAutoCarEqEnabled = playbackManager.isAutoCarEqEnabled,
+                    onToggleFloatEq = { playbackManager.toggleFloatEq(it) },
+                    onSelectFloatPreset = { playbackManager.applyFloatEqPreset(it) },
+                    onFloatBandChange = { bandIdx, db -> playbackManager.setFloatEqBand(bandIdx, db) },
+                    onToggleAutoPreamp = { playbackManager.updateFloatEqAutoPreamp(it) },
+                    onSelectCrossfeed = { playbackManager.updateCrossfeedMode(it) },
+                    systemEqEnabled = isEnabled,
+                    systemActivePreset = activePreset,
+                    systemBandGainsDb = systemBandGainsDb,
+                    systemBandLabels = systemBandLabels,
+                    systemMinDb = systemMinDb,
+                    systemMaxDb = systemMaxDb,
+                    systemPresets = playbackManager.getEqPresets(),
+                    systemCustomPresets = playbackManager.getSavedCustomPresets(),
+                    onToggleSystemEq = { enabled ->
+                        if (enabled != playbackManager.isEqEnabled) {
+                            playbackManager.toggleEq()
+                        }
+                    },
+                    onSystemBandChange = { bandIdx, db ->
+                        val milliBel = (db * 100f).roundToInt().coerceIn(
+                            bandRange?.getOrNull(0)?.toInt() ?: -1500,
+                            bandRange?.getOrNull(1)?.toInt() ?: 1500,
+                        ).toShort()
+                        playbackManager.setEqBandLevel(bandIdx.toShort(), milliBel)
+                    },
+                    onSelectSystemBuiltInPreset = { idx -> playbackManager.applyEqPreset(idx.toShort()) },
+                    onSelectSystemCustomPreset = { name, levels -> playbackManager.applyCustomPreset(name, levels) },
+                )
 
                 Spacer(modifier = Modifier.height(20.dp))
 
