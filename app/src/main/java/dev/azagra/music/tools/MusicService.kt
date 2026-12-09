@@ -1356,6 +1356,7 @@ class MusicService : MediaLibraryService() {
                     Log.d("MusicService", "Wired/USB audio added without active car session")
                 }
                 applySmartRoutingAndCarMode()
+                updateWidget()
                 if (settingsManager.isAutoResumeBluetoothEnabled) {
                     val isBtAdded = addedDevices?.any {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
@@ -1373,6 +1374,7 @@ class MusicService : MediaLibraryService() {
                     PlaybackManager.getInstance(this@MusicService).updatePreferredAudioDeviceId(-1)
                 }
                 applySmartRoutingAndCarMode()
+                updateWidget()
             }
         }
         audioDeviceCallback = callback

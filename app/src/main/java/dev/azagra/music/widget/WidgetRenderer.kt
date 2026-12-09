@@ -132,7 +132,7 @@ object WidgetRenderer {
         palette: WidgetPalette,
     ): Bitmap = when (variant) {
         WidgetVariant.CIRCLE -> WidgetProgressRenderer.drawArcWavyProgress(
-            sizePx = 320,
+            sizePx = 224,
             progressFraction = progressFraction,
             activeColor = palette.progressActive,
             trackColor = palette.progressTrack,

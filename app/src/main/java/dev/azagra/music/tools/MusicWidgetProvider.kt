@@ -294,16 +294,22 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val roundedArt = currentSong?.let { song ->
                 fetchAlbumArt(context, song)?.let { getRoundedCornerBitmap(it, 28) }
             }
-            val phaseRad = if (isPlaying) {
-                ((android.os.SystemClock.elapsedRealtime() % 2400L) / 2400f) * (2f * Math.PI.toFloat())
+            val phaseRad = dev.azagra.music.widget.WidgetProgressRenderer.computeWavePhaseRad(
+                elapsedRealtimeMs = android.os.SystemClock.elapsedRealtime(),
+                isPlaying = isPlaying,
+            )
+            val durMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L)
+            val livePosMs = playbackManager.currentPosition().toLong().coerceAtLeast(0L)
+            val effectivePosMs = if (livePosMs > 0L || isPlaying) {
+                livePosMs
             } else {
-                0f
+                (playbackManager.getProgress().coerceIn(0f, 1f) * durMs).toLong()
             }
             val snapshot = WidgetPlaybackSnapshot(
                 song = currentSong,
                 isPlaying = isPlaying,
-                positionMs = playbackManager.currentPosition().toLong(),
-                durationMs = playbackManager.duration().toLong().takeIf { it > 0L } ?: (currentSong?.duration ?: 0L),
+                positionMs = effectivePosMs,
+                durationMs = durMs,
                 outputIconRes = getOutputIconRes(context),
                 albumArt = roundedArt,
                 wavePhaseRad = phaseRad,
