@@ -155,6 +155,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -537,18 +538,21 @@ class MainActivity : AppCompatActivity() {
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
-            // Sync Progress
-            LaunchedEffect(isPlaying) {
+            // Sync Progress only while Activity is visible (STARTED) so screen-off / background
+            // playback does not wake the main thread every 500 ms or trigger Compose recompositions.
+            LaunchedEffect(isPlaying, lifecycleOwner) {
                 if (isPlaying) {
-                    var saveCounter = 0
-                    while (isPlaying) {
-                        playbackProgress = playbackManager.getProgress()
-                        saveCounter++
-                        if (saveCounter >= 10) { // Save position every ~5 seconds
-                            saveCounter = 0
-                            playbackManager.savePlaybackState(wasPlaying = true)
+                    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        var saveCounter = 0
+                        while (isPlaying) {
+                            playbackProgress = playbackManager.getProgress()
+                            saveCounter++
+                            if (saveCounter >= 60) { // Save position every ~30 s while visible
+                                saveCounter = 0
+                                playbackManager.savePlaybackState(wasPlaying = true)
+                            }
+                            kotlinx.coroutines.delay(500)
                         }
-                        kotlinx.coroutines.delay(500)
                     }
                 } else {
                     // Only reset progress when the queue actually ended, not on user pause

@@ -39,6 +39,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -233,14 +236,17 @@ private fun QuickPlayerDialogScreen(
     var isDragging by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableFloatStateOf(0f) }
 
-    // Live progress synchronization
-    LaunchedEffect(isPlaying) {
+    // Live progress synchronization only while visible (STARTED)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(isPlaying, lifecycleOwner) {
         if (isPlaying) {
-            while (isPlaying) {
-                if (!isDragging) {
-                    currentProgress = playbackManager.getProgress()
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isPlaying) {
+                    if (!isDragging) {
+                        currentProgress = playbackManager.getProgress()
+                    }
+                    delay(200)
                 }
-                delay(200)
             }
         } else {
             if (!isDragging) {

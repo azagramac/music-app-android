@@ -48,6 +48,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -149,11 +152,17 @@ fun LyricsScreen(onBack: () -> Unit, isDarkTheme: Boolean = false) {
         }
     }
     
-    // Sync progress periodically. This runs constantly to keep the playback position updated.
-    LaunchedEffect(Unit) {
-        while (true) {
-            currentProgress = playbackManager.getProgress()
-            delay(50)
+    // Sync progress periodically only while visible and playing (no 20 Hz wakeups when paused/screen-off).
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(song.id, isPlaying, lifecycleOwner) {
+        currentProgress = playbackManager.getProgress()
+        if (isPlaying) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    currentProgress = playbackManager.getProgress()
+                    delay(50)
+                }
+            }
         }
     }
     
