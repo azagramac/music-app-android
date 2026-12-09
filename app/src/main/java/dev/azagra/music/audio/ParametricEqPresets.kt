@@ -55,7 +55,7 @@ object ParametricEqPresets {
         ParametricEqPreset(
             id = "car_android_auto",
             name = "Car / Android Auto",
-            gainsDb = listOf(2.0f, 1.5f, -2.0f, -1.5f, 0.5f, 1.5f, 2.5f, 2.0f, 1.5f, 1.0f),
+            gainsDb = listOf(3.0f, 4.5f, 0.0f, -0.5f, 1.0f, 2.0f, 1.5f, -1.5f, -2.5f, -1.0f),
         ),
     )
 

@@ -364,7 +364,10 @@ class MusicService : MediaLibraryService() {
 
     private fun syncHiResProcessorsFromSettings(isCar: Boolean = isCarUiMode()): Boolean {
         val userGains = HiResDspAudioProcessor.parseBandsCsv(settingsManager.floatEqBandsCsv)
-        val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled && !settingsManager.isFloatEqEnabled
+        // Hands-free car safety: when Android Auto is active and Auto Car EQ is enabled,
+        // automatically switch to the Car/Android Auto curve even if a headphone EQ is active,
+        // and restore the user's headphone EQ automatically on disconnect.
+        val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled
         var effectiveEqEnabled = settingsManager.isFloatEqEnabled || useAutoCarEq
         val effectiveGains = if (useAutoCarEq) {
             ParametricEqPresets.findById("car_android_auto").gainsDb.toFloatArray()

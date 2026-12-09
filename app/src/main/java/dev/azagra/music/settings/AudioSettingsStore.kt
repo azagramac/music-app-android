@@ -43,7 +43,7 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putBoolean("is_smart_output_routing_enabled", value) }
 
     var isAutoCarEqEnabled: Boolean
-        get() = prefs.getBoolean("is_auto_car_eq_enabled", false)
+        get() = prefs.getBoolean("is_auto_car_eq_enabled", true)
         set(value) = prefs.edit { putBoolean("is_auto_car_eq_enabled", value) }
 
     var isRemoteRawLosslessEnabled: Boolean
