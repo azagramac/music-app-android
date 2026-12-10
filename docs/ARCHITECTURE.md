@@ -1,6 +1,6 @@
 # Music — System Architecture
 
-This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.2.3`, `versionCode = 25`).
+This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.3.0`, `versionCode = 26`).
 
 ---
 
@@ -88,7 +88,7 @@ dev.azagra.music/
 │   ├── OutputConfiguration.kt
 │   ├── OutputConfigurationUtils.kt
 │   ├── OutputDepthPolicy.kt        # Pure bit-depth / dither / USB bit-perfect bypass policy
-│   ├── ParametricEqPresets.kt      # 9 AutoEQ presets incl. tuned Car / Android Auto curve
+│   ├── ParametricEqPresets.kt      # 4 curated profiles (Flat, Ear BT, Hi-Res, Android Auto) + legacy ID fallback
 │   ├── ReplayGainCalculator.kt
 │   ├── ReplayGainTagReader.kt
 │   └── ReverbEffect.kt
@@ -102,7 +102,7 @@ dev.azagra.music/
 ├── data/                           # Room 3 SQLite database (v9), entities & DAOs
 │   └── MusicDatabase.kt            # SongOverride, Playlist, PlaylistSong, PlaybackStats, AudioAnalysis
 ├── hardware/                       # Optional hardware integrations (full: Glyph SDK; foss: no-op stub)
-│   └── NothingGlyphController.kt
+│   └── NothingGlyphController.kt   # Flip-to-Glyph track-change cue (face-down, >=20% battery, no Battery Saver/Auto)
 ├── library/                        # In-memory LibraryCache, MediaStore scanner, CUE, covers, lyrics & backups
 │   ├── AudioThumbnailFetcher.kt
 │   ├── CategoryCoverManager.kt
@@ -163,6 +163,7 @@ dev.azagra.music/
 │   └── WidgetRenderer.kt           # Orientation-aware single-variant & partial-update RemoteViews builder
 └── ui/                             # Jetpack Compose + Material 3 Expressive presentation layer
     ├── activities/                 # MainActivity, QuickPlayerActivity, EqualizerActivity, Settings & Customization
+    ├── audio/                      # M3 Expressive EQ spline curve, 2×2 rotary dials, collapsible cards & route banner
     ├── components/                 # SharedComponents.kt & FastScrollbar.kt
     ├── data/                       # Album.kt (Album model + AlbumGrid / AlbumCard)
     ├── lyrics/                     # LyricsParser.kt & LyricsEditorSheet.kt
@@ -265,7 +266,7 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 
 | Library / SDK | Version | Role | License |
 |---|---|---|---|
-| **[Jetpack Compose BOM](https://developer.android.com/develop/ui/compose/bom/bom-mapping)** | `2026.11.01` | Aligned Compose UI, Graphics, Animation & Icons | Apache 2.0 |
+| **[Jetpack Compose BOM](https://developer.android.com/develop/ui/compose/bom/bom-mapping)** | `2026.12.00` | Aligned Compose UI `1.13.1`, Graphics, Animation & Icons | Apache 2.0 |
 | **[Material 3 (Compose)](https://developer.android.com/jetpack/androidx/releases/compose-material3)** | `1.5.0` | Material 3 Expressive components & edge-to-edge theming | Apache 2.0 |
 | **[AndroidX Media3](https://developer.android.com/jetpack/androidx/releases/media3)** | `1.11.1` | ExoPlayer, `media3-datasource-okhttp`, HLS/RTSP/SmoothStreaming, MIDI, `SimpleCache`, `MediaLibraryService` | Apache 2.0 |
 | **[NextLib Media3 Extensions](https://github.com/anilbeesetti/nextlib)** | `1.11.1-0.16.0` | Bundled `arm64-v8a` FFmpeg `FfmpegAudioRenderer` | GPL-3.0 / LGPL 2.1 |
@@ -275,7 +276,7 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 | **[Coil Compose](https://coil-kt.github.io/coil/)** | `2.7.0` | Async image loading + custom `AudioThumbnailFetcher` | Apache 2.0 |
 | **[Jaudiotagger](https://bitbucket.org/ijabz/jaudiotagger)** | `3.0.1` | Embedded tag & cover reading/writing (FLAC, ID3, Vorbis, WAV, DSF, MP4) | LGPL 2.1 |
 | **[Gson](https://github.com/google/gson)** | `2.15.0` | JSON serialization for caches, remote catalogs, lyrics, and backups | Apache 2.0 |
-| **[AndroidX Biometric](https://developer.android.com/jetpack/androidx/releases/biometric)** | `1.1.0` | `BiometricPrompt` + `CryptoObject` vault authentication | Apache 2.0 |
+| **[AndroidX Biometric](https://developer.android.com/jetpack/androidx/releases/biometric)** | `1.4.0` | `BiometricPrompt` + `CryptoObject` vault authentication | Apache 2.0 |
 | **[AndroidX Core / Activity / Lifecycle / AppCompat / Media / DocumentFile](https://developer.android.com/jetpack/androidx/versions)** | `core-ktx 1.19.1` · `activity 1.13.0` · `lifecycle 2.11.0` · `appcompat 1.8.0` · `media 1.8.0` · `documentfile 1.1.0` | Edge-to-edge UI, `collectAsStateWithLifecycle()`, `repeatOnLifecycle()`, SAF folders, per-app locales & media buttons | Apache 2.0 |
 | **[Desugar JDK Libs NIO](https://github.com/google/desugar_jdk_libs)** | `2.1.5` | Core `java.time` / `java.nio` library desugaring | GPL-2.0 w/ CPE |
 | **[Nothing Glyph Matrix SDK](https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit)** | `2.0` (`full` flavor only) | Optional rear LED Glyph support on Nothing phones | Proprietary |

@@ -1,6 +1,6 @@
 # Audio Engine & DSP Architecture
 
-This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.2.3`).
+This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.3.0`).
 
 ---
 
@@ -60,7 +60,7 @@ All internal DSP arithmetic runs in **64-bit IEEE-754 floating point (`Double`)*
 2. **ReplayGain Stage (Pre-EQ)**: Applies track or album normalization gain in 64-bit `Double` with a smooth **5–20 ms linear ramp** on gapless track transitions and independent gain per `ExoPlayer` during crossfade.
 3. **Configurable Lossy Headroom**: Applies configurable attenuation (`-1.5 dB` default, range `0` to `-6 dB`) to lossy sources (`MP3`, `AAC`, `Ogg`, `Opus`) when peak metadata is absent, preventing inter-sample clipping without affecting lossless or bit-perfect USB paths.
 4. **10-Band ISO Parametric Equalizer**: Cascaded biquad peaking and low/high-shelf filters (`31 Hz`, `62 Hz`, `125 Hz`, `250 Hz`, `500 Hz`, `1 kHz`, `2 kHz`, `4 kHz`, `8 kHz`, `16 kHz`).
-5. **9 Built-In AutoEQ Presets (`ParametricEqPresets.kt`)**: *Flat*, *Harman Over-Ear*, *Harman IEM*, *Nothing Ear*, *Hi-Res Clarity*, *Warm Audiophile*, *Deep Bass*, *Vocal Focus*, and *Car / Android Auto* (`+3.0, +4.5, 0.0, -0.5, +1.0, +2.0, +1.5, -1.5, -2.5, -1.0` dB; auto-switches over headphone EQ on Android Auto with BS2B automatically bypassed).
+5. **4 Curated Audiophile Profiles (`ParametricEqPresets.kt`)**: **Flat** (dynamic theme), **Ear BT** (`#4285F4` blue, tuned for Nothing Ear / Bluetooth IEMs), **Hi-Res** (gold, matching track badge), and **Android Auto** (`#A4C639` green; `+3.0, +4.5, 0.0, -0.5, +1.0, +2.0, +1.5, -1.5, -2.5, -1.0` dB, auto-switches over headphone EQ on Android Auto with BS2B automatically bypassed). Legacy preset IDs remain supported via `LEGACY_PRESETS` fallback in `findById()`.
 6. **Auto-Preamp + `tanh` Soft Anti-Clipping Limiter**: Automatically computes negative preamp headroom from positive EQ boosts and applies smooth `tanh` soft limiting above `0.98` full-scale.
 7. **BS2B Headphone Crossfeed**: 3 profiles (*Default*, *CMoy*, *Jan Meier*) reducing headphone listening fatigue; bypassed automatically in Android Auto.
 8. **Adaptive 16-Bit TPDF Dithering (`xorshift64`)**: When `OutputDepthPolicy` targets a 16-bit output (Android Auto or 16-bit Bluetooth codecs such as SBC/AAC/aptX) from a 24-bit/float source, `HiResDspAudioProcessor` declares `C.ENCODING_PCM_16BIT` at track/route configuration time (never mid-buffer) and quantizes with allocation-free `xorshift64` TPDF dithering + `roundToInt()` + safe clamping. 24-bit LDAC and USB DAC routes preserve full float/high-depth output.

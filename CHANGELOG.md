@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.3.0] — `versionCode 26`
+
+### Added
+- **Material 3 Expressive Equalizer Redesign (`ui/audio/`)**: Built a new modular audiophile equalizer and effects interface with dynamic Material You colors while keeping the 64-bit Double DSP, bit-perfect USB Direct output, and automatic Android Auto profile switching 100% untouched:
+  - **Interactive Cubic Spline EQ Curve (`EqSplineCurveSlider.kt`)**: Smooth 10-band (64-bit) and 5-band (system) vertical sliders with cubic Bezier curve, subtle vertical gradient fill, exact 0.1 dB precision, 0.0 dB snap detent, and double-tap per-band reset.
+  - **4 Curated Audiophile Profiles (`ParametricEqPresets.kt`)**: Streamlined preset picker to **Flat** (dynamic theme), **Ear BT** (`#4285F4` blue), **Hi-Res** (gold matching track badge), and **Android Auto** (`#A4C639` green, auto-applied hands-free on car connection), with full legacy preset ID fallback.
+  - **Hero Equalizer Card & Live Route Banner (`HeroEqualizerSection.kt`)**: Unified top route banner showing active output, Bluetooth codec, and Bit-Perfect / 64-bit DSP status, inline Auto-Preamp and Crossfeed chips, and overflow menu (`⋮`) for engine switch, reset, and custom preset management.
+  - **2×2 Rotary Arc Dials & Collapsible Effect Cards (`AudioEffectsSection.kt`, `RotaryEffectDial.kt`, `CollapsibleEffectCard.kt`)**: Tactile 240° rotary dials for Bass Boost, Virtualizer, Volume Boost, and bipolar Audio Balance, plus collapsible cards with discrete step sliders for Reverb, Dynamics, and Pitch / 432 Hz tuning.
+- **Reorganized Audio Settings (`AudioSettingsActivity.kt`)**: Grouped all 26 audio settings into 4 clear Material 3 Expressive sections (*Output & Fidelity*, *Loudness & Real Quality*, *Playback & Automation*, *Streaming, Scrobbling & Extras*) with an `ActiveAudioRouteBanner` and quick Equalizer shortcut at the top.
+- **Flip-to-Glyph Track-Change Cue (`NothingGlyphController.kt`)**: Replaced the continuous 1 Hz Glyph progress loop with a brief one-shot Channel C pulse on track change when resting face-down (one-shot gravity/accelerometer read, zero background sensor drain), automatically disabled in Battery Saver, below 20% battery, or in Android Auto, and hidden from Settings and Settings Search on non-Nothing devices.
+- **Unit Tests**: Added `EqMathUtilsTest.kt` and expanded `AndroidAutoSessionTest.kt` with Flip-to-Glyph, Battery Saver, and 20% battery threshold tests.
+
+### Changed
+- **Dependencies & CI**: Upgraded Jetpack Compose BOM to `2026.12.00` (Compose `1.13.1`), AndroidX Biometric to `1.4.0`, migrated the pitch slider to Material 3 `1.5.0` `rememberSliderState`, and switched GitHub Actions SDK setup to `android-actions/setup-android@v4` (`platforms;android-37.1`, `build-tools;37.0.0`).
+
+### Fixed
+- **Cold-Start Crash in `PlaybackManager`**: Moved the `PowerPolicy.state` collector `init` block after all delegated `mutableStateOf` / `StateFlow` property declarations, preventing a startup `NullPointerException` in `isFullPlayerVisualizerEnabled`.
+- **Truncated Remote Queue on Cold Start**: Updated `PlaybackManager.restorePlaybackState()` to include cached remote provider songs (Jellyfin/Subsonic/Ampache) alongside local songs and allow hydrating 1-song queues once the full library loads.
+- **Notification Rate-Limit Shedding on Rapid Skips**: Cached `NotificationChannel` creation and coalesced rapid notification updates (260 ms minimum interval after initial `startForeground`) in `PlaybackNotificationController` to stay below Android's 5/sec limit.
+- **Android Lint `AutoboxingStateCreation` & `StringFormatInvalid`**: Switched primitive Compose states in `PlaybackManager` to `mutableFloatStateOf`/`mutableIntStateOf` and marked `nothing_glyph_desc` as `formatted="false"`.
+
+---
+
 ## [2.2.3] — `versionCode 25`
 
 ### Added

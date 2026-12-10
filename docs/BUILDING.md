@@ -8,7 +8,7 @@ This guide covers environment requirements, local APK compilation, release signi
 
 - **JDK**: **Java 21** (Temurin / OpenJDK 21)
 - **Android SDK**:
-  - `platforms;android-37.1` (`compileSdk = 37.1`, required by Jetpack Compose `1.13.0` / BOM `2026.11.01`)
+  - `platforms;android-37.1` (`compileSdk = 37.1`, required by Jetpack Compose `1.13.1` / BOM `2026.12.00`)
   - `build-tools;37.0.0`
 - **Gradle**: Included **Gradle Wrapper `9.8.2`** (`./gradlew`) — no separate Gradle installation required.
 - **Android Gradle Plugin**: `9.5.0` · **Kotlin**: `2.4.21` · **KSP**: `2.3.13`.
@@ -90,4 +90,4 @@ When bumping a release version:
 | `TELEGRAM_BOT_TOKEN` | Optional Telegram Bot token (`@BotFather`) for APK delivery |
 | `TELEGRAM_CHAT_ID` | Optional destination Telegram user, group, or channel ID |
 
-Trigger a release by pushing a `v*` tag (e.g. `git tag v2.2.3 && git push origin v2.2.3`) or running **Actions → Build package APK → Run workflow** manually.
+Trigger a release by pushing a `v*` tag (e.g. `git tag v2.3.0 && git push origin v2.3.0`) or running **Actions → Build package APK → Run workflow** manually.

@@ -52,9 +52,9 @@ Repo: https://github.com/azagramac/music-app-android.git
 Binaries: https://github.com/azagramac/music-app-android/releases/download/v%v/music-v%v-arm64-v8a-foss.apk
 
 Builds:
-  - versionName: 2.2.3
-    versionCode: 25
-    commit: <v2.2.3-commit-sha>
+  - versionName: 2.3.0
+    versionCode: 26
+    commit: <v2.3.0-commit-sha>
     subdir: app
     gradle:
       - foss
@@ -64,7 +64,7 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|app/build.gradle.kts|versionName\s*=.*"([0-9]+\.[0-9]+\.[0-9]+)"
-CurrentVersion: 2.2.3
+CurrentVersion: 2.3.0
 CurrentVersionCode: 25
 ```
 

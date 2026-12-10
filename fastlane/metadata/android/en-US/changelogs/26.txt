@@ -1,0 +1,5 @@
+- Material 3 Expressive Equalizer redesign: interactive spline curve (0.1 dB), 2x2 rotary dials (Bass, Virtualizer, Volume, Balance) & collapsible Reverb/Dynamics/Pitch cards.
+- 4 profiles: Flat, Ear BT, Hi-Res (gold), and auto Android Auto.
+- Reorganized Audio Settings into 4 sections with live route banner.
+- Flip-to-Glyph: brief pulse on track change when face-down (off in Battery Saver, <20%, and non-Nothing phones).
+- Fixed startup crash, remote queue restore & notification shedding.

@@ -11,7 +11,7 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.2.3`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328 Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.3.0`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 
@@ -85,5 +85,5 @@ Triggered on `v*` Git tags or manual `workflow_dispatch`:
 ## 5. Dependency Hygiene
 
 - All library versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
-- Stable production tracks only (`Compose BOM 2026.11.01`, `Material 3 1.5.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.0`).
+- Stable production tracks only (`Compose BOM 2026.12.00`, `Material 3 1.5.0`, `Biometric 1.4.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.0`).
 - Zero network calls during Gradle build (`copyChangelogs` reads local `fastlane/` files; `dependenciesInfo { includeInApk = false }`).
