@@ -227,9 +227,10 @@ class PlaybackManager private constructor(private val context: Context) {
             songs
         } else {
             val local = MusicProvider(context).getCachedSongs()
-            val remote = runCatching {
+            val remote: List<Song> = runCatching {
                 dev.azagra.music.providers.ProvidersManager.getInstance(context)
-                    .getProviders()
+                    .providers
+                    .value
                     .flatMap { provider ->
                         dev.azagra.music.providers.RemoteLibraryRepository.getCachedRemoteSongs(context, provider.id)
                     }
