@@ -201,14 +201,18 @@ class PlaybackManager private constructor(private val context: Context) {
 
     fun restorePlaybackState(songs: List<Song> = emptyList()) {
         val svc = musicService
-        // If music is already playing or actively loaded in service, NEVER overwrite with old disk state!
-        if (isPlaying || svc?.isPlaying() == true) {
-            stateRestored = true
-            return
-        }
-        if (currentSong != null && svc?.hasPlayer() == true) {
-            stateRestored = true
-            return
+        val canHydrateTruncatedQueue = songs.isNotEmpty() && activePlaylist.size <= 1 && currentSong != null
+        // If music is already playing or actively loaded in service, NEVER overwrite with old disk state
+        // unless we are only hydrating a previously truncated 1-song queue (e.g. remote library just loaded).
+        if (!canHydrateTruncatedQueue) {
+            if (isPlaying || svc?.isPlaying() == true) {
+                stateRestored = true
+                return
+            }
+            if (currentSong != null && svc?.hasPlayer() == true) {
+                stateRestored = true
+                return
+            }
         }
 
         val saved = playbackStateSaver.restore() ?: run {
@@ -219,12 +223,25 @@ class PlaybackManager private constructor(private val context: Context) {
             stateRestored = true
             return
         }
-        val songPool = if (songs.isNotEmpty()) songs else MusicProvider(context).getCachedSongs()
-        val restoredSongs = if (songPool.isNotEmpty()) {
-            saved.queueIds.mapNotNull { id -> songPool.find { it.id == id } }
+        val songPool = if (songs.isNotEmpty()) {
+            songs
+        } else {
+            val local = MusicProvider(context).getCachedSongs()
+            val remote = runCatching {
+                dev.azagra.music.providers.ProvidersManager.getInstance(context)
+                    .getProviders()
+                    .flatMap { provider ->
+                        dev.azagra.music.providers.RemoteLibraryRepository.getCachedRemoteSongs(context, provider.id)
+                    }
+            }.getOrDefault(emptyList())
+            if (remote.isEmpty()) local else local + remote
+        }
+        val songPoolById = songPool.associateBy { it.id }
+        val restoredSongs = if (songPoolById.isNotEmpty()) {
+            saved.queueIds.mapNotNull { id -> songPoolById[id] }
         } else emptyList()
 
-        val restoredCurrent = (if (songPool.isNotEmpty()) songPool.find { it.id == saved.currentSongId } else null)
+        val restoredCurrent = (if (songPoolById.isNotEmpty()) songPoolById[saved.currentSongId] else null)
             ?: saved.savedSong
             ?: restoredSongs.firstOrNull()
 
@@ -237,6 +254,24 @@ class PlaybackManager private constructor(private val context: Context) {
             restoredSongs
         } else {
             listOf(restoredCurrent)
+        }
+
+        if (canHydrateTruncatedQueue) {
+            if (restoredSongs.size > 1 && restoredSongs.any { it.id == currentSong?.id }) {
+                activePlaylist = finalQueue
+                if (isShuffle) {
+                    val validIndices = saved.shuffledIndices.filter { it < finalQueue.size }
+                    if (validIndices.isNotEmpty()) {
+                        shuffledIndices = validIndices
+                        currentShufflePosition = saved.shufflePosition.coerceIn(0, validIndices.size - 1)
+                    } else {
+                        updateShuffledQueue(keepCurrentFirst = true)
+                    }
+                }
+                svc?.syncGaplessNextTrack()
+            }
+            stateRestored = true
+            return
         }
 
         // Read shuffle preference for this playlist
