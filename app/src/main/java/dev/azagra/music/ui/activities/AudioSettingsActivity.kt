@@ -59,6 +59,7 @@ import dev.azagra.music.audio.AudioAnalysisManager
 import dev.azagra.music.audio.HiResCriterion
 import dev.azagra.music.audio.RealQualityVerdict
 import dev.azagra.music.audio.ReplayGainMode
+import dev.azagra.music.hardware.NothingGlyphController
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.SettingsManager
 import kotlinx.coroutines.Dispatchers
@@ -1609,15 +1610,19 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     onClick = { showRemoteCacheDialog = true }
                 )
 
+                val showNothingGlyphOption = remember {
+                    BuildConfig.HAS_NOTHING_GLYPH && NothingGlyphController.isDeviceSupported()
+                }
+
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.scrobble_section_title),
                     supportingText = stringResource(R.string.scrobble_section_desc),
                     icon = Icons.Default.Sync,
-                    position = if (BuildConfig.HAS_NOTHING_GLYPH) SectionPosition.MIDDLE else SectionPosition.LAST,
+                    position = if (showNothingGlyphOption) SectionPosition.MIDDLE else SectionPosition.LAST,
                     onClick = { showScrobbleDialog = true }
                 )
 
-                if (BuildConfig.HAS_NOTHING_GLYPH) {
+                if (showNothingGlyphOption) {
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.nothing_glyph_title),
                         supportingText = stringResource(R.string.nothing_glyph_desc),

@@ -1633,7 +1633,7 @@ fun SettingsScreen(
                 keywords = listOf("scrobble", "lastfm", "last.fm", "listenbrainz", "subsonic", "navidrome", "star"),
                 onClick = { context.startActivity(Intent(context, AudioSettingsActivity::class.java)) }
             ),
-            if (BuildConfig.HAS_NOTHING_GLYPH) {
+            if (BuildConfig.HAS_NOTHING_GLYPH && dev.azagra.music.hardware.NothingGlyphController.isDeviceSupported()) {
                 SearchableSetting(
                     id = "nothing_glyph_interface",
                     title = resources.getString(R.string.nothing_glyph_title),

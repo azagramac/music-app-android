@@ -11,7 +11,7 @@ import android.content.Context
 @Suppress("UNUSED_PARAMETER")
 class NothingGlyphController(context: Context) {
 
-    fun isSupportedDevice(): Boolean = false
+    fun isSupportedDevice(): Boolean = Companion.isDeviceSupported()
 
     fun setSuppressed(suppressed: Boolean) = Unit
 
@@ -28,6 +28,8 @@ class NothingGlyphController(context: Context) {
         const val MODE_SUBTLE_PULSE = 1
         const val MIN_BATTERY_PERCENT = 20
         const val FACE_DOWN_Z_THRESHOLD = -7.5f
+
+        fun isDeviceSupported(): Boolean = false
 
         fun isFaceDown(zAxis: Float): Boolean = zAxis <= FACE_DOWN_Z_THRESHOLD
 

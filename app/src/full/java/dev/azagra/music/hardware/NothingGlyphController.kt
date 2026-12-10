@@ -44,13 +44,7 @@ class NothingGlyphController(context: Context) {
     private var pendingCueMode: Int? = null
     private var pendingCueExpiresAtMs: Long = 0L
 
-    fun isSupportedDevice(): Boolean {
-        return runCatching {
-            Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
-                Common.is22111() || Common.is20111() || Common.is23111() ||
-                Common.is23113() || Common.is24111()
-        }.getOrDefault(false)
-    }
+    fun isSupportedDevice(): Boolean = Companion.isDeviceSupported()
 
     @Synchronized
     fun setSuppressed(suppressed: Boolean) {
@@ -346,6 +340,12 @@ class NothingGlyphController(context: Context) {
         const val MODE_SUBTLE_PULSE = 1
         const val MIN_BATTERY_PERCENT = 20
         const val FACE_DOWN_Z_THRESHOLD = -7.5f
+
+        fun isDeviceSupported(): Boolean = runCatching {
+            Build.MANUFACTURER.equals("Nothing", ignoreCase = true) ||
+                Common.is22111() || Common.is20111() || Common.is23111() ||
+                Common.is23113() || Common.is24111()
+        }.getOrDefault(false)
 
         fun isFaceDown(zAxis: Float): Boolean = zAxis <= FACE_DOWN_Z_THRESHOLD
 
