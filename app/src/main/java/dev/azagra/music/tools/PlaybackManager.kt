@@ -332,18 +332,6 @@ class PlaybackManager private constructor(private val context: Context) {
     private val managerScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var statsJob: Job? = null
     private var pendingStatsTimeMs: Long = 0
-
-    init {
-        managerScope.launch {
-            PowerPolicy.state.collect {
-                if (!canRunVisualizer()) {
-                    stopVisualizer()
-                } else if (visualizer == null && isPlaying) {
-                    startVisualizer()
-                }
-            }
-        }
-    }
     
     var sleepTimerMinutes by mutableIntStateOf(0) // 0 means off
     var sleepTimerRemainingMs by mutableLongStateOf(0L)
@@ -418,6 +406,18 @@ class PlaybackManager private constructor(private val context: Context) {
 
     // Audio Output Monitoring
     var currentOutputName by mutableStateOf(context.getString(R.string.output_speaker))
+
+    init {
+        managerScope.launch {
+            PowerPolicy.state.collect {
+                if (!canRunVisualizer()) {
+                    stopVisualizer()
+                } else if (visualizer == null && isPlaying) {
+                    startVisualizer()
+                }
+            }
+        }
+    }
 
     private fun buildUiState(): PlaybackUiState {
         val range = eqBandsRange
