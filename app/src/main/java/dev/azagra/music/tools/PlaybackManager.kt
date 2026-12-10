@@ -121,9 +121,9 @@ class PlaybackManager private constructor(private val context: Context) {
     var crossfeedMode by mutableIntStateOf(settings.crossfeedMode)
         private set
     var isDitherEnabled by mutableStateOf(settings.isDitherEnabled)
-    var lossyHeadroomDb by mutableStateOf(settings.lossyHeadroomDb)
-    var replayGainMode by mutableStateOf(settings.replayGainMode)
-    var replayGainTargetLufs by mutableStateOf(settings.replayGainTargetLufs)
+    var lossyHeadroomDb by mutableFloatStateOf(settings.lossyHeadroomDb)
+    var replayGainMode by mutableIntStateOf(settings.replayGainMode)
+    var replayGainTargetLufs by mutableFloatStateOf(settings.replayGainTargetLufs)
     var replayGainPreventClipping by mutableStateOf(settings.replayGainPreventClipping)
     var replayGainAnalyzeOnlyCharging by mutableStateOf(settings.replayGainAnalyzeOnlyCharging)
         private set

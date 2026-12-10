@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SurroundSound
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import kotlin.math.roundToInt
  *
  * Preserves 100% of existing [PlaybackManager] calls and safety dialogs without altering audio math.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioEffectsSection(
     playbackManager: PlaybackManager,
@@ -376,13 +379,22 @@ fun AudioEffectsSection(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            Slider(
+            val pitchSliderState = rememberSliderState(
                 value = pitchValue.coerceIn(0.5f, 2.0f),
+                trackRange = 0.5f..2.0f,
+            )
+            LaunchedEffect(pitchValue) {
+                val clamped = pitchValue.coerceIn(0.5f, 2.0f)
+                if (abs(pitchSliderState.value - clamped) > 0.001f) {
+                    pitchSliderState.value = clamped
+                }
+            }
+            Slider(
+                state = pitchSliderState,
                 onValueChange = {
                     pitchValue = it
                     playbackManager.updatePitch(it)
                 },
-                valueRange = 0.5f..2.0f,
                 colors = sliderColors,
             )
         }
