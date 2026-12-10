@@ -951,4 +951,10 @@
     <string name="eq_crossfeed_car_short">Crossfeed · Auto desact.</string>
     <string name="eq_route_banner_car_auto">Android Auto conectado · Perfil Android Auto aplicado automáticamente</string>
     <string name="eq_route_banner_bitperfect">Salida directa · Bypass Bit-Perfect</string>
+    <string name="audio_open_equalizer_title">Abrir Ecualizador y efectos</string>
+    <string name="audio_open_equalizer_desc">Curva EQ 64-bit de 10 bandas, perfiles (Ear BT, Hi-Res, Android Auto) y efectos radiales</string>
+    <string name="audio_section_output_fidelity">Salida y fidelidad</string>
+    <string name="audio_section_loudness_quality">Sonoridad y calidad real</string>
+    <string name="audio_section_playback_automation">Reproducción y automatización</string>
+    <string name="audio_section_streaming_extras">Streaming, scrobbling y extras</string>
 </resources>

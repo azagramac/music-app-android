@@ -1,6 +1,7 @@
 package dev.azagra.music.ui.activities
 
 import dev.azagra.music.BuildConfig
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -62,6 +63,7 @@ import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.SettingsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dev.azagra.music.ui.audio.ActiveAudioRouteBanner
 import dev.azagra.music.ui.components.BouncySwitch
 import androidx.compose.ui.graphics.Color
 import dev.azagra.music.tools.PlaybackManager
@@ -1087,40 +1089,59 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            SettingsSection(title = stringResource(R.string.audio_settings)) {
+            // Live Route Banner & Quick Equalizer Access
+            ActiveAudioRouteBanner(
+                isCarModeActive = playbackManager.isCarModeActive,
+                isAutoCarEqEnabled = playbackManager.isAutoCarEqEnabled,
+                bluetoothCodecInfo = playbackManager.bluetoothCodecInfo,
+                floatEqEnabled = playbackManager.isFloatEqEnabled,
+                floatPresetId = playbackManager.floatEqPresetId,
+                isHiResDspActive = playbackManager.isHiResDspActive,
+                isDarkTheme = isDarkTheme,
+                hasBlur = hasBlurBackground,
+                hasSong = currentSong != null,
+                dynamicAccent = MaterialTheme.colorScheme.primary,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            SettingsSection(title = stringResource(R.string.section_equalizer)) {
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.hifi_badge),
-                    supportingText = stringResource(R.string.hifi_badge_desc),
-                    icon = Icons.Default.MusicNote,
+                    headlineText = stringResource(R.string.audio_open_equalizer_title),
+                    supportingText = stringResource(R.string.audio_open_equalizer_desc),
+                    icon = Icons.Default.Equalizer,
+                    position = SectionPosition.SINGLE,
+                    onClick = {
+                        context.startActivity(Intent(context, EqualizerActivity::class.java))
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Group 1: Output & Fidelity
+            SettingsSection(title = stringResource(R.string.audio_section_output_fidelity)) {
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_exclusive_mode),
+                    supportingText = stringResource(R.string.audio_exclusive_mode_desc),
+                    icon = Icons.Default.HighQuality,
                     position = SectionPosition.FIRST,
                     trailingContent = {
                         BouncySwitch(
-                            checked = enableHiFi,
+                            checked = isExclusiveModeEnabled,
                             onCheckedChange = {
-                                enableHiFi = it
-                                settingsManager.enableHiFi = it
+                                isExclusiveModeEnabled = it
+                                playbackManager.updateExclusiveDirectOutputEnabled(it)
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (enableHiFi) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isExclusiveModeEnabled) Icons.Default.Check else Icons.Default.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
                             }
                         )
                     }
-                )
-
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.hires_criterion_title),
-                    supportingText = if (HiResCriterion.fromId(hiResCriterion) == HiResCriterion.CATALOG) {
-                        stringResource(R.string.hires_criterion_catalog) + " — " + stringResource(R.string.hires_criterion_catalog_desc)
-                    } else {
-                        stringResource(R.string.hires_criterion_strict) + " — " + stringResource(R.string.hires_criterion_strict_desc)
-                    },
-                    icon = Icons.Default.HighQuality,
-                    position = SectionPosition.MIDDLE,
-                    onClick = { showHiResCriterionDialog = true }
                 )
 
                 SettingsPreferenceItem(
@@ -1147,20 +1168,51 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 )
 
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_exclusive_mode),
-                    supportingText = stringResource(R.string.audio_exclusive_mode_desc),
-                    icon = Icons.Default.HighQuality,
+                    headlineText = stringResource(R.string.audio_dither_title),
+                    supportingText = stringResource(R.string.audio_dither_desc),
+                    icon = Icons.Default.GraphicEq,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
+                        val isDither = playbackManager.isDitherEnabled
                         BouncySwitch(
-                            checked = isExclusiveModeEnabled,
-                            onCheckedChange = {
-                                isExclusiveModeEnabled = it
-                                playbackManager.updateExclusiveDirectOutputEnabled(it)
-                            },
+                            checked = isDither,
+                            onCheckedChange = { playbackManager.updateDitherEnabled(it) },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isExclusiveModeEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (isDither) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_preferred_device_title),
+                    supportingText = run {
+                        val prefId = playbackManager.preferredAudioDeviceId
+                        val devName = if (prefId < 0) null else playbackManager.getAvailableAudioOutputDevices().firstOrNull { it.id == prefId }?.name
+                        devName ?: stringResource(R.string.audio_preferred_device_auto)
+                    },
+                    icon = Icons.Default.Speaker,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showDevicePickerDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_smart_routing_title),
+                    supportingText = stringResource(R.string.audio_smart_routing_desc),
+                    icon = Icons.Default.Route,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        val isSmartRouting = playbackManager.isSmartOutputRoutingEnabled
+                        BouncySwitch(
+                            checked = isSmartRouting,
+                            onCheckedChange = { playbackManager.updateSmartOutputRoutingEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isSmartRouting) Icons.Default.Check else Icons.Default.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -1193,20 +1245,20 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 )
 
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_skip_silence_title),
-                    supportingText = stringResource(R.string.audio_skip_silence_desc),
+                    headlineText = stringResource(R.string.hifi_badge),
+                    supportingText = stringResource(R.string.hifi_badge_desc),
                     icon = Icons.Default.MusicNote,
                     position = SectionPosition.MIDDLE,
                     trailingContent = {
                         BouncySwitch(
-                            checked = isSkipSilenceEnabled,
+                            checked = enableHiFi,
                             onCheckedChange = {
-                                isSkipSilenceEnabled = it
-                                playbackManager.updateSkipSilenceEnabled(it)
+                                enableHiFi = it
+                                settingsManager.enableHiFi = it
                             },
                             thumbContent = {
                                 Icon(
-                                    imageVector = if (isSkipSilenceEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    imageVector = if (enableHiFi) Icons.Default.Check else Icons.Default.Close,
                                     contentDescription = null,
                                     modifier = Modifier.size(SwitchDefaults.IconSize)
                                 )
@@ -1216,42 +1268,22 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 )
 
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_dither_title),
-                    supportingText = stringResource(R.string.audio_dither_desc),
-                    icon = Icons.Default.GraphicEq,
-                    position = SectionPosition.MIDDLE,
-                    trailingContent = {
-                        val isDither = playbackManager.isDitherEnabled
-                        BouncySwitch(
-                            checked = isDither,
-                            onCheckedChange = { playbackManager.updateDitherEnabled(it) },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (isDither) Icons.Default.Check else Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-                )
-
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_lossy_headroom_title),
-                    supportingText = run {
-                        val curDb = playbackManager.lossyHeadroomDb
-                        val label = if (curDb >= -0.05f) {
-                            stringResource(R.string.audio_lossy_headroom_off)
-                        } else {
-                            String.format(java.util.Locale.US, "%.1f dB", curDb)
-                        }
-                        stringResource(R.string.audio_lossy_headroom_desc, label)
+                    headlineText = stringResource(R.string.hires_criterion_title),
+                    supportingText = if (HiResCriterion.fromId(hiResCriterion) == HiResCriterion.CATALOG) {
+                        stringResource(R.string.hires_criterion_catalog) + " — " + stringResource(R.string.hires_criterion_catalog_desc)
+                    } else {
+                        stringResource(R.string.hires_criterion_strict) + " — " + stringResource(R.string.hires_criterion_strict_desc)
                     },
-                    icon = Icons.Default.Tune,
-                    position = SectionPosition.MIDDLE,
-                    onClick = { showLossyHeadroomDialog = true }
+                    icon = Icons.Default.HighQuality,
+                    position = SectionPosition.LAST,
+                    onClick = { showHiResCriterionDialog = true }
                 )
+            }
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Group 2: Loudness & Real Quality
+            SettingsSection(title = stringResource(R.string.audio_section_loudness_quality)) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.replaygain_mode_title),
                     supportingText = run {
@@ -1263,7 +1295,7 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                         stringResource(R.string.replaygain_mode_desc, modeLabel)
                     },
                     icon = Icons.Default.Equalizer,
-                    position = SectionPosition.MIDDLE,
+                    position = SectionPosition.FIRST,
                     onClick = { showReplayGainModeDialog = true }
                 )
 
@@ -1358,39 +1390,39 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 }
 
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.quality_report_title),
-                    supportingText = stringResource(R.string.quality_report_desc),
-                    icon = Icons.Default.AutoAwesome,
+                    headlineText = stringResource(R.string.audio_lossy_headroom_title),
+                    supportingText = run {
+                        val curDb = playbackManager.lossyHeadroomDb
+                        val label = if (curDb >= -0.05f) {
+                            stringResource(R.string.audio_lossy_headroom_off)
+                        } else {
+                            String.format(java.util.Locale.US, "%.1f dB", curDb)
+                        }
+                        stringResource(R.string.audio_lossy_headroom_desc, label)
+                    },
+                    icon = Icons.Default.Tune,
                     position = SectionPosition.MIDDLE,
-                    onClick = { showQualityReportDialog = true }
+                    onClick = { showLossyHeadroomDialog = true }
                 )
 
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_smart_routing_title),
-                    supportingText = stringResource(R.string.audio_smart_routing_desc),
-                    icon = Icons.Default.Route,
-                    position = SectionPosition.MIDDLE,
-                    trailingContent = {
-                        val isSmartRouting = playbackManager.isSmartOutputRoutingEnabled
-                        BouncySwitch(
-                            checked = isSmartRouting,
-                            onCheckedChange = { playbackManager.updateSmartOutputRoutingEnabled(it) },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (isSmartRouting) Icons.Default.Check else Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
+                    headlineText = stringResource(R.string.quality_report_title),
+                    supportingText = stringResource(R.string.quality_report_desc),
+                    icon = Icons.Default.AutoAwesome,
+                    position = SectionPosition.LAST,
+                    onClick = { showQualityReportDialog = true }
                 )
+            }
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Group 3: Playback & Automation
+            SettingsSection(title = stringResource(R.string.audio_section_playback_automation)) {
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.audio_auto_car_eq_title),
                     supportingText = stringResource(R.string.audio_auto_car_eq_desc),
                     icon = Icons.Default.DirectionsCar,
-                    position = SectionPosition.MIDDLE,
+                    position = SectionPosition.FIRST,
                     trailingContent = {
                         val isAutoCarEq = playbackManager.isAutoCarEqEnabled
                         BouncySwitch(
@@ -1405,39 +1437,6 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                             }
                         )
                     }
-                )
-
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_remote_raw_title),
-                    supportingText = stringResource(R.string.audio_remote_raw_desc),
-                    icon = Icons.Default.Cloud,
-                    position = SectionPosition.MIDDLE,
-                    trailingContent = {
-                        val isRemoteRaw = playbackManager.isRemoteRawLosslessEnabled
-                        BouncySwitch(
-                            checked = isRemoteRaw,
-                            onCheckedChange = { playbackManager.updateRemoteRawLosslessEnabled(it) },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (isRemoteRaw) Icons.Default.Check else Icons.Default.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    }
-                )
-
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.audio_preferred_device_title),
-                    supportingText = run {
-                        val prefId = playbackManager.preferredAudioDeviceId
-                        val devName = if (prefId < 0) null else playbackManager.getAvailableAudioOutputDevices().firstOrNull { it.id == prefId }?.name
-                        devName ?: stringResource(R.string.audio_preferred_device_auto)
-                    },
-                    icon = Icons.Default.Speaker,
-                    position = SectionPosition.MIDDLE,
-                    onClick = { showDevicePickerDialog = true }
                 )
 
                 SettingsPreferenceItem(
@@ -1491,59 +1490,34 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                 )
 
                 SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.remote_cache_title),
-                    supportingText = run {
-                        val curMb = playbackManager.remoteAudioCacheSizeMb
-                        val usedMb = String.format(java.util.Locale.US, "%.1f", playbackManager.getRemoteAudioCacheUsedBytes() / (1024.0 * 1024.0))
-                        stringResource(
-                            R.string.remote_cache_desc,
-                            if (curMb <= 0) stringResource(R.string.disabled) else "${curMb} MB",
-                            usedMb
-                        )
-                    },
-                    icon = Icons.Default.Storage,
-                    position = SectionPosition.MIDDLE,
-                    onClick = { showRemoteCacheDialog = true }
-                )
-
-                SettingsPreferenceItem(
-                    headlineText = stringResource(R.string.scrobble_section_title),
-                    supportingText = stringResource(R.string.scrobble_section_desc),
-                    icon = Icons.Default.Sync,
-                    position = SectionPosition.MIDDLE,
-                    onClick = { showScrobbleDialog = true }
-                )
-
-                if (BuildConfig.HAS_NOTHING_GLYPH) {
-                    SettingsPreferenceItem(
-                        headlineText = stringResource(R.string.nothing_glyph_title),
-                        supportingText = stringResource(R.string.nothing_glyph_desc),
-                        icon = Icons.Default.AutoAwesome,
-                        position = SectionPosition.MIDDLE,
-                        onClick = { showGlyphModeDialog = true },
-                        trailingContent = {
-                            val enabled = playbackManager.isNothingGlyphEnabled
-                            BouncySwitch(
-                                checked = enabled,
-                                onCheckedChange = { playbackManager.updateNothingGlyphEnabled(it) },
-                                thumbContent = {
-                                    Icon(
-                                        imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                                    )
-                                }
-                            )
-                        }
-                    )
-                }
-
-                SettingsPreferenceItem(
                     headlineText = stringResource(R.string.crossfade_time),
                     supportingText = if (crossfadeDurationSeconds > 0) "${crossfadeDurationSeconds}s" else stringResource(R.string.disabled),
                     icon = Icons.Default.Tune,
                     position = SectionPosition.MIDDLE,
                     onClick = { showCrossfadeDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_skip_silence_title),
+                    supportingText = stringResource(R.string.audio_skip_silence_desc),
+                    icon = Icons.Default.MusicNote,
+                    position = SectionPosition.MIDDLE,
+                    trailingContent = {
+                        BouncySwitch(
+                            checked = isSkipSilenceEnabled,
+                            onCheckedChange = {
+                                isSkipSilenceEnabled = it
+                                playbackManager.updateSkipSilenceEnabled(it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isSkipSilenceEnabled) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
                 )
 
                 SettingsPreferenceItem(
@@ -1593,6 +1567,82 @@ fun AudioSettingsScreen(onBack: () -> Unit) {
                     }
                 )
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Group 4: Streaming, Scrobbling & Hardware Extras
+            SettingsSection(title = stringResource(R.string.audio_section_streaming_extras)) {
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.audio_remote_raw_title),
+                    supportingText = stringResource(R.string.audio_remote_raw_desc),
+                    icon = Icons.Default.Cloud,
+                    position = SectionPosition.FIRST,
+                    trailingContent = {
+                        val isRemoteRaw = playbackManager.isRemoteRawLosslessEnabled
+                        BouncySwitch(
+                            checked = isRemoteRaw,
+                            onCheckedChange = { playbackManager.updateRemoteRawLosslessEnabled(it) },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (isRemoteRaw) Icons.Default.Check else Icons.Default.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.remote_cache_title),
+                    supportingText = run {
+                        val curMb = playbackManager.remoteAudioCacheSizeMb
+                        val usedMb = String.format(java.util.Locale.US, "%.1f", playbackManager.getRemoteAudioCacheUsedBytes() / (1024.0 * 1024.0))
+                        stringResource(
+                            R.string.remote_cache_desc,
+                            if (curMb <= 0) stringResource(R.string.disabled) else "${curMb} MB",
+                            usedMb
+                        )
+                    },
+                    icon = Icons.Default.Storage,
+                    position = SectionPosition.MIDDLE,
+                    onClick = { showRemoteCacheDialog = true }
+                )
+
+                SettingsPreferenceItem(
+                    headlineText = stringResource(R.string.scrobble_section_title),
+                    supportingText = stringResource(R.string.scrobble_section_desc),
+                    icon = Icons.Default.Sync,
+                    position = if (BuildConfig.HAS_NOTHING_GLYPH) SectionPosition.MIDDLE else SectionPosition.LAST,
+                    onClick = { showScrobbleDialog = true }
+                )
+
+                if (BuildConfig.HAS_NOTHING_GLYPH) {
+                    SettingsPreferenceItem(
+                        headlineText = stringResource(R.string.nothing_glyph_title),
+                        supportingText = stringResource(R.string.nothing_glyph_desc),
+                        icon = Icons.Default.AutoAwesome,
+                        position = SectionPosition.LAST,
+                        onClick = { showGlyphModeDialog = true },
+                        trailingContent = {
+                            val enabled = playbackManager.isNothingGlyphEnabled
+                            BouncySwitch(
+                                checked = enabled,
+                                onCheckedChange = { playbackManager.updateNothingGlyphEnabled(it) },
+                                thumbContent = {
+                                    Icon(
+                                        imageVector = if (enabled) Icons.Default.Check else Icons.Default.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
