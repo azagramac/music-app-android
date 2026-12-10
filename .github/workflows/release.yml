@@ -134,7 +134,7 @@ jobs:
             MAKE_LATEST="true"
             RELEASE_NAME="Music ${TAG}"
             APK_FILENAME="music-v${BASE_SEMVER}-arm64-v8a-release.apk"
-            FOSS_APK_FILENAME="music-v${BASE_SEMVER}-arm64-v8a-foss.apk"
+            FOSS_APK_FILENAME="music-v${BASE_SEMVER}-arm64-v8a-fdroid.apk"
           fi
 
           echo "version=${EFFECTIVE_VERSION}" >> "${GITHUB_OUTPUT}"

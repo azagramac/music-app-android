@@ -65,4 +65,14 @@ class AppUpdateManagerTest {
         assertNull(AppUpdateManager.parseReleaseJson(draftJson))
         assertNull(AppUpdateManager.parseReleaseJson(preJson))
     }
+
+    @Test
+    fun selectApkAsset_distinguishesFdroidAndReleaseApks() {
+        val assets = listOf(
+            AppUpdateManager.ReleaseAsset("music-v2.3.0-arm64-v8a-fdroid.apk", "https://example.com/fdroid.apk", 20_000_000L),
+            AppUpdateManager.ReleaseAsset("music-v2.3.0-arm64-v8a-release.apk", "https://example.com/release.apk", 22_000_000L),
+        )
+        assertEquals("music-v2.3.0-arm64-v8a-release.apk", AppUpdateManager.selectApkAsset(assets, "full")?.name)
+        assertEquals("music-v2.3.0-arm64-v8a-fdroid.apk", AppUpdateManager.selectApkAsset(assets, "foss")?.name)
+    }
 }

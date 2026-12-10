@@ -49,7 +49,7 @@ AutoName: Music
 
 RepoType: git
 Repo: https://github.com/azagramac/music-app-android.git
-Binaries: https://github.com/azagramac/music-app-android/releases/download/v%v/music-v%v-arm64-v8a-foss.apk
+Binaries: https://github.com/azagramac/music-app-android/releases/download/v%v/music-v%v-arm64-v8a-fdroid.apk
 
 Builds:
   - versionName: 2.3.0
