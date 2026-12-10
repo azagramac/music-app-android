@@ -43,7 +43,7 @@ AuthorWebSite: https://github.com/azagramac
 SourceCode: https://github.com/azagramac/music-app-android
 IssueTracker: https://github.com/azagramac/music-app-android/issues
 Changelog: https://github.com/azagramac/music-app-android/blob/master/CHANGELOG.md
-Donate: https://ko-fi.com/Q5Q4MFTH6
+Donate: https://www.paypal.com/paypalme/AzagraMac
 
 AutoName: Music
 
