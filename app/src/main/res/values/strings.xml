@@ -838,9 +838,9 @@
     <string name="lastfm_sign_in">Sign in to Last.fm</string>
     <string name="lastfm_sign_out">Disconnect Last.fm</string>
     <string name="nothing_glyph_title">Nothing Phone Glyph Interface</string>
-    <string name="nothing_glyph_desc">Show subtle track progress or pulse on rear Glyph strip (C1) during playback</string>
-    <string name="nothing_glyph_mode_progress">Track Progress (C1 strip)</string>
-    <string name="nothing_glyph_mode_pulse">Subtle Ambient Pulse</string>
+    <string name="nothing_glyph_desc">Briefly pulse the rear Glyph strip (C1) on track change when face-down (Flip to Glyph). Disabled in Battery Saver or below 20% battery</string>
+    <string name="nothing_glyph_mode_progress">Brief single pulse (on track change)</string>
+    <string name="nothing_glyph_mode_pulse">Gentle double pulse (on track change)</string>
     <string name="sleep_end_of_track">End of current track</string>
     <string name="sleep_fade_out">Smooth 10s fade-out</string>
     <string name="auto_recents">Recent Plays</string>

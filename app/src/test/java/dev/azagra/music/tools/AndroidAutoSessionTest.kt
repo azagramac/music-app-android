@@ -134,6 +134,71 @@ class AndroidAutoSessionTest {
     }
 
     @Test
+    fun nothingGlyphRespectsFlipToGlyphBatterySaverAndLowBattery() {
+        // Flip-to-Glyph face-down orientation check (z <= -7.5 m/s²)
+        assertTrue(NothingGlyphController.isFaceDown(-9.81f))
+        assertTrue(NothingGlyphController.isFaceDown(-7.5f))
+        assertFalse(NothingGlyphController.isFaceDown(-7.4f))
+        assertFalse(NothingGlyphController.isFaceDown(0f))
+        assertFalse(NothingGlyphController.isFaceDown(9.81f))
+
+        // Must be face-down
+        assertFalse(
+            NothingGlyphController.shouldIlluminate(
+                enabled = true,
+                suppressedByAndroidAuto = false,
+                isPlaying = true,
+                isFaceDown = false,
+                isPowerSaveMode = false,
+                batteryPercent = 85,
+            )
+        )
+        // Blocked in Battery Saver
+        assertFalse(
+            NothingGlyphController.shouldIlluminate(
+                enabled = true,
+                suppressedByAndroidAuto = false,
+                isPlaying = true,
+                isFaceDown = true,
+                isPowerSaveMode = true,
+                batteryPercent = 85,
+            )
+        )
+        // Blocked below 20% battery (and unknown -1)
+        assertFalse(
+            NothingGlyphController.shouldIlluminate(
+                enabled = true,
+                suppressedByAndroidAuto = false,
+                isPlaying = true,
+                isFaceDown = true,
+                isPowerSaveMode = false,
+                batteryPercent = 19,
+            )
+        )
+        assertFalse(
+            NothingGlyphController.shouldIlluminate(
+                enabled = true,
+                suppressedByAndroidAuto = false,
+                isPlaying = true,
+                isFaceDown = true,
+                isPowerSaveMode = false,
+                batteryPercent = -1,
+            )
+        )
+        // Allowed at exactly 20% when face-down and not in Battery Saver
+        assertTrue(
+            NothingGlyphController.shouldIlluminate(
+                enabled = true,
+                suppressedByAndroidAuto = false,
+                isPlaying = true,
+                isFaceDown = true,
+                isPowerSaveMode = false,
+                batteryPercent = 20,
+            )
+        )
+    }
+
+    @Test
     fun androidAutoStateClearsOnExitOrBluetoothHeadsetWhenUiModeCarIsFalse() {
         assertTrue(MusicService.resolveAndroidAutoActive(uiModeCar = true, hasLiveCarControllers = false, clearedByExitOrHeadset = false))
         assertTrue(MusicService.resolveAndroidAutoActive(uiModeCar = false, hasLiveCarControllers = true, clearedByExitOrHeadset = false))

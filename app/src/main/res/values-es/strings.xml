@@ -839,9 +839,9 @@
     <string name="lastfm_sign_in">Conectar Last.fm</string>
     <string name="lastfm_sign_out">Desconectar Last.fm</string>
     <string name="nothing_glyph_title">Nothing Phone Glyph Interface</string>
-    <string name="nothing_glyph_desc">Muestra el progreso de la pista o un pulso sutil en la barra trasera Glyph (C1)</string>
-    <string name="nothing_glyph_mode_progress">Progreso de pista (barra C1)</string>
-    <string name="nothing_glyph_mode_pulse">Pulso ambiental sutil</string>
+    <string name="nothing_glyph_desc">Ilumina brevemente la barra trasera Glyph (C1) al cambiar de canción si está boca abajo (Flip to Glyph). Se desactiva en ahorro de batería o con menos del 20%</string>
+    <string name="nothing_glyph_mode_progress">Pulso breve (al cambiar de canción)</string>
+    <string name="nothing_glyph_mode_pulse">Doble pulso suave (al cambiar de canción)</string>
     <string name="sleep_end_of_track">Al acabar esta canción</string>
     <string name="sleep_fade_out">Desvanecimiento suave (10 s)</string>
     <string name="auto_recents">Recientes</string>
