@@ -11,13 +11,13 @@ import android.content.Context
 @Suppress("UNUSED_PARAMETER")
 class NothingGlyphController(context: Context) {
 
-    fun isSupportedDevice(): Boolean = false
+    fun isSupportedDevice(): Boolean = Companion.isDeviceSupported()
 
     fun setSuppressed(suppressed: Boolean) = Unit
 
     fun setEnabled(enabled: Boolean) = Unit
 
-    fun updatePlayback(isPlaying: Boolean, progressFraction: Float, mode: Int) = Unit
+    fun onTrackChanged(isPlaying: Boolean, mode: Int) = Unit
 
     fun onPlaybackPaused() = Unit
 
@@ -26,11 +26,26 @@ class NothingGlyphController(context: Context) {
     companion object {
         const val MODE_TRACK_PROGRESS = 0
         const val MODE_SUBTLE_PULSE = 1
+        const val MIN_BATTERY_PERCENT = 20
+        const val FACE_DOWN_Z_THRESHOLD = -7.5f
+
+        fun isDeviceSupported(): Boolean = false
+
+        fun isFaceDown(zAxis: Float): Boolean = zAxis <= FACE_DOWN_Z_THRESHOLD
 
         fun shouldIlluminate(
             enabled: Boolean,
             suppressedByAndroidAuto: Boolean,
             isPlaying: Boolean,
-        ): Boolean = enabled && !suppressedByAndroidAuto && isPlaying
+            isFaceDown: Boolean = true,
+            isPowerSaveMode: Boolean = false,
+            batteryPercent: Int = 100,
+        ): Boolean =
+            enabled &&
+                !suppressedByAndroidAuto &&
+                isPlaying &&
+                isFaceDown &&
+                !isPowerSaveMode &&
+                batteryPercent >= MIN_BATTERY_PERCENT
     }
 }

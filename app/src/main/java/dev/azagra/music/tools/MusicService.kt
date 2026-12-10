@@ -664,7 +664,6 @@ class MusicService : MediaLibraryService() {
                 } else {
                     monitorJob?.cancel()
                     scrobbleJob?.cancel()
-                    glyphJob?.cancel()
                     nothingGlyphController?.onPlaybackPaused()
                     stopWidgetUpdateTimer()
                     updateWidget()
@@ -2044,19 +2043,18 @@ class MusicService : MediaLibraryService() {
     private val scrobbleTracker = ScrobbleTimeTracker()
     private var monitorJob: Job? = null
     private var scrobbleJob: Job? = null
-    private var glyphJob: Job? = null
+    private var lastGlyphTrackId: Long? = null
 
     /**
      * Event-driven scheduler replacing the legacy 200 ms polling loop:
      * - Schedules a single one-shot crossfade/automix timer at (duration - fadeMs) only when active (<= 50 ms accuracy).
      * - Uses monotonic [ScrobbleTimeTracker] + single one-shot timer for scrobble submission.
-     * - Runs Nothing Glyph updates at <= 1 Hz only when Glyph is enabled and not in Android Auto.
+     * - Triggers a one-shot Nothing Glyph cue on track change (Flip-to-Glyph, >= 20% battery, no Battery Saver, no Android Auto).
      * - Loop detection is handled directly by [Player.Listener.onPositionDiscontinuity].
      */
     private fun startCrossfadeMonitor() {
         monitorJob?.cancel()
         scrobbleJob?.cancel()
-        glyphJob?.cancel()
 
         val playbackManager = PlaybackManager.getInstance(applicationContext)
         val mp = exoPlayer ?: return
@@ -2100,26 +2098,17 @@ class MusicService : MediaLibraryService() {
 
         if (!isPlayingNow || !isPlayerPrepared) return
 
-        // 2. Nothing Glyph updates at <= 1 Hz, only when enabled and not in Android Auto
-        if (dev.azagra.music.BuildConfig.HAS_NOTHING_GLYPH && settingsManager.isNothingGlyphEnabled && !lastCarModeActive && duration > 0L) {
-            glyphJob = serviceScope.launch {
-                while (isActive) {
-                    val player = exoPlayer
-                    if (player == null || !player.isPlaying || lastCarModeActive || !settingsManager.isNothingGlyphEnabled) {
-                        nothingGlyphController?.onPlaybackPaused()
-                        break
-                    }
-                    val pos = player.currentPosition.coerceAtLeast(0L)
-                    val dur = player.duration.takeIf { it != C.TIME_UNSET && it > 0L } ?: duration
-                    if (dur > 0L) {
-                        val progress = (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
-                        nothingGlyphController?.updatePlayback(true, progress, settingsManager.nothingGlyphMode)
-                    }
-                    delay(1000L)
-                }
+        // 2. Nothing Glyph one-shot track-change cue (Flip-to-Glyph, >= 20% battery, no Battery Saver, no Android Auto)
+        if (dev.azagra.music.BuildConfig.HAS_NOTHING_GLYPH && curTrack != null) {
+            if (lastCarModeActive || !settingsManager.isNothingGlyphEnabled) {
+                nothingGlyphController?.onPlaybackPaused()
+            } else if (lastGlyphTrackId != curTrack.id) {
+                lastGlyphTrackId = curTrack.id
+                nothingGlyphController?.onTrackChanged(
+                    isPlaying = true,
+                    mode = settingsManager.nothingGlyphMode,
+                )
             }
-        } else if (lastCarModeActive) {
-            nothingGlyphController?.onPlaybackPaused()
         }
 
         // 3. One-shot scheduled crossfade / automix trigger (only when enabled & not looping)
@@ -2914,7 +2903,7 @@ class MusicService : MediaLibraryService() {
         pauseTimeoutJob?.cancel()
         monitorJob?.cancel()
         scrobbleJob?.cancel()
-        glyphJob?.cancel()
+        lastGlyphTrackId = null
         runSafeUnit("MusicService", "stopPlayersOnDestroy") {
             val pm = PlaybackManager.getInstance(applicationContext)
             pm.flushStatsNow()

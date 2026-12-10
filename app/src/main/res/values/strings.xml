@@ -838,9 +838,9 @@
     <string name="lastfm_sign_in">Sign in to Last.fm</string>
     <string name="lastfm_sign_out">Disconnect Last.fm</string>
     <string name="nothing_glyph_title">Nothing Phone Glyph Interface</string>
-    <string name="nothing_glyph_desc">Show subtle track progress or pulse on rear Glyph strip (C1) during playback</string>
-    <string name="nothing_glyph_mode_progress">Track Progress (C1 strip)</string>
-    <string name="nothing_glyph_mode_pulse">Subtle Ambient Pulse</string>
+    <string name="nothing_glyph_desc" formatted="false">Briefly pulse the rear Glyph strip (C1) on track change when face-down (Flip to Glyph). Disabled in Battery Saver or below 20% battery</string>
+    <string name="nothing_glyph_mode_progress">Brief single pulse (on track change)</string>
+    <string name="nothing_glyph_mode_pulse">Gentle double pulse (on track change)</string>
     <string name="sleep_end_of_track">End of current track</string>
     <string name="sleep_fade_out">Smooth 10s fade-out</string>
     <string name="auto_recents">Recent Plays</string>
@@ -938,4 +938,22 @@
     <string name="widget_override_play">Play button</string>
     <string name="widget_override_output">Output</string>
     <string name="widget_override_accent">Accent</string>
+    <!-- Unified Equalizer v2.3.0 -->
+    <string name="eq_menu_more">More equalizer options</string>
+    <string name="eq_mode_64bit">64-bit DSP (10-Band)</string>
+    <string name="eq_mode_5band">System EQ (5-Band)</string>
+    <string name="eq_badge_64bit">64-bit · 10-Band</string>
+    <string name="eq_badge_5band">5-Band System</string>
+    <string name="eq_badge_auto_car">Auto · Android Auto</string>
+    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_crossfeed_short">Crossfeed</string>
+    <string name="eq_crossfeed_car_short">Crossfeed · Auto off</string>
+    <string name="eq_route_banner_car_auto">Android Auto connected · Auto-applied Android Auto profile</string>
+    <string name="eq_route_banner_bitperfect">Direct output · Bit-Perfect Bypass</string>
+    <string name="audio_open_equalizer_title">Open Equalizer &amp; Effects</string>
+    <string name="audio_open_equalizer_desc">10-band 64-bit EQ curve, profiles (Ear BT, Hi-Res, Android Auto) &amp; radial effects</string>
+    <string name="audio_section_output_fidelity">Output &amp; Fidelity</string>
+    <string name="audio_section_loudness_quality">Loudness &amp; Real Quality</string>
+    <string name="audio_section_playback_automation">Playback &amp; Automation</string>
+    <string name="audio_section_streaming_extras">Streaming, Scrobbling &amp; Extras</string>
 </resources>

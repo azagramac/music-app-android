@@ -839,9 +839,9 @@
     <string name="lastfm_sign_in">Conectar Last.fm</string>
     <string name="lastfm_sign_out">Desconectar Last.fm</string>
     <string name="nothing_glyph_title">Nothing Phone Glyph Interface</string>
-    <string name="nothing_glyph_desc">Muestra el progreso de la pista o un pulso sutil en la barra trasera Glyph (C1)</string>
-    <string name="nothing_glyph_mode_progress">Progreso de pista (barra C1)</string>
-    <string name="nothing_glyph_mode_pulse">Pulso ambiental sutil</string>
+    <string name="nothing_glyph_desc" formatted="false">Ilumina brevemente la barra trasera Glyph (C1) al cambiar de canción si está boca abajo (Flip to Glyph). Se desactiva en ahorro de batería o con menos del 20%</string>
+    <string name="nothing_glyph_mode_progress">Pulso breve (al cambiar de canción)</string>
+    <string name="nothing_glyph_mode_pulse">Doble pulso suave (al cambiar de canción)</string>
     <string name="sleep_end_of_track">Al acabar esta canción</string>
     <string name="sleep_fade_out">Desvanecimiento suave (10 s)</string>
     <string name="auto_recents">Recientes</string>
@@ -939,4 +939,22 @@
     <string name="widget_override_play">Botón play</string>
     <string name="widget_override_output">Salida</string>
     <string name="widget_override_accent">Acento</string>
+    <!-- Unified Equalizer v2.3.0 -->
+    <string name="eq_menu_more">Más opciones del ecualizador</string>
+    <string name="eq_mode_64bit">DSP 64-bit (10 bandas)</string>
+    <string name="eq_mode_5band">EQ del sistema (5 bandas)</string>
+    <string name="eq_badge_64bit">64-bit · 10 bandas</string>
+    <string name="eq_badge_5band">Sistema 5 bandas</string>
+    <string name="eq_badge_auto_car">Auto · Android Auto</string>
+    <string name="eq_preset_custom">Personalizado</string>
+    <string name="eq_crossfeed_short">Crossfeed</string>
+    <string name="eq_crossfeed_car_short">Crossfeed · Auto desact.</string>
+    <string name="eq_route_banner_car_auto">Android Auto conectado · Perfil Android Auto aplicado automáticamente</string>
+    <string name="eq_route_banner_bitperfect">Salida directa · Bypass Bit-Perfect</string>
+    <string name="audio_open_equalizer_title">Abrir Ecualizador y efectos</string>
+    <string name="audio_open_equalizer_desc">Curva EQ 64-bit de 10 bandas, perfiles (Ear BT, Hi-Res, Android Auto) y efectos radiales</string>
+    <string name="audio_section_output_fidelity">Salida y fidelidad</string>
+    <string name="audio_section_loudness_quality">Sonoridad y calidad real</string>
+    <string name="audio_section_playback_automation">Reproducción y automatización</string>
+    <string name="audio_section_streaming_extras">Streaming, scrobbling y extras</string>
 </resources>

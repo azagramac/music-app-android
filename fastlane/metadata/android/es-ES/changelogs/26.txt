@@ -1,0 +1,5 @@
+- Nuevo Ecualizador Material 3 Expressive: curva spline (0,1 dB), diales rotatorios 2x2 (Graves, Virtualizador, Volumen, Balance) y tarjetas plegables de Reverberación, Dinámica y Tono.
+- 4 perfiles: Flat, Ear BT, Hi-Res (dorado) y Android Auto automático.
+- Ajustes de Audio reorganizados en 4 secciones con banner de salida.
+- Flip to Glyph: pulso breve al cambiar de pista boca abajo (apagado en ahorro, <20% y móviles no-Nothing).
+- Corregido crash inicial, cola remota y notificaciones.

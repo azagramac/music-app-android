@@ -69,6 +69,11 @@ internal class PlaybackNotificationController(
     private val appContext: Context = context.applicationContext
 
     private var widgetUpdateJob: Job? = null
+    private var pendingNotificationJob: Job? = null
+    private var notificationChannelCreated: Boolean = false
+    private var hasPostedForegroundNotification: Boolean = false
+    private var lastPostedNotificationKey: String? = null
+    private var lastNotificationPostedElapsedMs: Long = 0L
     private var lastSongForBlur: Song? = null
     private var lastBlurredBitmap: Bitmap? = null
     private var lastSongForRounded: Song? = null
@@ -193,11 +198,46 @@ internal class PlaybackNotificationController(
             adapter?.notifyStateChanged()
         }
 
+        val pm = PlaybackManager.getInstance(appContext)
+        val notificationKey = "${song.id}|$isPlaying|$keepForeground|${effectiveArt != null}|${pm.isShuffle}|${song.isFavorite}"
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val elapsedSinceLastPost = nowElapsed - lastNotificationPostedElapsedMs
+
+        if (hasPostedForegroundNotification && notificationKey == lastPostedNotificationKey && elapsedSinceLastPost < 1500L) {
+            return
+        }
+
+        if (hasPostedForegroundNotification && elapsedSinceLastPost < MIN_NOTIFICATION_POST_INTERVAL_MS) {
+            pendingNotificationJob?.cancel()
+            val delayMs = (MIN_NOTIFICATION_POST_INTERVAL_MS - elapsedSinceLastPost).coerceAtLeast(16L)
+            pendingNotificationJob = serviceScope.launch {
+                delay(delayMs)
+                postNotificationNow(song, isPlaying, effectiveArt, keepForeground, pm, notificationKey)
+            }
+            return
+        }
+
+        pendingNotificationJob?.cancel()
+        pendingNotificationJob = null
+        postNotificationNow(song, isPlaying, effectiveArt, keepForeground, pm, notificationKey)
+    }
+
+    private fun postNotificationNow(
+        song: Song,
+        isPlaying: Boolean,
+        effectiveArt: Bitmap?,
+        keepForeground: Boolean,
+        pm: PlaybackManager,
+        notificationKey: String,
+    ) {
         val channelId = "music_playback_channel"
-        val channel = NotificationChannel(
-            channelId, "Music Playback", NotificationManager.IMPORTANCE_LOW
-        )
-        appContext.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        if (!notificationChannelCreated) {
+            val channel = NotificationChannel(
+                channelId, "Music Playback", NotificationManager.IMPORTANCE_LOW
+            )
+            appContext.getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+            notificationChannelCreated = true
+        }
 
         val intent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK
@@ -218,7 +258,6 @@ internal class PlaybackNotificationController(
             )
         }
 
-        val pm = PlaybackManager.getInstance(appContext)
         val shuffleAction = NotificationCompat.Action(
             if (pm.isShuffle) R.drawable.ic_shuffle_on else R.drawable.ic_shuffle,
             "Shuffle",
@@ -256,6 +295,9 @@ internal class PlaybackNotificationController(
         }
 
         val notification = builder.build()
+        lastPostedNotificationKey = notificationKey
+        lastNotificationPostedElapsedMs = android.os.SystemClock.elapsedRealtime()
+        hasPostedForegroundNotification = true
 
         try {
             onStartForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
@@ -561,5 +603,6 @@ internal class PlaybackNotificationController(
 
     companion object {
         private const val WIDGET_PROGRESS_SMOOTH_TICK_MS = 350L
+        private const val MIN_NOTIFICATION_POST_INTERVAL_MS = 260L
     }
 }

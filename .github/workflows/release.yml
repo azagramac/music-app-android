@@ -41,18 +41,10 @@ jobs:
         with:
           cache-read-only: ${{ github.ref_name != 'main' && github.ref_name != 'master' }}
 
-      - name: 🤖 Setup Android SDK
-        run: |
-          set -euo pipefail
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          if [ -x "${SDKMANAGER}" ]; then
-            echo "::group::📦 Accepting licenses"
-            yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
-            echo "::endgroup::"
-            echo "::group::📦 Installing platform and build-tools"
-            "${SDKMANAGER}" "platforms;android-37.1" "build-tools;37.0.0" || true
-            echo "::endgroup::"
-          fi
+      - name: 🤖 Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-37.1 build-tools;37.0.0"
 
       - name: 🔑 Get signing keystore
         env:
