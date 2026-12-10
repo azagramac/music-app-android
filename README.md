@@ -97,7 +97,7 @@
 | Requirement | Supported Specification |
 |---|---|
 | **Android Version** | **Android 13+** (`minSdk = 33`, `targetSdk = 37`, `compileSdk = 37.1`) |
-| **CPU Architecture (ABI)** | **`arm64-v8a`** (64-bit ARM devices) |
+| **CPU Architecture (ABI)** | **`arm64-v8a`** / **`arm64-v9`** (64-bit ARM devices) |
 | **USB DAC Bit-Perfect** | Android 14+ (`API 34+`) with compatible USB DAC / wired audio sink |
 | **Bluetooth A2DP Telemetry** | Android 13–16 (`BLUETOOTH_CONNECT` permission; `extendedCodecType` on Android 15/16) |
 | **Android Auto** | Wired & wireless Android Auto via Media3 `MediaLibraryService` |
