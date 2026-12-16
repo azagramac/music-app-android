@@ -108,6 +108,6 @@ jobs:
       - name: 📤 Upload unsigned FOSS APK (inspection only)
         uses: actions/upload-artifact@v7
         with:
-          name: music-foss-unsigned-apk
+          name: music-fdroid-unsigned-apk
           path: app/build/outputs/apk/foss/release/Music-foss-release-unsigned.apk
           retention-days: 14

@@ -245,8 +245,17 @@ object AppUpdateManager {
         val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
         if (apks.isEmpty()) return null
         val flavorLower = flavor.lowercase()
+        if (flavorLower == "foss" || flavorLower == "fdroid") {
+            return apks.firstOrNull {
+                val n = it.name.lowercase()
+                n.contains("fdroid") || n.contains("foss")
+            } ?: apks.first()
+        }
         return apks.firstOrNull { it.name.lowercase().contains(flavorLower) }
-            ?: apks.firstOrNull { !it.name.lowercase().contains("foss") }
+            ?: apks.firstOrNull {
+                val n = it.name.lowercase()
+                !n.contains("foss") && !n.contains("fdroid")
+            }
             ?: apks.first()
     }
 
