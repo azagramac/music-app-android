@@ -18,6 +18,23 @@ import androidx.core.view.WindowCompat
 import dev.azagra.music.tools.SettingsManager
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+
+/**
+ * Cycles through the four app appearance modes supported by Music while keeping
+ * persisted `themeMode` strictly in 0..2 for compatibility across all activities:
+ * - 0 (System, false) -> 1 (Light, false)
+ * - 1 (Light, false) -> 2 (Dark, false)
+ * - 2 (Dark, false) -> 2 (AMOLED, true)
+ * - 2 (AMOLED, true) -> 0 (System, false)
+ */
+fun nextAppThemeState(currentThemeMode: Int, currentAmoled: Boolean): Pair<Int, Boolean> =
+    when {
+        currentThemeMode == 0 -> 1 to false
+        currentThemeMode == 1 -> 2 to false
+        currentThemeMode == 2 && !currentAmoled -> 2 to true
+        else -> 0 to false
+    }
 
 private val DarkColorScheme = darkColorScheme(
     primary = Purple80,
@@ -191,11 +208,22 @@ fun MusicTheme(
     }
 
     val colorScheme = if (darkTheme && useAmoledPitchBlack) {
+        val baseDark = lerp(Color.Black, baseColorScheme.surfaceContainer, 0.25f)
+        val tint = baseColorScheme.primary
+        val containerLowest = Color.Black
+        val containerLow = lerp(baseDark, tint, 0.04f)
+        val container = lerp(Color(0xFF0E0D11), tint, 0.06f)
+        val containerHigh = lerp(Color(0xFF17151C), tint, 0.08f)
+        val containerHighest = lerp(Color(0xFF211E28), tint, 0.10f)
         baseColorScheme.copy(
             background = Color.Black,
             surface = Color.Black,
-            surfaceVariant = Color(0xFF121212),
-            secondaryContainer = Color(0xFF121212)
+            surfaceContainerLowest = containerLowest,
+            surfaceContainerLow = containerLow,
+            surfaceContainer = container,
+            surfaceContainerHigh = containerHigh,
+            surfaceContainerHighest = containerHighest,
+            surfaceVariant = containerHigh
         )
     } else {
         baseColorScheme

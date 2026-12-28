@@ -1708,7 +1708,17 @@ fun PlayerOptionsBottomSheet(
                         )
                     }
 
-                    // 5. Share
+                    // 5. Lyrics
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        OptionButton(
+                            icon = Icons.Default.Lyrics,
+                            label = stringResource(R.string.option_lyrics),
+                            active = playbackManager.showCoverLyrics,
+                            onClick = onShowLyrics
+                        )
+                    }
+
+                    // 6. Share
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         OptionButton(
                             icon = Icons.Default.Share,

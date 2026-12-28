@@ -1,27 +1,64 @@
 package dev.azagra.music.ui.screens.resume
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.toPath
 import androidx.compose.material3.toShape
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -30,9 +67,14 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,15 +84,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import dev.azagra.music.R
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.SongCoverImage
 import dev.azagra.music.ui.player.ScallopPlayPauseButtonWithProgress
+import dev.azagra.music.ui.player.rememberArtworkPalette
 import dev.azagra.music.ui.theme.getControlsPrimaryColor
 import dev.azagra.music.ui.utils.bounceClick
+import dev.azagra.music.ui.utils.songSwipeGestures
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -65,77 +118,78 @@ fun HeroSection(
     totalPlays: Long = 0L,
     onArtistClick: ((String) -> Unit)? = null,
     onSongClick: ((Song) -> Unit)? = null,
+    onGenreClick: ((String) -> Unit)? = null,
     hasBlurBackground: Boolean = false,
     isDarkTheme: Boolean = false,
     useCustomControlsColor: Boolean = false,
     controlsColorPalette: Int = 0,
-    playbackProgress: Float = 0f,
+    controlsIconStyle: Int = 0,
+    isControlsFilled: Boolean = false,
+    showBadges: Boolean = true,
+    showIntegratedMiniPlayer: Boolean = true,
+    progressProvider: () -> Float = { 0f },
     onContinueListening: () -> Unit,
     onPlayToggle: () -> Unit,
+    onNext: () -> Unit = {},
+    onPrevious: () -> Unit = {},
+    onMiniCoverPositioned: ((Rect) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val effectiveIsDark = colorScheme.surface.luminance() < 0.5f
 
-    val cardBrush = remember(hasBlurBackground, isDarkTheme, colorScheme) {
-        if (hasBlurBackground) {
-            Brush.linearGradient(
-                colors = listOf(
-                    if (isDarkTheme) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.32f),
-                    if (isDarkTheme) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.18f)
-                )
-            )
-        } else {
-            val isDark = colorScheme.surface.luminance() < 0.5f
-            if (isDark) {
-                Brush.linearGradient(
-                    colors = listOf(
-                        colorScheme.secondaryContainer,
-                        colorScheme.tertiaryContainer.copy(alpha = 0.75f)
-                    )
-                )
-            } else {
-                Brush.linearGradient(
-                    colors = listOf(
-                        colorScheme.secondaryContainer,
-                        colorScheme.primaryContainer.copy(alpha = 0.65f)
-                    )
-                )
-            }
-        }
+    val firstArtistCover = remember(topArtist, topArtistSongs) {
+        topArtistSongs.firstOrNull { !it.coverUrl.isNullOrEmpty() || it.albumArtUri != null }
+            ?.let { it.coverUrl ?: it.albumArtUri }
     }
+    val heroPalette = rememberArtworkPalette(
+        artworkKey = topArtist.takeIf { it.isNotBlank() },
+        artworkModel = firstArtistCover,
+        isDarkTheme = effectiveIsDark,
+    )
+    val tintPrimary by animateColorAsState(
+        targetValue = heroPalette.primary,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "heroTintPrimary",
+    )
+    val tintSecondary by animateColorAsState(
+        targetValue = heroPalette.secondary,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "heroTintSecondary",
+    )
+    val tintAlpha = if (effectiveIsDark) 0.24f else 0.14f
+    val cardShape = RoundedCornerShape(28.dp)
 
-    val cardContentColor = if (hasBlurBackground) {
-        Color.White
-    } else {
-        colorScheme.onSecondaryContainer
-    }
-
-    val cardChipBgColor = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.22f)
-    } else {
-        colorScheme.surface.copy(alpha = 0.50f)
-    }
-
-    Column(
-        modifier = Modifier.animateContentSize(
-            animationSpec = tween(500, easing = FastOutSlowInEasing)
-        ),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Tops Summary Hero Card
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Top Artist / Summary Hero Card
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color.Transparent,
+            shape = cardShape,
+            color = colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.26f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .height(190.dp)
+                .height(194.dp),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(brush = cardBrush)
-                    .padding(16.dp)
+                    .drawWithCache {
+                        val radial1 = Brush.radialGradient(
+                            colors = listOf(tintSecondary.copy(alpha = tintAlpha), Color.Transparent),
+                            center = Offset(size.width * 0.88f, size.height * 0.78f),
+                            radius = size.width * 0.72f,
+                        )
+                        val radial2 = Brush.radialGradient(
+                            colors = listOf(tintPrimary.copy(alpha = tintAlpha * 0.75f), Color.Transparent),
+                            center = Offset(size.width * 0.12f, size.height * 0.18f),
+                            radius = size.width * 0.65f,
+                        )
+                        onDrawBehind {
+                            drawRect(brush = radial2)
+                            drawRect(brush = radial1)
+                        }
+                    }
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
             ) {
                 TopStatsCardContent(
                     topArtist = topArtist,
@@ -144,25 +198,29 @@ fun HeroSection(
                     topSongPlayCount = topSongPlayCount,
                     topGenre = topGenre,
                     totalPlays = totalPlays,
-                    contentColor = cardContentColor,
-                    chipBgColor = cardChipBgColor,
                     onArtistClick = onArtistClick,
-                    onSongClick = onSongClick
+                    onSongClick = onSongClick,
+                    onGenreClick = onGenreClick,
                 )
             }
         }
 
-        if (currentSong != null) {
-            ContinueListeningCard(
+        if (showIntegratedMiniPlayer && currentSong != null) {
+            IntegratedMiniPlayerCard(
                 song = currentSong,
                 isPlaying = isPlaying,
-                playbackProgress = playbackProgress,
-                hasBlurBackground = hasBlurBackground,
-                isDarkTheme = isDarkTheme,
+                progressProvider = progressProvider,
+                isDarkTheme = effectiveIsDark,
                 useCustomControlsColor = useCustomControlsColor,
                 controlsColorPalette = controlsColorPalette,
+                controlsIconStyle = controlsIconStyle,
+                isControlsFilled = isControlsFilled,
+                showBadges = showBadges,
                 onClick = onContinueListening,
-                onPlayToggle = onPlayToggle
+                onPlayToggle = onPlayToggle,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onCoverPositioned = onMiniCoverPositioned,
             )
         }
     }
@@ -171,30 +229,41 @@ fun HeroSection(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private class MorphOutlineShape(
     private val morph: Morph,
-    private val progress: Float
+    private val progress: Float,
+    private val reusablePath: Path,
+    private val reusableMatrix: Matrix,
 ) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
-        density: Density
+        density: Density,
     ): Outline {
-        val path = Path()
-        // startAngle = 0 ensures canonical orientation without any atan2 cubic-0 alignment jumps
-        morph.toPath(progress, path, 0)
+        reusablePath.reset()
+        morph.toPath(progress, reusablePath, 0)
 
-        // Scale proportionally to fill ~94% of the container
         val scale = minOf(size.width, size.height) * 0.94f
-        val matrix = Matrix()
-        matrix.scale(scale, scale)
-        path.transform(matrix)
+        reusableMatrix.reset()
+        reusableMatrix.scale(scale, scale)
+        reusablePath.transform(reusableMatrix)
 
-        // Center precisely in the box
-        val pathBounds = path.getBounds()
+        val pathBounds = reusablePath.getBounds()
         val dx = (size.width / 2f) - pathBounds.center.x
         val dy = (size.height / 2f) - pathBounds.center.y
-        path.translate(Offset(dx, dy))
+        reusablePath.translate(Offset(dx, dy))
 
-        return Outline.Generic(path)
+        return Outline.Generic(reusablePath)
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MorphOutlineShape) return false
+        return morph === other.morph && progress == other.progress
+    }
+
+    override fun hashCode(): Int {
+        var result = System.identityHashCode(morph)
+        result = 31 * result + progress.hashCode()
+        return result
     }
 }
 
@@ -202,6 +271,7 @@ private class MorphOutlineShape(
 private object ExpressiveMorphCache {
     private val expressivePolygons: List<RoundedPolygon> by lazy {
         listOf(
+            MaterialShapes.Cookie9Sided,
             MaterialShapes.Flower,
             MaterialShapes.Clover4Leaf,
             MaterialShapes.SoftBurst,
@@ -209,7 +279,6 @@ private object ExpressiveMorphCache {
             MaterialShapes.Sunny,
             MaterialShapes.Cookie4Sided,
             MaterialShapes.Oval,
-            MaterialShapes.Heart
         ).map { it.normalized() }
     }
 
@@ -236,11 +305,12 @@ private object ExpressiveMorphCache {
 private fun AnimatedTopArtistCover(
     topArtist: String,
     topArtistSongs: List<Song>,
-    contentColor: Color,
-    chipBgColor: Color,
-    onClick: (() -> Unit)?
+    onClick: (() -> Unit)?,
 ) {
-    val defaultShape = MaterialShapes.Flower.toShape()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val colorScheme = MaterialTheme.colorScheme
+    val defaultShape = MaterialShapes.Cookie9Sided.toShape()
     var morphSequence by remember { mutableStateOf<List<Morph>?>(null) }
 
     LaunchedEffect(Unit) {
@@ -249,103 +319,137 @@ private fun AnimatedTopArtistCover(
 
     val artistCoverObjects = remember(topArtist, topArtistSongs) {
         if (topArtist.isBlank()) return@remember emptyList()
-        val withCover = topArtistSongs.filter { !it.coverUrl.isNullOrEmpty() || it.albumArtUri != null }
-        val uniqueCovers = withCover
+        topArtistSongs
+            .filter { !it.coverUrl.isNullOrEmpty() || it.albumArtUri != null }
             .mapNotNull { it.coverUrl ?: it.albumArtUri }
             .distinct()
-        if (uniqueCovers.isNotEmpty()) uniqueCovers else emptyList()
     }
 
     val animProgress = remember(topArtist) { Animatable(0f) }
     val numCovers = artistCoverObjects.size
     val numMorphs = morphSequence?.size ?: 0
 
-    LaunchedEffect(topArtist, numMorphs, numCovers) {
+    LaunchedEffect(topArtist, numMorphs, numCovers, lifecycleOwner) {
         if (numMorphs == 0) return@LaunchedEffect
-        while (true) {
-            delay(3500L)
-            animProgress.animateTo(
-                targetValue = animProgress.value + 1f,
-                animationSpec = tween(
-                    durationMillis = 1100,
-                    easing = FastOutSlowInEasing
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive) {
+                delay(4000L)
+                animProgress.animateTo(
+                    targetValue = animProgress.value + 1f,
+                    animationSpec = tween(
+                        durationMillis = 1050,
+                        easing = FastOutSlowInEasing,
+                    ),
                 )
-            )
-            // Periodic wrap-around to keep numbers bounded
-            if (animProgress.value >= 1000f) {
-                val cycleLength = if (numCovers > 0) numMorphs * numCovers else numMorphs
-                animProgress.snapTo(animProgress.value % cycleLength)
+                if (animProgress.value >= 1000f) {
+                    val cycleLength = if (numCovers > 0) numMorphs * numCovers else numMorphs
+                    animProgress.snapTo(animProgress.value % cycleLength)
+                }
             }
         }
     }
 
-    val totalProgress = animProgress.value
-    val currentStep = totalProgress.toInt()
-    val progress = (totalProgress - currentStep).coerceIn(0f, 1f)
+    val reusablePath = remember { Path() }
+    val reusableMatrix = remember { Matrix() }
 
-    val currentMorphShape: Shape = remember(morphSequence, currentStep, progress) {
-        val sequence = morphSequence
-        if (sequence != null && sequence.isNotEmpty()) {
-            val currentMorph = sequence[currentStep % sequence.size]
-            MorphOutlineShape(currentMorph, progress)
-        } else {
-            null
+    val currentStep by remember { derivedStateOf { animProgress.value.toInt() } }
+    val isCrossfading by remember {
+        derivedStateOf {
+            val t = animProgress.value
+            (t - t.toInt()) > 0.001f
         }
-    } ?: defaultShape
+    }
 
     val currentCover = if (numCovers > 0) artistCoverObjects[currentStep % numCovers] else null
     val nextCover = if (numCovers > 0) artistCoverObjects[(currentStep + 1) % numCovers] else null
 
-    val pulseScale = if (progress > 0.001f) 1f - 0.04f * kotlin.math.sin(progress * Math.PI.toFloat()) else 1f
+    val currentRequest = remember(currentCover, context) {
+        currentCover?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(420, 420)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+    }
+    val nextRequest = remember(nextCover, context) {
+        nextCover?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(420, 420)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+    }
 
     Box(
         modifier = Modifier
-            .size(140.dp)
-            .bounceClick()
+            .size(132.dp)
+            .bounceClick(scaleDown = 0.94f)
             .graphicsLayer {
+                val total = animProgress.value
+                val step = total.toInt()
+                val prog = (total - step).coerceIn(0f, 1f)
+                val pulseScale = if (prog > 0.001f) 1f - 0.035f * sin(prog * PI.toFloat()) else 1f
                 scaleX = pulseScale
                 scaleY = pulseScale
-                shape = currentMorphShape
+                val sequence = morphSequence
+                shape = if (sequence != null && sequence.isNotEmpty()) {
+                    MorphOutlineShape(
+                        morph = sequence[step % sequence.size],
+                        progress = prog,
+                        reusablePath = reusablePath,
+                        reusableMatrix = reusableMatrix,
+                    )
+                } else {
+                    defaultShape
+                }
                 clip = true
             }
-            .background(chipBgColor)
+            .background(colorScheme.surfaceContainerHigh)
             .clickable(enabled = onClick != null) {
                 onClick?.invoke()
             },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
-        if (currentCover != null) {
+        if (currentRequest != null) {
             SongCoverImage(
-                coverUrl = currentCover,
+                coverUrl = currentRequest,
                 shape = RectangleShape,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                backgroundColor = colorScheme.surfaceContainerHigh,
+                iconColor = colorScheme.onSurfaceVariant,
             )
         }
-        if (nextCover != null && nextCover != currentCover && progress > 0.001f) {
+        if (nextRequest != null && nextCover != currentCover && isCrossfading) {
             SongCoverImage(
-                coverUrl = nextCover,
+                coverUrl = nextRequest,
                 shape = RectangleShape,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        alpha = progress
+                        val total = animProgress.value
+                        alpha = (total - total.toInt()).coerceIn(0f, 1f)
                     },
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                backgroundColor = colorScheme.surfaceContainerHigh,
+                iconColor = colorScheme.onSurfaceVariant,
             )
         }
-        if (currentCover == null && nextCover == null) {
+        if (currentRequest == null && nextRequest == null) {
             Icon(
                 imageVector = Icons.Default.Person,
                 contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = contentColor
+                modifier = Modifier.size(56.dp),
+                tint = colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TopStatsCardContent(
     topArtist: String,
@@ -354,69 +458,61 @@ private fun TopStatsCardContent(
     topSongPlayCount: Long,
     topGenre: String,
     totalPlays: Long,
-    contentColor: Color,
-    chipBgColor: Color,
     onArtistClick: ((String) -> Unit)?,
-    onSongClick: ((Song) -> Unit)?
+    onSongClick: ((Song) -> Unit)?,
+    onGenreClick: ((String) -> Unit)?,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val labelColor = colorScheme.onSurfaceVariant
+
     Row(
         modifier = Modifier.fillMaxSize(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Left side: Large artist cover in animated morphing M3 Expressive shape with cycling covers
-        AnimatedTopArtistCover(
-            topArtist = topArtist,
-            topArtistSongs = topArtistSongs,
-            contentColor = contentColor,
-            chipBgColor = chipBgColor,
-            onClick = if (onArtistClick != null) { { onArtistClick.invoke(topArtist) } } else null
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        // Right side: All "top" stats vertically aligned with basicMarquee
+        // Left side: Stats hierarchy matching validated Expressive mockup
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
             // 1. Top Artist
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(enabled = onArtistClick != null) {
                         onArtistClick?.invoke(topArtist)
-                    }
+                    },
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
                         contentDescription = null,
-                        modifier = Modifier.size(11.dp),
-                        tint = contentColor.copy(alpha = 0.85f)
+                        modifier = Modifier.size(12.dp),
+                        tint = labelColor,
                     )
                     Text(
                         text = stringResource(R.string.card_top_artist).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = contentColor.copy(alpha = 0.85f),
-                        fontSize = 9.sp,
-                        letterSpacing = 0.5.sp
+                        color = labelColor,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.7.sp,
+                        maxLines = 1,
                     )
                 }
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = topArtist,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = contentColor,
+                    color = colorScheme.onSurface,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee()
+                    modifier = Modifier.basicMarquee(),
                 )
                 val songsCountStr = if (topArtistSongs.isNotEmpty()) {
                     stringResource(R.string.card_artist_songs, topArtistSongs.size)
@@ -428,175 +524,299 @@ private fun TopStatsCardContent(
                 if (songsCountStr.isNotEmpty()) {
                     Text(
                         text = songsCountStr,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = contentColor.copy(alpha = 0.7f),
-                        fontSize = 10.sp,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = labelColor,
                         maxLines = 1,
-                        modifier = Modifier.basicMarquee()
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            // 2. Top Song
+            // 2. Most Played Song
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .clickable(enabled = topSong != null && onSongClick != null) {
                         topSong?.let { onSongClick?.invoke(it) }
-                    }
+                    },
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayCircle,
                         contentDescription = null,
-                        modifier = Modifier.size(11.dp),
-                        tint = contentColor.copy(alpha = 0.85f)
+                        modifier = Modifier.size(12.dp),
+                        tint = labelColor,
                     )
+                    val topSongHeader = if (topSongPlayCount > 0) {
+                        "${stringResource(R.string.card_top_song).uppercase()} • $topSongPlayCount"
+                    } else {
+                        stringResource(R.string.card_top_song).uppercase()
+                    }
                     Text(
-                        text = stringResource(R.string.card_top_song).uppercase(),
+                        text = topSongHeader,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = contentColor.copy(alpha = 0.85f),
-                        fontSize = 9.sp,
-                        letterSpacing = 0.5.sp
+                        color = labelColor,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.6.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    if (topSongPlayCount > 0) {
-                        Text(
-                            text = "• " + if (topSongPlayCount == 1L) {
-                                stringResource(R.string.card_play_count_single, topSongPlayCount)
-                            } else {
-                                stringResource(R.string.card_plays_count, topSongPlayCount)
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = contentColor.copy(alpha = 0.65f),
-                            fontSize = 9.sp,
-                            maxLines = 1
-                        )
-                    }
                 }
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = topSong?.title ?: stringResource(R.string.card_no_plays),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee()
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            // 3. Top Genre
+            // 3. Favorite Genre
             Column(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(enabled = topGenre.isNotBlank() && onGenreClick != null) {
+                        onGenreClick?.invoke(topGenre)
+                    },
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Category,
                         contentDescription = null,
-                        modifier = Modifier.size(11.dp),
-                        tint = contentColor.copy(alpha = 0.85f)
+                        modifier = Modifier.size(12.dp),
+                        tint = labelColor,
                     )
                     Text(
                         text = stringResource(R.string.card_top_genre).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = contentColor.copy(alpha = 0.85f),
-                        fontSize = 9.sp,
-                        letterSpacing = 0.5.sp
+                        color = labelColor,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.7.sp,
+                        maxLines = 1,
                     )
                 }
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = topGenre.ifBlank { stringResource(R.string.unknown_genre) },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentColor,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
                     maxLines = 1,
-                    modifier = Modifier.basicMarquee()
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+
+        Spacer(modifier = Modifier.width(14.dp))
+
+        // Right side: Organic morphing Expressive cover art
+        AnimatedTopArtistCover(
+            topArtist = topArtist,
+            topArtistSongs = topArtistSongs,
+            onClick = if (onArtistClick != null) { { onArtistClick.invoke(topArtist) } } else null,
+        )
     }
 }
 
 @Composable
-private fun ContinueListeningCard(
+private fun IntegratedMiniPlayerCard(
     song: Song,
     isPlaying: Boolean,
-    playbackProgress: Float = 0f,
-    hasBlurBackground: Boolean = false,
-    isDarkTheme: Boolean = false,
-    useCustomControlsColor: Boolean = false,
-    controlsColorPalette: Int = 0,
+    progressProvider: () -> Float,
+    isDarkTheme: Boolean,
+    useCustomControlsColor: Boolean,
+    controlsColorPalette: Int,
+    controlsIconStyle: Int,
+    isControlsFilled: Boolean,
+    showBadges: Boolean,
     onClick: () -> Unit,
     onPlayToggle: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onCoverPositioned: ((Rect) -> Unit)?,
 ) {
-    val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
-
-    val cardBg = if (hasBlurBackground) {
-        if (isDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.25f)
+    val context = LocalContext.current
+    val colorScheme = MaterialTheme.colorScheme
+    val activePrimary = if (useCustomControlsColor) {
+        getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette, isDarkTheme)
     } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        colorScheme.primary
     }
 
-    val titleColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-    val artistColor = if (hasBlurBackground) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val coverRequest = remember(song.id, song.coverUrl, song.albumArtUri, context) {
+        ImageRequest.Builder(context)
+            .data(song.coverUrl ?: song.albumArtUri ?: song.uri)
+            .size(168, 168)
+            .memoryCachePolicy(CachePolicy.ENABLED)
+            .diskCachePolicy(CachePolicy.ENABLED)
+            .build()
+    }
+
+    val cardShape = RoundedCornerShape(20.dp)
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = cardBg,
+        shape = cardShape,
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.24f)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .bounceClick()
-            .clickable(onClick = onClick)
+            .songSwipeGestures(
+                enabled = true,
+                onNext = onNext,
+                onPrevious = onPrevious,
+            )
+            .bounceClick(scaleDown = 0.98f)
+            .clip(cardShape)
+            .clickable(onClick = onClick),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
         ) {
             SongCoverImage(
-                coverUrl = song.coverUrl ?: song.uri,
-                contentDescription = null,
-                modifier = Modifier.size(56.dp),
-                shape = RoundedCornerShape(14.dp)
+                coverUrl = coverRequest,
+                contentDescription = song.title,
+                shape = RoundedCornerShape(14.dp),
+                backgroundColor = colorScheme.surfaceContainerHigh,
+                iconColor = colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(56.dp)
+                    .onGloballyPositioned { coords ->
+                        val bounds = coords.boundsInRoot()
+                        if (bounds.width > 0 && bounds.height > 0) {
+                            onCoverPositioned?.invoke(bounds)
+                        }
+                    },
             )
+
             Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = song.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = titleColor
+                    color = colorScheme.onSurface,
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = song.artist,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    color = artistColor
+                    color = colorScheme.onSurfaceVariant,
                 )
             }
+
             Spacer(modifier = Modifier.width(8.dp))
+
             ScallopPlayPauseButtonWithProgress(
                 isPlaying = isPlaying,
-                progress = playbackProgress,
+                progress = 0f,
+                progressProvider = progressProvider,
                 onClick = onPlayToggle,
-                hasBlurBackground = hasBlurBackground,
+                hasBlurBackground = false,
                 useCustomControlsColor = useCustomControlsColor,
                 activePrimary = activePrimary,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.size(48.dp),
+                size = 48.dp,
             )
         }
     }
+}
+
+@Composable
+fun MicroWaveProgressBar(
+    progressProvider: () -> Float,
+    isPlaying: Boolean,
+    activeColor: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var phase by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(isPlaying, lifecycleOwner) {
+        if (!isPlaying) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastNanos = withFrameNanos { it }
+            while (isActive) {
+                withFrameNanos { nanos ->
+                    val dt = (nanos - lastNanos) / 1_000_000_000f
+                    lastNanos = nanos
+                    phase = (phase + dt * 4.5f) % (2f * PI.toFloat())
+                }
+            }
+        }
+    }
+
+    val wavePath = remember { Path() }
+
+    Spacer(
+        modifier = modifier
+            .graphicsLayer()
+            .drawWithCache {
+            val w = size.width
+            val h = size.height
+            val centerY = h / 2f
+            val strokeWidth = 2.2.dp.toPx()
+            val wavelength = 24.dp.toPx()
+            val freq = (2f * PI.toFloat()) / wavelength
+            val step = 3.dp.toPx()
+            val waveStroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            val trackStart = Offset(0f, centerY)
+            val trackEnd = Offset(w, centerY)
+            val baseAmplitude = h * 0.32f
+
+            onDrawBehind {
+                val progress = progressProvider().coerceIn(0f, 1f)
+                val activeEnd = (w * progress).coerceIn(0f, w)
+
+                drawLine(
+                    color = trackColor,
+                    start = trackStart,
+                    end = trackEnd,
+                    strokeWidth = strokeWidth,
+                    cap = StrokeCap.Round,
+                )
+
+                if (activeEnd > 1f) {
+                    val amplitude = if (isPlaying) baseAmplitude else 0f
+                    wavePath.reset()
+                    var x = 0f
+                    wavePath.moveTo(0f, centerY + amplitude * sin(phase))
+                    while (x < activeEnd) {
+                        x = (x + step).coerceAtMost(activeEnd)
+                        val y = centerY + amplitude * sin(x * freq - phase)
+                        wavePath.lineTo(x, y)
+                    }
+                    drawPath(
+                        path = wavePath,
+                        color = activeColor,
+                        style = waveStroke,
+                    )
+                }
+            }
+        }
+    )
 }

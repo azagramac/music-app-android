@@ -45,7 +45,7 @@ keyPassword=your-key-password
 | **`foss`** | F-Droid / 100% FOSS builds | Excluded (no-op stub in `app/src/foss/`) | `false` |
 
 ```bash
-# Run all 47 JVM unit tests (12 suites)
+# Run all 133 JVM unit tests (26 suites)
 ./gradlew testFullDebugUnitTest
 
 # Run Android Lint static analysis on full release build
@@ -62,7 +62,7 @@ keyPassword=your-key-password
 ```
 
 ### Build Outputs
-- **Full Release APK**: `app/build/outputs/apk/full/release/Music-full-release.apk` (~14 MB `arm64-v8a` with bundled FFmpeg)
+- **Full Release APK**: `app/build/outputs/apk/full/release/Music-full-release.apk` (~19 MB `arm64-v8a` with bundled FFmpeg)
 - **FOSS Release APK**: `app/build/outputs/apk/foss/release/Music-foss-release-unsigned.apk` (or `Music-foss-release.apk` if `keystore.properties` is present)
 - **Lint Reports**: `app/build/reports/lint-results-fullRelease.html` and `lint-results-fullRelease.xml`
 
@@ -90,4 +90,4 @@ When bumping a release version:
 | `TELEGRAM_BOT_TOKEN` | Optional Telegram Bot token (`@BotFather`) for APK delivery |
 | `TELEGRAM_CHAT_ID` | Optional destination Telegram user, group, or channel ID |
 
-Trigger a release by pushing a `v*` tag (e.g. `git tag v2.3.0 && git push origin v2.3.0`) or running **Actions → Build package APK → Run workflow** manually.
+Trigger a release by pushing a `v*` tag (e.g. `git tag v2.4.0 && git push origin v2.4.0`) or running **Actions → Build package APK → Run workflow** manually.

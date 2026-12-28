@@ -21,12 +21,13 @@ Self-Hosted Streaming & Scrobbling (Optional)
 - Smart offline cache (512 MB to 5 GB) with gapless next-track prefetching
 - Scrobbling to Subsonic/Navidrome, ListenBrainz, Last.fm, and Android scrobbler apps
 
-Library, Lyrics & Material 3 Expressive UI
-- Personalized Home dashboard and 100% offline on-device AI mixes
+Library, Lyrics & Material 3 Expressive UI (120 Hz)
+- Redesigned Home dashboard (Top Artist card with organic cutout, circular wavy active track card, Recommendations, Popular Artists & floating Home/Search/Library capsule) and 100% offline on-device AI mixes
+- Live Audio Output Route selector (Android Auto, Bluetooth, Headphones/USB DAC, Speaker) switching devices seamlessly without interrupting playback
 - Synchronized line/word LRC lyrics, Cover Lyrics in Full Player, and built-in LRC editor
 - Folder browser, hidden songs manager, and short audio track filter
 - Smart Sleep Timer with end-of-track mode and 10-second smooth fade-out
-- Dynamic Material You, AMOLED Pitch Black, blur backdrop, App Icon switcher, and customizable Home Screen widgets
+- 4 theme modes (System, Light, Dark, AMOLED Pitch Black), Dynamic Material You, native 120 Hz hardware-accelerated UI, App Icon switcher, and dual Expressive & Classic Home Screen widgets
 
 Privacy & Security First
 - Zero analytics SDKs, zero telemetry, zero crash reporters, and zero ads

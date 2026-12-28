@@ -957,4 +957,11 @@
     <string name="audio_section_loudness_quality">Sonoridad y calidad real</string>
     <string name="audio_section_playback_automation">Reproducción y automatización</string>
     <string name="audio_section_streaming_extras">Streaming, scrobbling y extras</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">Artistas populares</string>
+    <string name="nav_library">Biblioteca</string>
+    <string name="theme_amoled">Modo AMOLED</string>
+    <string name="audio_route_selector_title">Salida de audio</string>
+    <string name="audio_route_bluetooth_settings">Bluetooth</string>
 </resources>

@@ -1,6 +1,6 @@
 # Audio Engine & DSP Architecture
 
-This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.3.0`).
+This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.4.0`).
 
 ---
 
@@ -91,7 +91,7 @@ Samples 3 × 10 s windows (at 25 %, 50 %, and 75 % duration; full track if ≤ 3
 ### 5.1 Direct Bit-Perfect Routing (`DirectOutputAudioSink.kt`)
 - **Android 14+ Bit-Perfect Mixer**: Queries `AudioManager.getSupportedMixerAttributes()` and negotiates `AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT` for compatible **USB DACs** and wired headphones.
 - **Safe Exclusion List**: Skips exclusive mixer locks on Bluetooth A2DP, wireless Android Auto (`TYPE_REMOTE_SUBMIX` / `TYPE_IP`), and automotive/USB accessories (`TYPE_USB_ACCESSORY` / `TYPE_BUS`) to prevent silent audio or dropped car sessions.
-- **32-Bit Float PCM & Pinned Output**: Requests `C.ENCODING_PCM_FLOAT` when supported and allows pinning a preferred `AudioDeviceInfo` from Audio Settings.
+- **32-Bit Float PCM & Pinned Output**: Requests `C.ENCODING_PCM_FLOAT` when supported and allows pinning or switching a preferred `AudioDeviceInfo` either from Audio Settings or live from the `TopAppBar` / `FullPlayer` via `AudioOutputRouteButton` and `AudioOutputSelectorSheet` (`PlaybackManager.updatePreferredAudioDeviceId(...)`, dynamically reflecting Android Auto car mode, Bluetooth A2DP/BLE, USB DAC / wired headphones, or built-in speaker without interrupting active playback).
 
 ### 5.2 Live Signal Path & Bluetooth A2DP Telemetry
 - **Signal Path (`OutputConfiguration.kt`, `OutputConfigurationUtils.kt`, `AudioDetailsBottomSheet`)**: Displays end-to-end **Source** → **DSP / Transcoding** → **Hardware Output** with live verdicts (**Bit-Perfect**, **32-bit Float**, **Resampled / Downsampled**, **Lossy Bluetooth Link**).

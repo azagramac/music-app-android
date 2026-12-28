@@ -77,7 +77,7 @@ flowchart LR
 | `INTERNET` / `ACCESS_NETWORK_STATE` | Self-hosted servers & scrobbling | Used only when configured |
 | `BLUETOOTH_CONNECT` | Live A2DP codec telemetry (`BluetoothAudioInspector`) & auto-resume | Runtime optional |
 | `RECORD_AUDIO` | Audio session `Visualizer` waveform/FFT | Runtime optional (only if visualizer enabled) |
-| `WAKE_LOCK` | Used internally by ExoPlayer `C.WAKE_MODE_NETWORK` | Managed automatically by Media3 |
+| `WAKE_LOCK` | Used internally by ExoPlayer (`WAKE_MODE_LOCAL` for local files; `WAKE_MODE_NETWORK` only for remote streams) | Managed automatically by Media3 |
 | `VIBRATE` | Optional haptic feedback | User-toggleable |
 | `USE_BIOMETRIC` | `BiometricPrompt` for `CredentialVault` | Used only when vault + biometrics enabled |
 | `REQUEST_INSTALL_PACKAGES` | Opt-in in-app APK installation from GitHub Releases (`AppUpdateManager`) | `full` flavor only (excluded from `foss` / F-Droid manifest) |

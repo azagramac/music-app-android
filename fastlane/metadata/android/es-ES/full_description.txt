@@ -21,12 +21,13 @@ Servidores Propios y Scrobbling (Opcional)
 - Caché offline inteligente (512 MB a 5 GB) con precarga de la siguiente pista
 - Scrobbling en Subsonic/Navidrome, ListenBrainz, Last.fm y apps externas de Android
 
-Biblioteca, Letras e Interfaz Material 3 Expressive
-- Pestaña Inicio personalizada y mixes generados por IA 100% local y offline
+Biblioteca, Letras e Interfaz Material 3 Expressive (120 Hz)
+- Inicio rediseñado (tarjeta Top Artista con recorte orgánico, pista activa con anillo circular ondulado, Recomendaciones, Artistas populares y cápsula inferior Inicio/Buscar/Biblioteca) y mixes por IA 100% local y offline
+- Selector dinámico de salida de audio (Android Auto, Bluetooth, USB DAC/auriculares, altavoz) sin cortar la reproducción
 - Letras .lrc sincronizadas por línea y palabra, letras sobre la carátula y editor integrado
 - Explorador de carpetas, gestión de canciones ocultas y filtro de audios cortos
 - Temporizador inteligente con parada al finalizar la pista actual y fundido suave de 10 segundos
-- Material You dinámico, modo AMOLED negro puro, desenfoque en vivo, selector de icono de la app y widgets personalizables
+- 4 modos de tema (Sistema, Claro, Oscuro y AMOLED negro puro), Material You dinámico, UI nativa a 120 Hz acelerada por GPU, selector de icono y widgets duales Expressive y Classic
 
 Privacidad y Seguridad Primero
 - Cero SDKs de analítica, cero telemetría, cero informes de fallos y cero publicidad

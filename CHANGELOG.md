@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.4.0] — `versionCode 27`
+
+### Added
+- **Material 3 Expressive Home & Navigation Redesign (`ui/screens/`, `MainActivity.kt`)**: Rebuilt the main dashboard and navigation hierarchy using pure `MaterialTheme.colorScheme` tokens across all 4 theme modes (**System**, **Light**, **Dark**, and **AMOLED Pitch Black**), while keeping the Media3 + FFmpeg audio engine, 64-bit DSP, USB DAC Bit-Perfect output, Android Auto, and track quality badges 100% untouched:
+  - **Expressive Top App Bar**: Scalloped `ExpressiveScallopLogo` (rotating smoothly only during active `RESUMED` playback without offscreen stencil FBO clipping), `Music` / `Música` title, dynamic Audio Output Route button, 4-mode theme toggle, and Settings shortcut.
+  - **Top Artist Hero Card (`HeroSection.kt`)**: Tonal surface tinted asynchronously via `LruCache`-backed 64×64 artwork palette extraction (`rememberArtworkPalette`) paired with an organic morphing `MaterialShapes` cover cutout (`Path`/`Matrix` preallocated) and clean `TOP ARTIST` / `MOST PLAYED SONG` / `FAVORITE GENRE` hierarchy.
+  - **Active Playing Track Card (`HeroSection.kt`)**: Clean rounded card under Top Artist displaying cached artwork, track title, artist, swipe-to-skip gestures, and `ScallopPlayPauseButtonWithProgress` (circular wavy Material 3 Expressive progress ring around play/pause) matching the compact `MiniPlayer`.
+  - **Discovery Rows & Floating Bottom Capsule**: Flat `LazyColumn` Home layout with stable `key` and `contentType` across `Recommendations` (`LazyRow` cards), `Popular artists` (circular cached avatars), `Top Playlists`, `Genres`, and `Recently Added`, paired with a floating `ExpressiveBottomNavBar` capsule (`Home`, `Search`, `Library`).
+- **Dynamic Audio Output Route Selector (`AudioOutputRouteComponents.kt`)**: Live `AudioDeviceCallback` + `PlaybackUiState` route button and `AudioOutputSelectorSheet` displaying context-aware icons (**Car** in Android Auto, **Bluetooth Audio** on A2DP/BLE speakers/earbuds, **Headphones** on wired/USB DAC sinks, **Speaker** on built-in output) and switching preferred `AudioDeviceInfo` routes seamlessly without interrupting active playback.
+- **4-Mode Theme Switcher (`Theme.kt`)**: Added `nextAppThemeState` cycling `System → Light → Dark → AMOLED Pitch Black` directly from the header while preserving full contrast across tonal containers (`secondaryContainer`, `surfaceContainerLowest..Highest`) in AMOLED mode.
+- **Cohesive Now Playing Controls (`PlayerComponents.kt`, `BottomSheets.kt`)**: Updated `FullPlayer` header and action layout (context pill, dynamic `AudioOutputRouteButton`, real-time Signal Path button, `[Equalizer | Favorite]` split pills, untouched `AudioQualityBadges`, wavy progress bar, stadium Play/Pause morph, Expressive `Shuffle / Repeat / Queue` pills, and `Lyrics` option in `PlayerOptionsBottomSheet`) and added localized strings across all **10 languages**.
+- **Unit Tests (`HomePresentationLogicTest.kt`)**: Added 6 pure-JVM tests covering 4-mode theme state transitions and `classifyAudioRouteKind` priority (`ANDROID_AUTO > BLUETOOTH > HEADPHONES_DAC > SPEAKER`), bringing the suite to **133 tests across 26 test suites**.
+
+### Performance
+- **Native 120 Hz Display Mode & Sub-8 ms Frame Pipeline**: Added `requestHighRefreshRateDisplayMode()` in `MainActivity` (`preferredDisplayModeId`, `preferredRefreshRate`, `frameRateBoostOnTouchEnabled`, and Android 15/16 `requestedFrameRate`) to unlock true **120 Hz** rendering on devices such as Nothing Phone 2 (`NothingOS` / Android 16) while respecting user refresh-rate caps and Battery Saver.
+- **Zero Per-Frame Tree Recompositions**: Isolated `progressProvider` and `expansionFractionProvider` reads strictly inside `graphicsLayer` and leaf composables (`FullPlayerProgressBarAndTimes` with 1 Hz `derivedStateOf` elapsed-seconds counter and `ScallopPlayPauseButtonWithProgress` with `.graphicsLayer()` RenderNode isolation), eliminated idle `InfiniteTransition` tickers when cinematic/vinyl spin modes are inactive, cached `SettingsManager` preferences across `ON_RESUME`, and downsampled Coil `ImageRequest`s across all Home sections. Verified on Nothing Phone 2 at 120 Hz (`fullRelease` AOT): **91.3% of frames ≤ 8 ms** (`0.24%–0.63%` jank, `0` slow bitmap uploads, UI P50 `0.66 ms`, RenderThread P50 `2.25 ms`, GPU P50 `3.35 ms`).
+
+### Fixed
+- **AMOLED Tonal Container Contrast (`Theme.kt`)**: Preserved `baseColorScheme.secondaryContainer` luminance in `useAmoledPitchBlack` mode so active chips and bottom sheets maintain crisp text/icon legibility.
+- **Unit Test Fixture (`AppUpdateManagerTest.kt`)**: Fixed top-level `ReleaseAsset` reference in `AppUpdateManagerTest`.
+
+---
+
 ## [2.3.0] — `versionCode 26`
 
 ### Added

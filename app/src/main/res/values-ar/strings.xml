@@ -631,4 +631,11 @@
     <string name="folder_excluded">مستبعد من المكتبة</string>
     <string name="folder_selected_toast">تم تحديد المجلد: %1$s</string>
     <string name="songs_count_format">%1$d أغنية</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">فنانون شائعون</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="theme_amoled">وضع AMOLED</string>
+    <string name="audio_route_selector_title">مخرج الصوت</string>
+    <string name="audio_route_bluetooth_settings">بلوتوث</string>
 </resources>

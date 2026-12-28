@@ -1,6 +1,6 @@
 # Music — System Architecture
 
-This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.3.0`, `versionCode = 26`).
+This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.0`, `versionCode = 27`).
 
 ---
 
@@ -161,18 +161,18 @@ dev.azagra.music/
 │   ├── WidgetLayoutSelector.kt     # Pure dp-to-variant selector (STRIP, CIRCLE, SQUARE, WIDE, LARGE, TALL)
 │   ├── WidgetProgressRenderer.kt   # Cached M3 Expressive wavy linear & arc progress bitmap renderer
 │   └── WidgetRenderer.kt           # Orientation-aware single-variant & partial-update RemoteViews builder
-└── ui/                             # Jetpack Compose + Material 3 Expressive presentation layer
-    ├── activities/                 # MainActivity, QuickPlayerActivity, EqualizerActivity, Settings & Customization
+└── ui/                             # Jetpack Compose + Material 3 Expressive 120 Hz presentation layer
+    ├── activities/                 # MainActivity (120 Hz negotiation, TopAppBar, ExpressiveBottomNavBar), QuickPlayerActivity, EqualizerActivity, Settings & Customization
     ├── audio/                      # M3 Expressive EQ spline curve, 2×2 rotary dials, collapsible cards & route banner
-    ├── components/                 # SharedComponents.kt & FastScrollbar.kt
+    ├── components/                 # AudioOutputRouteComponents.kt (live Car/BT/DAC/Speaker switcher), SharedComponents.kt & FastScrollbar.kt
     ├── data/                       # Album.kt (Album model + AlbumGrid / AlbumCard)
     ├── lyrics/                     # LyricsParser.kt & LyricsEditorSheet.kt
-    ├── player/                     # PlayerComponents.kt, CoverLyricsView.kt & PlayerGradientBackground.kt
+    ├── player/                     # PlayerComponents.kt (FullPlayer, MiniPlayer, ScallopPlayPauseButtonWithProgress), CoverLyricsView.kt & PlayerGradientBackground.kt (LruCache palette)
     ├── playlist/                   # PlaylistViews.kt
-    ├── screens/                    # ResumeScreen.kt, DetailViews.kt, OnboardingScreen.kt, ai/, resume/
-    ├── search/                     # SearchScreen.kt
+    ├── screens/                    # ResumeScreen.kt (HomeScreen), DetailViews.kt, OnboardingScreen.kt, ai/, resume/ (HeroSection, RecommendationSection, TopArtistsSection, RecentlyAddedSection)
+    ├── search/                     # SearchScreen.kt (standalone & embedded bottom-nav mode)
     ├── sheets/                     # BottomSheets.kt, AppUpdateAvailableSheet.kt, UpdateChangelogSheet.kt, etc.
-    ├── theme/                      # Color.kt, Theme.kt, Type.kt
+    ├── theme/                      # Color.kt, Theme.kt (4-mode cycle: System → Light → Dark → AMOLED), Type.kt
     ├── utils/                      # Extensions.kt & Reorderable.kt
     ├── viewmodels/                 # MusicViewModel.kt
     └── widget/                     # WidgetExpressiveSettings.kt (live preview + customization panel)
@@ -192,6 +192,10 @@ dev.azagra.music/
 3. **Zero-Waste Screen-Off UI**:
    - Compose `StateFlow` collectors use `collectAsStateWithLifecycle()`, and all UI progress / synchronized lyrics tickers (`MainActivity`, `CoverLyricsView`, `LyricsActivity`, `QuickPlayerActivity`, `LyricsEditorSheet`) are scoped with `repeatOnLifecycle(Lifecycle.State.STARTED)` (and gated to `isPlaying`), eliminating main-thread wakeups while the screen is off or the app is backgrounded.
    - `MusicApplication` and `MusicService` implement `onTrimMemory()` to release widget bitmap caches and derived Android Auto indices under memory pressure.
+4. **Hardware-Accelerated 120 Hz Presentation Pipeline**:
+   - `MainActivity.requestHighRefreshRateDisplayMode()` negotiates the native-resolution peak `Display.Mode` (`preferredDisplayModeId`, `preferredRefreshRate`, `frameRateBoostOnTouchEnabled`, and API 35+ `requestedFrameRate`) while respecting user refresh-rate caps and Battery Saver.
+   - Continuous playback progress (`progressProvider: () -> Float`) and player expansion (`expansionFractionProvider: () -> Float`) are deferred into `graphicsLayer` lambdas and isolated `RenderNode`s (`ScallopPlayPauseButtonWithProgress`, `LinearWavyProgressIndicator`, `FullPlayerProgressBarAndTimes` 1 Hz `derivedStateOf`), preventing full-screen Compose recompositions per frame (`< 8 ms` UI, RenderThread, and GPU frame stages at 120 Hz).
+   - `PlayerGradientBackground.rememberArtworkPalette()` caches extracted `CoverPalette` entries in an in-memory `LruCache(64)` backed by downsampled `64×64` Coil requests on `Dispatchers.IO`/`Default`.
 
 ---
 

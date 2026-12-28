@@ -111,7 +111,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -185,6 +187,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import dev.azagra.music.library.MetadataManager
 import dev.azagra.music.ui.theme.MusicTheme
+import dev.azagra.music.ui.theme.nextAppThemeState
 import dev.azagra.music.ui.utils.*
 import dev.azagra.music.ui.components.*
 import dev.azagra.music.ui.player.*
@@ -194,6 +197,10 @@ import dev.azagra.music.ui.data.*
 import dev.azagra.music.ui.playlist.*
 import dev.azagra.music.ui.search.*
 import dev.azagra.music.ui.screens.*
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import coil.imageLoader
@@ -284,8 +291,39 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun requestHighRefreshRateDisplayMode() {
+        val currentDisplay = display ?: return
+        val supportedModes = currentDisplay.supportedModes ?: return
+        val activeMode = currentDisplay.mode ?: return
+        val bestMode = supportedModes
+            .filter {
+                it.physicalWidth == activeMode.physicalWidth &&
+                    it.physicalHeight == activeMode.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate }
+            ?: return
+        val lp = window.attributes
+        if (lp.preferredDisplayModeId != bestMode.modeId) {
+            lp.preferredDisplayModeId = bestMode.modeId
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                lp.preferredRefreshRate = bestMode.refreshRate
+            }
+            window.attributes = lp
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.frameRateBoostOnTouchEnabled = true
+            window.decorView.requestedFrameRate = bestMode.refreshRate
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        requestHighRefreshRateDisplayMode()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestHighRefreshRateDisplayMode()
         handleIntent(intent)
         val settingsManager = SettingsManager.getInstance(this)
         enableEdgeToEdge(
@@ -442,7 +480,7 @@ class MainActivity : AppCompatActivity() {
             val currentSong = playbackManager.currentSong
             val isPlaying = playbackManager.isPlaying
             var isPlayerExpanded by rememberSaveable { mutableStateOf(pendingExpandPlayer.value) }
-            var playbackProgress by remember { mutableFloatStateOf(playbackManager.getProgress()) }
+            val playbackProgressState = remember { mutableFloatStateOf(playbackManager.getProgress()) }
 
             LaunchedEffect(pendingExpandPlayer.value) {
                 if (pendingExpandPlayer.value) {
@@ -545,7 +583,7 @@ class MainActivity : AppCompatActivity() {
                     lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                         var saveCounter = 0
                         while (isPlaying) {
-                            playbackProgress = playbackManager.getProgress()
+                            playbackProgressState.floatValue = playbackManager.getProgress()
                             saveCounter++
                             if (saveCounter >= 60) { // Save position every ~30 s while visible
                                 saveCounter = 0
@@ -557,7 +595,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     // Only reset progress when the queue actually ended, not on user pause
                     if (playbackManager.isQueueFinished) {
-                        playbackProgress = 0f
+                        playbackProgressState.floatValue = 0f
                     }
                 }
             }
@@ -637,10 +675,13 @@ class MainActivity : AppCompatActivity() {
             ) {
                 MainScreen(
                     themeMode = themeMode,
-                    onThemeModeChange = { 
-                        val newMode = (themeMode + 1) % 3
-                        themeMode = newMode
-                        settingsManager.themeMode = newMode
+                    useAmoledPitchBlack = useAmoledPitchBlack,
+                    onThemeModeChange = {
+                        val (nextMode, nextAmoled) = nextAppThemeState(themeMode, useAmoledPitchBlack)
+                        themeMode = nextMode
+                        useAmoledPitchBlack = nextAmoled
+                        settingsManager.themeMode = nextMode
+                        settingsManager.useAmoledPitchBlack = nextAmoled
                     },
                     rawAllSongs = rawAllSongs,
                     filteredSongs = filteredSongs,
@@ -664,8 +705,8 @@ class MainActivity : AppCompatActivity() {
                     onIsPlayingChange = { /* reactive */ },
                     isPlayerExpanded = isPlayerExpanded,
                     onIsPlayerExpandedChange = { isPlayerExpanded = it },
-                    playbackProgress = playbackProgress,
-                    onPlaybackProgressChange = { playbackProgress = it },
+                    progressProvider = { playbackProgressState.floatValue },
+                    onPlaybackProgressChange = { playbackProgressState.floatValue = it },
                     hasPermission = hasPermission,
                     playbackManager = playbackManager,
                     onRefreshSongs = { musicViewModel.refreshLibrary() },
@@ -701,10 +742,11 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainScreen(
     themeMode: Int,
+    useAmoledPitchBlack: Boolean,
     onThemeModeChange: () -> Unit,
     rawAllSongs: List<Song>,
     filteredSongs: List<Song>,
@@ -725,7 +767,7 @@ fun MainScreen(
     onIsPlayingChange: (Boolean) -> Unit,
     isPlayerExpanded: Boolean,
     onIsPlayerExpandedChange: (Boolean) -> Unit,
-    playbackProgress: Float,
+    progressProvider: () -> Float,
     onPlaybackProgressChange: (Float) -> Unit,
     hasPermission: Boolean,
     playbackManager: PlaybackManager,
@@ -746,10 +788,17 @@ fun MainScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val bottomPadding = if (currentSong != null && !settingsManager.isMiniPlayerMinimized) {
-        bottomInset + 160.dp
+    val activeRouteState = rememberActiveAudioRouteState(playbackManager)
+    var showAudioRouteSheet by remember { mutableStateOf(false) }
+    var activeNavTab by rememberSaveable { mutableStateOf("HOME") }
+    var selectedPlaylist by remember { mutableStateOf<dev.azagra.music.data.Playlist?>(null) }
+    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
+    var selectedFolderItem by remember { mutableStateOf<String?>(null) }
+    val isDetailOpen = selectedPlaylist != null || selectedAlbum != null || selectedFolderItem != null
+    val bottomPadding = if (currentSong != null && (activeNavTab != "HOME" || isDetailOpen)) {
+        bottomInset + 172.dp
     } else {
-        bottomInset + 86.dp
+        bottomInset + 96.dp
     }
     var miniCoverBounds by remember { mutableStateOf<Rect?>(null) }
     val playerExpansionFraction = remember { Animatable(if (isPlayerExpanded) 1f else 0f) }
@@ -768,7 +817,26 @@ fun MainScreen(
             )
         }
     }
-    val expansionProgress = playerExpansionFraction.value
+    val isBitrateOnPlayer = remember { mutableStateOf(settingsManager.isBitrateOnPlayer) }
+    val stopOnTaskRemovedSetting = remember { mutableStateOf(settingsManager.stopOnTaskRemoved) }
+    val mainLifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(mainLifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isBitrateOnPlayer.value = settingsManager.isBitrateOnPlayer
+                stopOnTaskRemovedSetting.value = settingsManager.stopOnTaskRemoved
+            }
+        }
+        mainLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { mainLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val isFullPlayerVisible by remember {
+        derivedStateOf { isPlayerExpanded || playerExpansionFraction.value > 0.001f }
+    }
+    val expansionProgressProvider: () -> Float = remember(playerExpansionFraction) {
+        { playerExpansionFraction.value }
+    }
     val sTabHome = stringResource(R.string.tab_home)
     val sTabResume = sTabHome
     val sTabMixes = stringResource(R.string.tab_mixes)
@@ -827,7 +895,6 @@ fun MainScreen(
     var songToHide by remember { mutableStateOf<Song?>(null) }
     var undoSecondsRemaining by remember { mutableIntStateOf(0) }
     var undoProgress by remember { mutableFloatStateOf(1f) }
-    var selectedPlaylist by remember { mutableStateOf<dev.azagra.music.data.Playlist?>(null) }
     
     val currentVersionCode = dev.azagra.music.BuildConfig.VERSION_CODE
     val currentVersionName = dev.azagra.music.BuildConfig.VERSION_NAME
@@ -854,31 +921,32 @@ fun MainScreen(
         2 -> true
         else -> isSystemInDarkTheme()
     }
-    val hasBlurBackgroundMini = settingsManager.isBlurEnabled &&
-        (if (isDarkThemeMini) settingsManager.isBlurDarkMode else settingsManager.isBlurLightMode)
-    val listActiveControlsColor = if (useCustomControlsColor) getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette) else null
+    val hasBlurBackgroundMini = false
+    val listActiveControlsColor = if (useCustomControlsColor) getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette, isDarkThemeMini) else null
 
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     
     var showMenu by remember { mutableStateOf(false) }
-    var selectedAlbum by remember { mutableStateOf<Album?>(null) }
-    var selectedFolderItem by remember { mutableStateOf<String?>(null) }
     var isAlbumView by remember { mutableStateOf(settingsManager.albumBrowseMode) }
     var folderHierarchyMode by remember { mutableStateOf(settingsManager.folderHierarchyMode) }
     var tracksViewStyle by remember { mutableIntStateOf(settingsManager.tracksViewStyle) }
     var showSectionHeaders by remember { mutableStateOf(settingsManager.showSectionHeaders) }
     val categoryCoverUpdates by CategoryCoverManager.updates.collectAsStateWithLifecycle()
 
+    val libraryFolders = remember(folders) {
+        folders.filter { it != "HOME" && it != "RESUME" }.ifEmpty { listOf("ALL") }
+    }
     val pagerState = rememberPagerState(
-        pageCount = { folders.size },
-        initialPage = (folders.indexOf(selectedFolder).coerceAtLeast(0))
+        pageCount = { libraryFolders.size },
+        initialPage = (libraryFolders.indexOf(selectedFolder).coerceAtLeast(0))
     )
 
-    val currentActiveFolder = folders.getOrNull(pagerState.currentPage) ?: selectedFolder
+    val currentActiveFolder = libraryFolders.getOrNull(pagerState.currentPage) ?: libraryFolders.first()
     var isPagerProgrammaticScroll by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedFolder, folders) {
-        val target = folders.indexOf(selectedFolder)
+    LaunchedEffect(selectedFolder, libraryFolders) {
+        if (selectedFolder == "HOME" || selectedFolder == "RESUME") return@LaunchedEffect
+        val target = libraryFolders.indexOf(selectedFolder)
         if (target >= 0 && pagerState.currentPage != target) {
             isPagerProgrammaticScroll = true
             pagerState.scrollToPage(target)
@@ -886,9 +954,9 @@ fun MainScreen(
         }
     }
 
-    LaunchedEffect(pagerState.currentPage) {
-        if (!isPagerProgrammaticScroll) {
-            val currentTarget = folders.getOrNull(pagerState.currentPage)
+    LaunchedEffect(pagerState.currentPage, activeNavTab) {
+        if (!isPagerProgrammaticScroll && activeNavTab == "LIBRARY") {
+            val currentTarget = libraryFolders.getOrNull(pagerState.currentPage)
             if (currentTarget != null && currentTarget != selectedFolder) {
                 onSelectedFolderChange(currentTarget)
             }
@@ -1145,49 +1213,6 @@ fun MainScreen(
         onIsPlayingChange(playbackManager.isPlaying)
     }
 
-    @Composable
-    fun AnimatedLogo(
-        isPlaying: Boolean,
-        modifier: Modifier = Modifier,
-        tintColor: Color = MaterialTheme.colorScheme.primary
-    ) {
-        val rotation = remember { Animatable(0f) }
-
-        LaunchedEffect(isPlaying) {
-            if (isPlaying) {
-                while (true) {
-                    rotation.animateTo(
-                        targetValue = 360f,
-                        animationSpec = tween(durationMillis = 2000, easing = LinearEasing)
-                    )
-                    rotation.snapTo(0f)
-                }
-            } else {
-                rotation.snapTo(0f)
-            }
-        }
-
-        Box(
-            modifier = modifier.size(60.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_logo_diamonds),
-                contentDescription = null,
-                tint = tintColor.copy(alpha = 0.3f),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer(rotationZ = rotation.value)
-            )
-            Icon(
-                painter = painterResource(id = R.drawable.ic_logo_note),
-                contentDescription = null,
-                tint = tintColor,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
-
     val playPrevious = {
         if (settingsManager.isHapticVibrationEnabled) {
             vibrator?.triggerLightVibration()
@@ -1202,50 +1227,9 @@ fun MainScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         val scrollToCurrentTrigger = remember { mutableIntStateOf(0) }
-
-        if (hasBlurBackgroundMini && currentSong != null && !isPlayerExpanded) {
-            Crossfade(
-                targetState = currentSong.toArtwork(),
-                animationSpec = tween(durationMillis = 350, easing = LinearOutSlowInEasing),
-                label = "GlobalBlurCrossfade"
-            ) { targetSong ->
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(40.dp)
-                            .alpha(if (isDarkThemeMini) 0.35f else 0.45f)
-                    ) {
-                        val sharedBlurReq = remember(targetSong.id, targetSong.coverUrl) {
-                            ImageRequest.Builder(context)
-                                .data(targetSong.coverUrl ?: targetSong.uri)
-                                .size(200, 200)
-                                .build()
-                        }
-                        AsyncImage(
-                            model = sharedBlurReq,
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                if (isDarkThemeMini) {
-                                    Color.Black.copy(alpha = 0.52f)
-                                } else {
-                                    Color.Black.copy(alpha = 0.28f)
-                                }
-                            )
-                    )
-                }
-            }
-        }
 
         Scaffold(
             snackbarHost = { 
@@ -1322,35 +1306,20 @@ fun MainScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = if (hasBlurBackgroundMini && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                val activePrimary = getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette)
-                val titleColor = if (useCustomControlsColor) {
-                    activePrimary
-                } else if (hasBlurBackgroundMini) {
-                    Color.White
+                val colorScheme = MaterialTheme.colorScheme
+                val activePrimary = if (useCustomControlsColor) {
+                    getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette, isDarkThemeMini)
                 } else {
-                    MaterialTheme.colorScheme.primary
+                    colorScheme.primary
                 }
-
-                val actionBtnBg = if (useCustomControlsColor) {
-                    activePrimary.copy(alpha = 0.20f)
-                } else if (hasBlurBackgroundMini) {
-                    Color.White.copy(alpha = 0.15f)
-                } else {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                }
-
-                val actionBtnTint = if (useCustomControlsColor) {
-                    activePrimary
-                } else if (hasBlurBackgroundMini) {
-                    Color.White
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
+                val emblemBg = activePrimary
+                val emblemTint = colorScheme.onPrimary
+                val isAmoledActive = themeMode == 2 && useAmoledPitchBlack
 
                 TopAppBar(
-                    title = { 
+                    title = {
                         val customTitle by settingsManager.customTitleFlow.collectAsStateWithLifecycle()
                         val appDefaultTitle = if (customTitle.isEmpty()) stringResource(R.string.app_name) else customTitle
 
@@ -1358,121 +1327,307 @@ fun MainScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            AnimatedLogo(
+                            ExpressiveScallopLogo(
                                 isPlaying = isPlaying,
-                                tintColor = titleColor,
-                                modifier = Modifier.padding(end = 4.dp)
+                                containerColor = emblemBg,
+                                noteTint = emblemTint,
+                                modifier = Modifier.padding(end = 12.dp)
                             )
-                            ResponsiveText(
+                            Text(
                                 text = appDefaultTitle,
-                                modifier = Modifier.fillMaxWidth(),
-                                targetTextSize = 26.sp,
-                                color = titleColor,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     },
                     scrollBehavior = scrollBehavior,
                     actions = {
-                        val chevronRotation by animateFloatAsState(
-                            targetValue = if (showSectionHeaders) 0f else 180f,
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                            label = "headerChevronRotation"
-                        )
-                        IconButton(
-                            onClick = {
-                                val newState = !showSectionHeaders
-                                showSectionHeaders = newState
-                                settingsManager.showSectionHeaders = newState
-                            }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(end = 12.dp)
                         ) {
+                            AudioOutputRouteButton(
+                                routeState = activeRouteState,
+                                onClick = { showAudioRouteSheet = true },
+                                size = 42.dp,
+                                customActiveColor = if (useCustomControlsColor) activePrimary else null
+                            )
+
                             Surface(
+                                onClick = onThemeModeChange,
                                 shape = CircleShape,
-                                color = actionBtnBg,
+                                color = colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .bounceClick()
+                                    .size(42.dp)
+                                    .bounceClick(scaleDown = 0.92f)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.KeyboardArrowUp,
-                                        contentDescription = if (showSectionHeaders) stringResource(R.string.hide_headers) else stringResource(R.string.show_headers),
-                                        tint = actionBtnTint,
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .graphicsLayer { rotationZ = chevronRotation }
-                                    )
-                                }
-                            }
-                        }
-                        IconButton(
-                            onClick = onThemeModeChange
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = actionBtnBg,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .bounceClick()
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = when (themeMode) {
-                                            1 -> Icons.Outlined.LightMode
-                                            2 -> Icons.Outlined.DarkMode
+                                        imageVector = when {
+                                            isAmoledActive -> Icons.Filled.NightsStay
+                                            themeMode == 1 -> Icons.Outlined.LightMode
+                                            themeMode == 2 -> Icons.Outlined.DarkMode
                                             else -> Icons.Outlined.BrightnessAuto
                                         },
-                                        contentDescription = when (themeMode) {
-                                            1 -> stringResource(R.string.theme_light)
-                                            2 -> stringResource(R.string.theme_dark)
+                                        contentDescription = when {
+                                            isAmoledActive -> stringResource(R.string.theme_amoled)
+                                            themeMode == 1 -> stringResource(R.string.theme_light)
+                                            themeMode == 2 -> stringResource(R.string.theme_dark)
                                             else -> stringResource(R.string.theme_auto)
                                         },
-                                        tint = actionBtnTint,
+                                        tint = if (isAmoledActive) activePrimary else colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
-                        }
-                        IconButton(
-                            onClick = { 
-                                context.startActivity(Intent(context, SettingsActivity::class.java))
-                            },
-                        ) {
+
                             Surface(
+                                onClick = {
+                                    context.startActivity(Intent(context, SettingsActivity::class.java))
+                                },
                                 shape = CircleShape,
-                                color = actionBtnBg,
+                                color = colorScheme.surfaceContainerHigh,
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .bounceClick()
+                                    .size(42.dp)
+                                    .bounceClick(scaleDown = 0.92f)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Outlined.Settings,
                                         contentDescription = stringResource(R.string.settings),
-                                        tint = actionBtnTint,
-                                        modifier = Modifier.size(22.dp)
+                                        tint = colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
                             }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                    titleContentColor = if (hasBlurBackgroundMini) (if (isDarkThemeMini) Color.White else MaterialTheme.colorScheme.onSurface) else MaterialTheme.colorScheme.onSurface
+                        containerColor = colorScheme.background,
+                        scrolledContainerColor = colorScheme.surfaceContainerLow,
+                        titleContentColor = colorScheme.onSurface
                     )
                 )
             }
         ) { innerPadding ->
-            Column(modifier = Modifier.padding(top = innerPadding.calculateTopPadding())) {
+            AnimatedContent(
+                targetState = activeNavTab,
+                transitionSpec = {
+                    fadeIn(tween(180)) togetherWith fadeOut(tween(140))
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = innerPadding.calculateTopPadding()),
+                label = "mainNavTabTransition"
+            ) { navTab ->
+                when (navTab) {
+                    "HOME" -> {
+                        dev.azagra.music.ui.screens.HomeScreen(
+                            viewModel = musicViewModel,
+                            allSongs = visibleSongs,
+                            allPlaylists = musicViewModel.playlists,
+                            bottomPadding = bottomPadding,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            progressProvider = progressProvider,
+                            hasBlurBackground = false,
+                            isDarkTheme = isDarkThemeMini,
+                            useCustomControlsColor = useCustomControlsColor,
+                            controlsColorPalette = controlsColorPalette,
+                            controlsIconStyle = controlsIconStyle,
+                            isControlsFilled = isControlsFilled,
+                            showBadgesOnMiniPlayer = isBitrateOnPlayer.value,
+                            showIntegratedMiniPlayer = true,
+                            onSongClick = { song, listContext ->
+                                onCurrentSongChange(song)
+                                playbackManager.play(song, listContext, -100L, category = "ALL", shuffleMode = playbackManager.isShuffle)
+                                onIsPlayingChange(true)
+                            },
+                            onPlaylistClick = { playlist ->
+                                selectedPlaylist = playlist
+                            },
+                            onArtistClick = { artistName ->
+                                val artistSongs = visibleSongs.filter { it.artist.trim().equals(artistName.trim(), ignoreCase = true) }
+                                val artistAlbum = Album(
+                                    id = artistName.hashCode().toLong(),
+                                    name = artistName,
+                                    artist = "",
+                                    albumArtUri = artistSongs.firstOrNull()?.albumArtUri,
+                                    coverUrl = artistSongs.firstOrNull()?.coverUrl,
+                                    songs = artistSongs.sortedBy { it.title }
+                                )
+                                selectedAlbum = artistAlbum
+                                isAlbumView = false
+                                onSelectedFolderChange("ARTISTS")
+                            },
+                            onAlbumClick = { album ->
+                                selectedAlbum = album
+                                isAlbumView = true
+                            },
+                            onGenreClick = { genreName ->
+                                val genreSongs = if (genreName == "Desconocido") {
+                                    visibleSongs.filter {
+                                        val g = it.genre?.trim()
+                                        g.isNullOrEmpty() || g.equals("<unknown>", ignoreCase = true) || g.equals("unknown", ignoreCase = true)
+                                    }
+                                } else {
+                                    visibleSongs.filter { it.genre?.trim() == genreName }
+                                }
+                                val genreAlbum = Album(
+                                    id = genreName.hashCode().toLong(),
+                                    name = genreName,
+                                    artist = "",
+                                    albumArtUri = genreSongs.firstOrNull()?.albumArtUri,
+                                    coverUrl = genreSongs.firstOrNull()?.coverUrl,
+                                    songs = genreSongs.sortedBy { it.title }
+                                )
+                                selectedAlbum = genreAlbum
+                                isAlbumView = false
+                                onSelectedFolderChange("GENRES")
+                            },
+                            onSeeAllRecommendations = {
+                                onSelectedFolderChange("ALL")
+                                activeNavTab = "LIBRARY"
+                            },
+                            onExpandPlayer = { onIsPlayerExpandedChange(true) },
+                            onPlayToggle = {
+                                if (settingsManager.isHapticVibrationEnabled) {
+                                    vibrator?.triggerLightVibration()
+                                }
+                                if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                                onIsPlayingChange(!isPlaying)
+                            },
+                            onNext = playNext,
+                            onPrevious = playPrevious,
+                            onMiniCoverPositioned = { bounds -> if (playerExpansionFraction.value <= 0.05f) miniCoverBounds = bounds }
+                        )
+                    }
+                    "SEARCH" -> {
+                        SearchScreen(
+                            viewModel = musicViewModel,
+                            allFolders = visibleFolders,
+                            onDismiss = { activeNavTab = "HOME" },
+                            onSongClick = { song, queue, category, parentId ->
+                                val useAllContext = parentId == -300L
+                                playbackManager.play(song, queue, playlistId = if (useAllContext) -100L else parentId, category = if (useAllContext) "ALL" else category)
+                                onCurrentSongChange(song)
+                                onIsPlayingChange(true)
+                                onSelectedFolderChange(if (useAllContext) "ALL" else category)
+                            },
+                            onPlayAll = { matchedSongs, shuffleOn ->
+                                playbackManager.play(matchedSongs.first(), matchedSongs, playlistId = -300L, category = "ALL", shuffleMode = shuffleOn)
+                                onCurrentSongChange(matchedSongs.first())
+                                onIsPlayingChange(true)
+                            },
+                            onNavigateToAlbum = { album ->
+                                selectedAlbum = album
+                                isAlbumView = true
+                                onSelectedFolderChange("ALBUMS")
+                            },
+                            onNavigateToPlaylist = { playlist ->
+                                selectedPlaylist = playlist
+                                onSelectedFolderChange("PLAYLISTS")
+                            },
+                            onNavigateToFolder = { folder ->
+                                onSelectedFolderChange("FOLDERS")
+                                selectedFolderItem = folder
+                            },
+                            onOptionsClick = { song ->
+                                optionsSong = song
+                                showOptionsSheet = true
+                            },
+                            onFavoriteClick = { song ->
+                                playbackManager.toggleFavorite(song)?.let { updated ->
+                                    musicViewModel.syncFavoriteStatusInMemory(updated.id, updated.isFavorite)
+                                }
+                            },
+                            currentlyPlayingId = currentSong?.id,
+                            activeCategory = playbackManager.activeCategory,
+                            activePlaylistId = playbackManager.activePlaylistId,
+                            isEmbeddedInNav = true,
+                            bottomPadding = bottomPadding
+                        )
+                    }
+                    else -> {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Library category filter pills
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                items(
+                                    items = libraryFolders,
+                                    key = { it },
+                                    contentType = { "library_chip" }
+                                ) { libFolder ->
+                                    val isSelected = currentActiveFolder == libFolder
+                                    val chipLabel = when (libFolder) {
+                                        "MIXES" -> sTabMixes
+                                        "ALL" -> sTabAll
+                                        "FAVORITES" -> sTabFavorites
+                                        "ALBUMS" -> sTabAlbums
+                                        "ARTISTS" -> sTabArtists
+                                        "GENRES" -> sTabGenres
+                                        "PLAYLISTS" -> sTabPlaylists
+                                        "FOLDERS" -> sTabFolders
+                                        else -> libFolder
+                                    }
+                                    Surface(
+                                        onClick = {
+                                            onSelectedFolderChange(libFolder)
+                                            val idx = libraryFolders.indexOf(libFolder)
+                                            if (idx >= 0) {
+                                                coroutineScope.launch { pagerState.animateScrollToPage(idx) }
+                                            }
+                                        },
+                                        shape = CircleShape,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.height(38.dp).bounceClick(0.94f)
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 16.dp)
+                                        ) {
+                                            Text(
+                                                text = chipLabel,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                item(key = "library_sections_menu", contentType = "library_chip_action") {
+                                    Surface(
+                                        onClick = { showSectionMenuSheet = true },
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        modifier = Modifier.size(38.dp).bounceClick(0.92f)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Tune,
+                                                contentDescription = stringResource(R.string.sections_title),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
 
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier.weight(1f),
-                    beyondViewportPageCount = 1
-                ) { pageIndex ->
-                    val folder = folders.getOrElse(pageIndex) { "ALL" }
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.weight(1f),
+                                beyondViewportPageCount = 1
+                            ) { pageIndex ->
+                                val folder = libraryFolders.getOrElse(pageIndex) { "ALL" }
 
                     val pageFilteredSongs = remember(visibleSongs, folder) {
                         when (folder) {
@@ -1523,11 +1678,15 @@ fun MainScreen(
                                 bottomPadding = bottomPadding,
                                 currentSong = currentSong,
                                 isPlaying = isPlaying,
-                                playbackProgress = playbackProgress,
-                                hasBlurBackground = hasBlurBackgroundMini,
+                                progressProvider = progressProvider,
+                                hasBlurBackground = false,
                                 isDarkTheme = isDarkThemeMini,
                                 useCustomControlsColor = useCustomControlsColor,
                                 controlsColorPalette = controlsColorPalette,
+                                controlsIconStyle = controlsIconStyle,
+                                isControlsFilled = isControlsFilled,
+                                showBadgesOnMiniPlayer = isBitrateOnPlayer.value,
+                                showIntegratedMiniPlayer = true,
                                 onSongClick = { song, listContext ->
                                     onCurrentSongChange(song)
                                     playbackManager.play(song, listContext, -100L, category = "ALL", shuffleMode = playbackManager.isShuffle)
@@ -1575,11 +1734,20 @@ fun MainScreen(
                                     isAlbumView = false
                                     onSelectedFolderChange("GENRES")
                                 },
+                                onSeeAllRecommendations = {
+                                    onSelectedFolderChange("ALL")
+                                },
                                 onExpandPlayer = { onIsPlayerExpandedChange(true) },
                                 onPlayToggle = {
+                                    if (settingsManager.isHapticVibrationEnabled) {
+                                        vibrator?.triggerLightVibration()
+                                    }
                                     if (isPlaying) playbackManager.pause() else playbackManager.resume()
                                     onIsPlayingChange(!isPlaying)
-                                }
+                                },
+                                onNext = playNext,
+                                onPrevious = playPrevious,
+                                onMiniCoverPositioned = { bounds -> if (playerExpansionFraction.value <= 0.05f) miniCoverBounds = bounds }
                             )
                         }
                         "MIXES" -> {
@@ -2349,6 +2517,9 @@ fun MainScreen(
                 }
             }
         }
+        }
+        }
+        }
 
         if (showFolderSheet) {
             val blurColors = rememberBlurSheetColors(currentSong)
@@ -2572,285 +2743,110 @@ fun MainScreen(
             }
         }
 
-        val miniPlayerShape = RoundedCornerShape(20.dp)
-
-        // Mini Player
-
-        // Bottom Controls (Unified Pill + Mini Player)
-        val isMiniPlayerVisible = expansionProgress < 1f
-        if (isMiniPlayerVisible) {
-            val miniAlpha = (1f - (expansionProgress * 3.2f)).coerceIn(0f, 1f)
-            Box(
+        val isBottomNavVisible by remember {
+            derivedStateOf { playerExpansionFraction.value < 0.999f }
+        }
+        if (isBottomNavVisible) {
+            val showFloatingMiniPlayer = currentSong != null && (activeNavTab != "HOME" || isDetailOpen)
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .graphicsLayer {
-                        alpha = miniAlpha
-                    }
+                        alpha = (1f - (playerExpansionFraction.value * 3.2f)).coerceIn(0f, 1f)
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-            AnimatedContent(
-                targetState = currentSong != null,
-                transitionSpec = {
-                    (fadeIn(tween(250)) + slideInVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
+                AnimatedVisibility(
+                    visible = showFloatingMiniPlayer,
+                    enter = fadeIn(tween(200)) + slideInVertically(
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
                         initialOffsetY = { it / 2 }
-                    ) + scaleIn(
-                        initialScale = 0.9f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    )) togetherWith (
-                        fadeOut(tween(180)) + slideOutVertically(
-                            animationSpec = tween(200),
-                            targetOffsetY = { it / 2 }
-                        ) + scaleOut(
-                            targetScale = 0.9f,
-                            animationSpec = tween(200)
-                        )
-                    ) using SizeTransform(clip = false) { _, _ ->
-                        spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth(),
-                label = "bottomContainerTransition"
-            ) { hasSong ->
-                if (hasSong && currentSong != null) {
+                    ),
+                    exit = fadeOut(tween(150)) + slideOutVertically(
+                        animationSpec = tween(180),
+                        targetOffsetY = { it / 2 }
+                    )
+                ) {
                     val song = currentSong
-                    AnimatedContent(
-                        targetState = settingsManager.isMiniPlayerMinimized,
-                        transitionSpec = {
-                            (fadeIn(tween(250)) + scaleIn(
-                                initialScale = 0.88f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            )) togetherWith (
-                                fadeOut(tween(180)) + scaleOut(
-                                    targetScale = 0.88f,
-                                    animationSpec = tween(200)
-                                )
-                            ) using SizeTransform(clip = false) { _, _ ->
-                                spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "miniPlayerMinimizedTransition"
-                    ) { minimized ->
-                        if (minimized) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 12.dp, bottom = bottomInset + 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    UnifiedHeaderPill(
-                                        selectedFolder = currentActiveFolder,
-                                        folders = folders,
-                                        onSelectedFolderChange = onSelectedFolderChange,
-                                        showSectionMenuSheet = { showSectionMenuSheet = true },
-                                        showSearchScreen = { showSearchScreen = true },
-                                        playbackManager = playbackManager,
-                                        song = song,
-                                        hasBlurBackground = hasBlurBackgroundMini,
-                                        isDarkTheme = isDarkThemeMini,
-                                        useCustomControlsColor = useCustomControlsColor,
-                                        controlsColorPalette = controlsColorPalette,
-                                        showSearchText = false,
-                                        sTabHome = sTabHome,
-                                        sTabResume = sTabHome,
-                                        sTabMixes = sTabMixes,
-                                        sTabAll = sTabAll,
-                                        sTabFavorites = sTabFavorites,
-                                        sTabAlbums = sTabAlbums,
-                                        sTabArtists = sTabArtists,
-                                        sTabGenres = sTabGenres,
-                                        sTabPlaylists = sTabPlaylists,
-                                        sTabFolders = sTabFolders
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                MiniPlayerMinimized(
-                                    song = song,
-                                    coverShape = coverShape,
-                                    coverScale = coverScale,
-                                    coverSpin = coverSpin,
-                                    coverVinylEffect = coverVinylEffect,
-                                    hasBlurBackground = hasBlurBackgroundMini,
-                                    isDarkTheme = isDarkThemeMini,
-                                    isPlaying = isPlaying,
-                                    onRestore = { settingsManager.isMiniPlayerMinimized = false },
-                                    onExpandPlayer = { onIsPlayerExpandedChange(true) },
-                                    onCoverPositioned = { bounds -> if (expansionProgress <= 0.05f) miniCoverBounds = bounds }
-                                )
-                            }
-                        } else {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = bottomInset + 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                val isCurrentPlaybackListViewed = remember(
-                                    selectedPlaylist,
-                                    selectedAlbum,
-                                    selectedFolderItem,
-                                    currentActiveFolder,
-                                    playbackManager.activeCategory,
-                                    playbackManager.activePlaylistId,
-                                    playbackManager.currentSong
-                                ) {
-                                    if (playbackManager.currentSong == null) return@remember false
-                                    val activeCat = playbackManager.activeCategory
-                                    val activeId = playbackManager.activePlaylistId
-
-                                    when {
-                                        selectedPlaylist != null -> {
-                                            activeCat == "PLAYLISTS" && activeId == selectedPlaylist?.id
-                                        }
-                                        selectedAlbum != null -> {
-                                            (activeCat == "ALBUMS" || activeCat == "ARTISTS" || activeCat == "GENRES") && activeId == selectedAlbum?.id
-                                        }
-                                        selectedFolderItem != null -> {
-                                            activeCat == "FOLDERS" && activeId == selectedFolderItem?.hashCode()?.toLong()
-                                        }
-                                        else -> {
-                                            when (currentActiveFolder) {
-                                                "ALL" -> activeCat == "ALL" && activeId == -100L
-                                                "FAVORITES" -> activeCat == "FAVORITES" && activeId == -200L
-                                                "HOME", "RESUME", "MIXES", "ALBUMS", "ARTISTS", "GENRES", "FOLDERS", "PLAYLISTS" -> false
-                                                else -> activeCat == currentActiveFolder && activeId == currentActiveFolder.hashCode().toLong()
-                                            }
-                                        }
+                    if (song != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 8.dp)
+                        ) {
+                            MiniPlayer(
+                                song = song,
+                                isPlaying = isPlaying,
+                                progressProvider = progressProvider,
+                                showWaveform = false,
+                                visualizerData = remember { FloatArray(0) },
+                                currentOutputIcon = activeRouteState.kind.toIcon(),
+                                coverShape = coverShape,
+                                coverScale = coverScale,
+                                coverSpin = coverSpin,
+                                coverVinylEffect = coverVinylEffect,
+                                controlsIconStyle = controlsIconStyle,
+                                isControlsFilled = isControlsFilled,
+                                useCustomControlsColor = useCustomControlsColor,
+                                controlsColorPalette = controlsColorPalette,
+                                shape = RoundedCornerShape(24.dp),
+                                hasBlurBackground = false,
+                                isDarkTheme = isDarkThemeMini,
+                                onTogglePlay = {
+                                    if (settingsManager.isHapticVibrationEnabled) {
+                                        vibrator?.triggerLightVibration()
                                     }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp)
-                                ) {
-                                    MiniPlayer(
-                                        song = song,
-                                        isPlaying = isPlaying,
-                                        progress = playbackProgress,
-                                        showWaveform = playbackManager.isMiniPlayerVisualizerEnabled,
-                                        visualizerData = playbackManager.visualizerData.collectAsStateWithLifecycle().value,
-                                        currentOutputIcon = playbackManager.currentOutputIcon,
-                                        coverShape = coverShape,
-                                        coverScale = coverScale,
-                                        coverSpin = coverSpin,
-                                        coverVinylEffect = coverVinylEffect,
-                                        controlsIconStyle = controlsIconStyle,
-                                        isControlsFilled = isControlsFilled,
-                                        useCustomControlsColor = useCustomControlsColor,
-                                        controlsColorPalette = controlsColorPalette,
-                                        shape = miniPlayerShape,
-                                        hasBlurBackground = hasBlurBackgroundMini,
-                                        isDarkTheme = isDarkThemeMini,
-                                        onTogglePlay = { 
-                                            if (settingsManager.isHapticVibrationEnabled) {
-                                                vibrator?.triggerLightVibration()
-                                            }
-                                            if (isPlaying) playbackManager.pause() else playbackManager.resume()
-                                             onIsPlayingChange(!isPlaying)
-                                        },
-                                        onExpand = { onIsPlayerExpandedChange(true) },
-                                        onPrevious = playPrevious,
-                                        onNext = playNext,
-                                        onSearchClick = { showSearchScreen = true },
-                                        onScrollToCurrent = if (isCurrentPlaybackListViewed) { { scrollToCurrentTrigger.intValue++ } } else null,
-                                        onMinimize = { settingsManager.isMiniPlayerMinimized = true },
-                                        onCoverPositioned = { bounds -> if (expansionProgress <= 0.05f) miniCoverBounds = bounds }
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp)
-                                ) {
-                                    UnifiedHeaderPill(
-                                        selectedFolder = currentActiveFolder,
-                                        folders = folders,
-                                        onSelectedFolderChange = onSelectedFolderChange,
-                                        showSectionMenuSheet = { showSectionMenuSheet = true },
-                                        showSearchScreen = { showSearchScreen = true },
-                                        playbackManager = playbackManager,
-                                        song = song,
-                                        hasBlurBackground = hasBlurBackgroundMini,
-                                        isDarkTheme = isDarkThemeMini,
-                                        useCustomControlsColor = useCustomControlsColor,
-                                        controlsColorPalette = controlsColorPalette,
-                                        showSearchText = true,
-                                        sTabHome = sTabHome,
-                                        sTabResume = sTabHome,
-                                        sTabMixes = sTabMixes,
-                                        sTabAll = sTabAll,
-                                        sTabFavorites = sTabFavorites,
-                                        sTabAlbums = sTabAlbums,
-                                        sTabArtists = sTabArtists,
-                                        sTabGenres = sTabGenres,
-                                        sTabPlaylists = sTabPlaylists,
-                                        sTabFolders = sTabFolders
-                                    )
-                                }
-                            }
+                                    if (isPlaying) playbackManager.pause() else playbackManager.resume()
+                                    onIsPlayingChange(!isPlaying)
+                                },
+                                onExpand = { onIsPlayerExpandedChange(true) },
+                                onPrevious = playPrevious,
+                                onNext = playNext,
+                                onSearchClick = { activeNavTab = "SEARCH" },
+                                onScrollToCurrent = null,
+                                onMinimize = { onIsPlayerExpandedChange(true) },
+                                onCoverPositioned = { bounds -> if (playerExpansionFraction.value <= 0.05f) miniCoverBounds = bounds }
+                            )
                         }
                     }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = bottomInset + 8.dp)
-                    ) {
-                        UnifiedHeaderPill(
-                            selectedFolder = currentActiveFolder,
-                            folders = folders,
-                            onSelectedFolderChange = onSelectedFolderChange,
-                            showSectionMenuSheet = { showSectionMenuSheet = true },
-                            showSearchScreen = { showSearchScreen = true },
-                            playbackManager = playbackManager,
-                            song = null,
-                            hasBlurBackground = hasBlurBackgroundMini,
-                            isDarkTheme = isDarkThemeMini,
-                            useCustomControlsColor = useCustomControlsColor,
-                            controlsColorPalette = controlsColorPalette,
-                            sTabHome = sTabHome,
-                            sTabResume = sTabHome,
-                            sTabMixes = sTabMixes,
-                            sTabAll = sTabAll,
-                            sTabFavorites = sTabFavorites,
-                            sTabAlbums = sTabAlbums,
-                            sTabArtists = sTabArtists,
-                            sTabGenres = sTabGenres,
-                            sTabPlaylists = sTabPlaylists,
-                            sTabFolders = sTabFolders
-                        )
-                    }
                 }
+
+                ExpressiveBottomNavBar(
+                    activeTab = activeNavTab,
+                    homeLabel = sTabHome,
+                    searchLabel = stringResource(R.string.search),
+                    libraryLabel = stringResource(R.string.nav_library),
+                    onSelectTab = { target ->
+                        if (settingsManager.isHapticVibrationEnabled) {
+                            vibrator?.triggerLightVibration()
+                        }
+                        if (selectedAlbum != null) selectedAlbum = null
+                        if (selectedPlaylist != null) selectedPlaylist = null
+                        if (selectedFolderItem != null) selectedFolderItem = null
+                        if (target == "LIBRARY" && (selectedFolder == "HOME" || selectedFolder == "RESUME")) {
+                            onSelectedFolderChange(libraryFolders.firstOrNull() ?: "ALL")
+                        }
+                        activeNavTab = target
+                    },
+                    useCustomControlsColor = useCustomControlsColor,
+                    controlsColorPalette = controlsColorPalette,
+                    isDarkTheme = isDarkThemeMini,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 10.dp)
+                )
             }
         }
-    }
 
         // Full Player
-        val isFullPlayerVisible = isPlayerExpanded || expansionProgress > 0f
         if (isFullPlayerVisible && currentSong != null) {
             FullPlayer(
                 song = currentSong,
                 isPlaying = isPlaying,
-                progress = playbackProgress,
+                progress = 0f,
+                progressProvider = progressProvider,
                 onProgressChange = { newProgress -> 
                     onPlaybackProgressChange(newProgress)
                     playbackManager.seekTo(newProgress)
@@ -2916,19 +2912,20 @@ fun MainScreen(
                     onIsPlayerExpandedChange(false)
                     onSelectedFolderChange("ALBUMS")
                 },
-                expansionFraction = expansionProgress,
+                expansionFraction = 1f,
+                expansionFractionProvider = expansionProgressProvider,
                 miniCoverBounds = miniCoverBounds
             )
         }
     }
 
-    if (isPlayerExpanded || expansionProgress > 0f) {
+    if (isFullPlayerVisible) {
         BackHandler {
             onIsPlayerExpandedChange(false)
         }
     }
 
-    val shouldStopOnClose = settingsManager.stopOnTaskRemoved
+    val shouldStopOnClose = stopOnTaskRemovedSetting.value
     BackHandler(enabled = !isPlayerExpanded && selectedAlbum == null && selectedPlaylist == null && selectedFolderItem == null && !showSearchScreen && shouldStopOnClose) {
         val pm = PlaybackManager.getInstance(context)
         pm.pause()
@@ -3446,6 +3443,14 @@ fun MainScreen(
         }
     }
 
+    if (showAudioRouteSheet) {
+        AudioOutputSelectorSheet(
+            playbackManager = playbackManager,
+            routeState = activeRouteState,
+            onDismiss = { showAudioRouteSheet = false }
+        )
+    }
+
     if (showUpdateSheet) {
         UpdateChangelogSheet(
             previousVersionName = lastVersionName,
@@ -3467,6 +3472,168 @@ fun MainScreen(
                     availableGitHubRelease = null
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveScallopLogo(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    noteTint: Color = MaterialTheme.colorScheme.onPrimary
+) {
+    val rotation = remember { Animatable(0f) }
+    val logoLifecycle = LocalLifecycleOwner.current
+    val scallopShape = remember { MaterialExpressiveScallopShape(lobes = 8, amplitude = 0.085f) }
+
+    LaunchedEffect(isPlaying, logoLifecycle) {
+        if (!isPlaying) {
+            rotation.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
+            return@LaunchedEffect
+        }
+        logoLifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                rotation.animateTo(
+                    targetValue = rotation.value + 360f,
+                    animationSpec = tween(durationMillis = 12000, easing = LinearEasing)
+                )
+                if (rotation.value >= 3600f) {
+                    rotation.snapTo(rotation.value % 360f)
+                }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier.size(40.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    rotationZ = rotation.value
+                }
+                .drawWithCache {
+                    val outline = scallopShape.createOutline(size, layoutDirection, this)
+                    val path = (outline as Outline.Generic).path
+                    onDrawBehind {
+                        drawPath(path = path, color = containerColor)
+                    }
+                }
+        )
+        Icon(
+            painter = painterResource(id = R.drawable.ic_logo_note),
+            contentDescription = null,
+            tint = noteTint,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+@Composable
+fun ExpressiveBottomNavBar(
+    activeTab: String,
+    homeLabel: String,
+    searchLabel: String,
+    libraryLabel: String,
+    onSelectTab: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    useCustomControlsColor: Boolean = false,
+    controlsColorPalette: Int = 0,
+    isDarkTheme: Boolean = false,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val activePrimary = if (useCustomControlsColor) {
+        getControlsPrimaryColor(useCustomControlsColor, controlsColorPalette, isDarkTheme)
+    } else {
+        colorScheme.primary
+    }
+    val onActivePrimary = if (useCustomControlsColor) {
+        if (activePrimary.luminance() > 0.45f) Color(0xFF141316) else Color.White
+    } else {
+        colorScheme.onPrimary
+    }
+
+    val items = remember(homeLabel, searchLabel, libraryLabel) {
+        listOf(
+            Triple("HOME", homeLabel, Icons.Filled.Home to Icons.Outlined.Home),
+            Triple("SEARCH", searchLabel, Icons.Filled.Search to Icons.Outlined.Search),
+            Triple("LIBRARY", libraryLabel, Icons.Filled.LibraryMusic to Icons.Outlined.LibraryMusic),
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(36.dp),
+        color = colorScheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.22f)),
+        tonalElevation = 3.dp,
+        modifier = modifier.height(72.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEach { (id, label, icons) ->
+                val isSelected = activeTab == id
+                val indicatorScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1f else 0.94f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    label = "navItemScale_$id",
+                )
+                val bgColor by animateColorAsState(
+                    targetValue = if (isSelected) activePrimary else Color.Transparent,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "navItemBg_$id",
+                )
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) onActivePrimary else colorScheme.onSurfaceVariant,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "navItemTint_$id",
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            scaleX = indicatorScale
+                            scaleY = indicatorScale
+                        }
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(bgColor)
+                        .bounceClick(scaleDown = 0.94f)
+                        .clickable { onSelectTab(id) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) icons.first else icons.second,
+                            contentDescription = label,
+                            tint = contentColor,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }

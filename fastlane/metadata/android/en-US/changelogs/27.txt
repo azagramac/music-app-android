@@ -1,0 +1,4 @@
+- Material 3 Expressive Home redesign: Top Artist card with cached palette & organic cutout, circular wavy active track card, Recommendations, Popular Artists & bottom nav capsule.
+- Live Audio Output selector (Android Auto, Bluetooth, USB DAC/Headphones, Speaker) without cutting audio.
+- 4-mode theme toggle (System, Light, Dark, AMOLED) & cohesive Now Playing controls.
+- Native 120 Hz hardware-accelerated UI (<8 ms frame stages).
