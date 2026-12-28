@@ -1,6 +1,6 @@
 # Music — System Architecture
 
-This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.0`, `versionCode = 27`).
+This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.1`, `versionCode = 28`).
 
 ---
 
@@ -281,7 +281,8 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 | **[Jaudiotagger](https://bitbucket.org/ijabz/jaudiotagger)** | `3.0.1` | Embedded tag & cover reading/writing (FLAC, ID3, Vorbis, WAV, DSF, MP4) | LGPL 2.1 |
 | **[Gson](https://github.com/google/gson)** | `2.15.0` | JSON serialization for caches, remote catalogs, lyrics, and backups | Apache 2.0 |
 | **[AndroidX Biometric](https://developer.android.com/jetpack/androidx/releases/biometric)** | `1.4.0` | `BiometricPrompt` + `CryptoObject` vault authentication | Apache 2.0 |
-| **[AndroidX Core / Activity / Lifecycle / AppCompat / Media / DocumentFile](https://developer.android.com/jetpack/androidx/versions)** | `core-ktx 1.19.1` · `activity 1.13.0` · `lifecycle 2.11.0` · `appcompat 1.8.0` · `media 1.8.0` · `documentfile 1.1.0` | Edge-to-edge UI, `collectAsStateWithLifecycle()`, `repeatOnLifecycle()`, SAF folders, per-app locales & media buttons | Apache 2.0 |
+| **[AndroidX Core / Activity / Lifecycle / AppCompat / Media / DocumentFile](https://developer.android.com/jetpack/androidx/versions)** | `core-ktx 1.20.0` · `activity 1.13.1` · `lifecycle 2.11.1` · `appcompat 1.8.0` · `media 1.8.0` · `documentfile 1.1.0` | Edge-to-edge UI, `collectAsStateWithLifecycle()`, `repeatOnLifecycle()`, SAF folders, per-app locales & media buttons | Apache 2.0 |
+| **[Kotlinx Coroutines Android](https://github.com/Kotlin/kotlinx.coroutines)** | `1.11.0` | Structured concurrency, `StateFlow` UI pipelines & background I/O dispatchers | Apache 2.0 |
 | **[Desugar JDK Libs NIO](https://github.com/google/desugar_jdk_libs)** | `2.1.5` | Core `java.time` / `java.nio` library desugaring | GPL-2.0 w/ CPE |
 | **[Nothing Glyph Matrix SDK](https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit)** | `2.0` (`full` flavor only) | Optional rear LED Glyph support on Nothing phones | Proprietary |
 
@@ -289,9 +290,9 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 
 | Tool / Plugin | Version | Role |
 |---|---|---|
-| **Android Gradle Plugin (AGP)** | `9.5.0` | Android build, R8 shrinking, Lint & Baseline Profiles |
-| **Kotlin** | `2.4.21` | 100 % Kotlin codebase + Compose compiler plugin |
-| **KSP** | `2.3.13` | Annotation processing for Room 3 |
+| **Android Gradle Plugin (AGP)** | `9.5.3` | Android build, R8 shrinking, Lint & Baseline Profiles |
+| **Kotlin** | `2.5.0` | 100 % Kotlin codebase + Compose compiler plugin |
+| **KSP** | `2.3.16` | Annotation processing for Room 3 |
 | **Gradle Wrapper** | `9.8.2` | Reproducible build runner |
 
 ---

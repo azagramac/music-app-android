@@ -11,7 +11,7 @@ This guide covers environment requirements, local APK compilation, release signi
   - `platforms;android-37.1` (`compileSdk = 37.1`, required by Jetpack Compose `1.13.1` / BOM `2026.12.00`)
   - `build-tools;37.0.0`
 - **Gradle**: Included **Gradle Wrapper `9.8.2`** (`./gradlew`) — no separate Gradle installation required.
-- **Android Gradle Plugin**: `9.5.0` · **Kotlin**: `2.4.21` · **KSP**: `2.3.13`.
+- **Android Gradle Plugin**: `9.5.3` · **Kotlin**: `2.5.0` · **KSP**: `2.3.16`.
 
 Install the required SDK components via `sdkmanager`:
 
@@ -45,7 +45,7 @@ keyPassword=your-key-password
 | **`foss`** | F-Droid / 100% FOSS builds | Excluded (no-op stub in `app/src/foss/`) | `false` |
 
 ```bash
-# Run all 133 JVM unit tests (26 suites)
+# Run all 137 JVM unit tests (26 suites)
 ./gradlew testFullDebugUnitTest
 
 # Run Android Lint static analysis on full release build
@@ -90,4 +90,4 @@ When bumping a release version:
 | `TELEGRAM_BOT_TOKEN` | Optional Telegram Bot token (`@BotFather`) for APK delivery |
 | `TELEGRAM_CHAT_ID` | Optional destination Telegram user, group, or channel ID |
 
-Trigger a release by pushing a `v*` tag (e.g. `git tag v2.4.0 && git push origin v2.4.0`) or running **Actions → Build package APK → Run workflow** manually.
+Trigger a release by pushing a `v*` tag (e.g. `git tag v2.4.1 && git push origin v2.4.1`) or running **Actions → Build package APK → Run workflow** manually.

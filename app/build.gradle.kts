@@ -49,12 +49,35 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 33
         targetSdk = 37
-        versionCode = 27
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.0"
+        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 28
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
+
+        // Exact dependency versions exposed to BuildConfig for About / Open Source Licenses
+        buildConfigField("String", "LIB_KOTLIN_VERSION", "\"${libs.versions.kotlin.get()}\"")
+        buildConfigField("String", "LIB_COROUTINES_VERSION", "\"${libs.versions.coroutines.get()}\"")
+        buildConfigField("String", "LIB_COMPOSE_BOM_VERSION", "\"${libs.versions.composeBom.get()}\"")
+        buildConfigField("String", "LIB_MATERIAL3_VERSION", "\"${libs.versions.material3.get()}\"")
+        buildConfigField("String", "LIB_MEDIA3_VERSION", "\"${libs.versions.media3.get()}\"")
+        buildConfigField("String", "LIB_NEXTLIB_VERSION", "\"${libs.versions.nextlib.get()}\"")
+        buildConfigField("String", "LIB_OKHTTP_VERSION", "\"${libs.versions.okhttp.get()}\"")
+        buildConfigField("String", "LIB_COIL_VERSION", "\"${libs.versions.coil.get()}\"")
+        buildConfigField("String", "LIB_ROOM_VERSION", "\"${libs.versions.room3.get()}\"")
+        buildConfigField("String", "LIB_CORE_KTX_VERSION", "\"${libs.versions.coreKtx.get()}\"")
+        buildConfigField("String", "LIB_ACTIVITY_COMPOSE_VERSION", "\"${libs.versions.activityCompose.get()}\"")
+        buildConfigField("String", "LIB_LIFECYCLE_VERSION", "\"${libs.versions.lifecycleRuntimeKtx.get()}\"")
+        buildConfigField("String", "LIB_APPCOMPAT_VERSION", "\"${libs.versions.appcompat.get()}\"")
+        buildConfigField("String", "LIB_MEDIA_VERSION", "\"${libs.versions.media.get()}\"")
+        buildConfigField("String", "LIB_DOCUMENTFILE_VERSION", "\"${libs.versions.documentfile.get()}\"")
+        buildConfigField("String", "LIB_BIOMETRIC_VERSION", "\"${libs.versions.biometric.get()}\"")
+        buildConfigField("String", "LIB_PROFILEINSTALLER_VERSION", "\"${libs.versions.profileinstaller.get()}\"")
+        buildConfigField("String", "LIB_GSON_VERSION", "\"${libs.versions.gson.get()}\"")
+        buildConfigField("String", "LIB_JAUDIOTAGGER_VERSION", "\"${libs.versions.jaudiotagger.get()}\"")
+        buildConfigField("String", "LIB_DESUGAR_VERSION", "\"${libs.versions.desugarJdkLibs.get()}\"")
+        buildConfigField("String", "LIB_NOTHING_GLYPH_VERSION", "\"2.0\"")
     }
 
     flavorDimensions += "distribution"
@@ -185,6 +208,7 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.profileinstaller)
+    implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.gson)
     implementation(libs.jaudiotagger)

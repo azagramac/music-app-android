@@ -640,4 +640,11 @@
     <string name="theme_amoled">Режим AMOLED</string>
     <string name="audio_route_selector_title">Аудиовыход</string>
     <string name="audio_route_bluetooth_settings">Bluetooth</string>
+    <string name="open_source_licenses_title">Лицензии открытого ПО</string>
+    <string name="app_update_channel_stable">Стабильная</string>
+    <string name="app_update_channel_prerelease">Пре-релиз</string>
+    <string name="app_update_check_error">Не удалось проверить GitHub Releases</string>
+    <string name="app_update_verifying">Проверка целостности SHA-256…</string>
+    <string name="app_update_retry">Повторить</string>
+    <string name="app_update_switch_stable">Перейти на стабильную (%1$s)</string>
 </resources>

@@ -638,4 +638,11 @@
     <string name="theme_amoled">وضع AMOLED</string>
     <string name="audio_route_selector_title">مخرج الصوت</string>
     <string name="audio_route_bluetooth_settings">بلوتوث</string>
+    <string name="open_source_licenses_title">تراخيص البرمجيات الحرة</string>
+    <string name="app_update_channel_stable">مستقر</string>
+    <string name="app_update_channel_prerelease">إصدار تجريبي</string>
+    <string name="app_update_check_error">تعذّر التحقق من GitHub Releases</string>
+    <string name="app_update_verifying">جارٍ التحقق من سلامة SHA-256…</string>
+    <string name="app_update_retry">إعادة المحاولة</string>
+    <string name="app_update_switch_stable">التبديل إلى المستقر (%1$s)</string>
 </resources>

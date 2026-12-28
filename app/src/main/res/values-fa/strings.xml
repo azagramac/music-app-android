@@ -636,4 +636,11 @@
     <string name="theme_amoled">حالت امولد</string>
     <string name="audio_route_selector_title">خروجی صدا</string>
     <string name="audio_route_bluetooth_settings">بلوتوث</string>
+    <string name="open_source_licenses_title">مجوزهای نرم‌افزار آزاد</string>
+    <string name="app_update_channel_stable">پایدار</string>
+    <string name="app_update_channel_prerelease">پیش‌انتشار</string>
+    <string name="app_update_check_error">بررسی GitHub Releases ممکن نشد</string>
+    <string name="app_update_verifying">در حال بررسی صحت SHA-256…</string>
+    <string name="app_update_retry">تلاش مجدد</string>
+    <string name="app_update_switch_stable">تغییر به نسخه پایدار (%1$s)</string>
 </resources>

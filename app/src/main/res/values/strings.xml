@@ -706,16 +706,13 @@
     <string name="genre_albums_section">Albums</string>
     <string name="genre_artists_section">Artists</string>
 
-    <!-- About: Author & Credits -->
-    <string name="author_name">Joselazagra</string>
-    <string name="author_fork_desc">Developer &amp; maintainer (@azagramac) • Focused on high-fidelity audio, privacy, and open-source Android development</string>
-    <string name="credits_mrdemonc_desc">Special thanks to the original creator of Lune, the player and codebase this fork is built upon</string>
-    <string name="credits_twelve_title">Twelve (LineageOS 24.0)</string>
-    <string name="credits_twelve_desc">Audio engine components, remote server providers (Subsonic, Jellyfin, Ampache), and playback improvements adapted from LineageOS Twelve</string>
-    <string name="about_fork_tagline">Fork of Lune enhanced with LineageOS Twelve features, 64-bit Float DSP, FFmpeg Hi-Res decoding, Bluetooth Hi-Res, and Android Auto</string>
-    <string name="about_original_lune">Lune (Original)</string>
-    <string name="about_credits_acknowledgments">Credits &amp; Acknowledgments</string>
-    <string name="about_enhancements_section">Audio Engine &amp; Fork Enhancements</string>
+    <!-- About: Author & Architecture -->
+    <string name="author_name">Jose L. Azagra</string>
+    <string name="author_maintainer_desc">Developer &amp; maintainer • High-fidelity audio, privacy, and open-source Android software</string>
+    <string name="about_app_tagline">Audiophile music player for Android with 32-bit Float / Bit-Perfect output, 64-bit Float DSP, FFmpeg Hi-Res decoding, Bluetooth Hi-Res, and Android Auto</string>
+    <string name="about_architecture_section">Audio Engine &amp; Architecture</string>
+    <string name="open_source_licenses_title">Open Source Licenses</string>
+    <string name="about_upstream_footnote">Open-source under GPL-3.0 • With acknowledgments to LineageOS Twelve and the original Lune project.</string>
     <string name="about_feat_engine_title">32-bit Float &amp; Bit-Perfect Engine</string>
     <string name="about_feat_engine_desc">Direct USB/wired audio output, true Gapless playback, and raw lossless remote streaming</string>
     <string name="about_feat_dsp_title">64-bit Float DSP Processing</string>
@@ -793,6 +790,13 @@
     <string name="app_update_check_desc">Check GitHub Releases for a newer version</string>
     <string name="app_update_checking">Checking GitHub Releases…</string>
     <string name="app_update_up_to_date">You are already on the latest version</string>
+    <string name="app_update_check_error">Could not check GitHub Releases</string>
+    <string name="app_update_channel_stable">Stable</string>
+    <string name="app_update_channel_prerelease">Pre-release</string>
+    <string name="app_update_verifying">Verifying SHA-256 package integrity…</string>
+    <string name="app_update_retry">Retry download</string>
+    <string name="app_update_switch_stable">Switch to stable (%1$s)</string>
+    <string name="app_update_default_changelog">Performance, stability, and audio engine refinements.</string>
     <string name="widget_power_save_title">Widget power-save refresh (5 s)</string>
     <string name="widget_power_save_desc">Refresh widget progress every 5 s instead of 1 s while screen is on</string>
     <string name="prefetch_metered_title">Prefetch remote tracks on metered network</string>

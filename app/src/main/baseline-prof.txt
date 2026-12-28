@@ -1,40 +1,24 @@
 # Baseline Profile for Music (dev.azagra.music)
-# Pre-compiles cold startup, playback service, 64-bit DSP hot loops, LibraryCache,
-# Android Auto browse delegate, Equalizer UI, and Expressive Widget rendering via ART speed-profile.
+# ART speed-profile AOT rules aligned with androidtv-launcher:
+# Preloads all app classes and pre-compiles app hot paths (64-bit Float DSP, Bit-Perfect sink,
+# Android Auto browse delegate, LibraryCache, Room 3 DAOs, Expressive 120 Hz UI, OTA & Widgets)
+# alongside Jetpack Compose, Material 3 Expressive, Media3, Room, Coil, and OkHttp hot paths.
 
-# Cold startup & application lifecycle
-HSPLdev/azagra/music/MusicApplication;->**(**)**
-HSPLdev/azagra/music/core/PowerPolicy;->**(**)**
-HSPLdev/azagra/music/core/PowerPolicyState;->**(**)**
-HSPLdev/azagra/music/ui/activities/MainActivity;->**(**)**
-HSPLdev/azagra/music/ui/activities/EqualizerActivity;->**(**)**
+# Preload & AOT-compile all application classes and Compose lambdas
+Ldev/azagra/music/**;
+HSPLdev/azagra/music/**;->**(**)**
 
-# Core playback service & manager
-HSPLdev/azagra/music/tools/MusicService;->**(**)**
-HSPLdev/azagra/music/tools/PlaybackManager;->**(**)**
-HSPLdev/azagra/music/tools/SettingsManager;->**(**)**
+# Jetpack Compose & Material 3 Expressive 120 Hz UI hot paths
+HSPLandroidx/compose/runtime/**;->**(**)**
+HSPLandroidx/compose/ui/**;->**(**)**
+HSPLandroidx/compose/foundation/**;->**(**)**
+HSPLandroidx/compose/animation/**;->**(**)**
+HSPLandroidx/compose/material3/**;->**(**)**
 
-# 64-bit Float DSP & audiophile routing hot paths
-HSPLdev/azagra/music/audio/HiResDspAudioProcessor;->**(**)**
-HSPLdev/azagra/music/audio/BalanceAudioProcessor;->**(**)**
-HSPLdev/azagra/music/audio/DirectOutputAudioSink;->**(**)**
-HSPLdev/azagra/music/audio/OutputDepthPolicy;->**(**)**
-HSPLdev/azagra/music/audio/AudioQualityTier;->**(**)**
-HSPLdev/azagra/music/audio/AdaptiveLoadControlFactory;->**(**)**
-HSPLdev/azagra/music/audio/ReplayGainCalculator;->**(**)**
+# Media3 audio playback & session pipeline
+HSPLandroidx/media3/**;->**(**)**
 
-# In-memory library cache, Android Auto, and streaming cache
-HSPLdev/azagra/music/library/LibraryCache;->**(**)**
-HSPLdev/azagra/music/library/InMemorySongStore;->**(**)**
-HSPLdev/azagra/music/playback/AndroidAutoBrowseDelegate;->**(**)**
-HSPLdev/azagra/music/providers/RemoteAudioCacheManager;->**(**)**
-HSPLdev/azagra/music/providers/StableAudioCacheKey;->**(**)**
-
-# Expressive home screen widget
-HSPLdev/azagra/music/widget/WidgetRenderer;->**(**)**
-HSPLdev/azagra/music/widget/WidgetProgressRenderer;->**(**)**
-HSPLdev/azagra/music/widget/WidgetLayoutSelector;->**(**)**
-HSPLdev/azagra/music/tools/MusicWidgetProvider;->**(**)**
-
-# Hot UI player components
-HSPLdev/azagra/music/ui/player/PlayerComponentsKt;->**(**)**
+# Room 3 database runtime, Coil image pipeline, and OkHttp streaming/OTA networking
+HSPLandroidx/room3/**;->**(**)**
+HSPLcoil/**;->**(**)**
+HSPLokhttp3/**;->**(**)**

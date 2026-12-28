@@ -11,13 +11,13 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.4.0`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.4.1`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 
 ## 2. Automated Unit Test Suites (`app/src/test/`)
 
-Run all **133 pure-JVM unit tests** across **26 test suites** locally or in CI:
+Run all **137 pure-JVM unit tests** across **26 test suites** locally or in CI:
 
 ```bash
 ./gradlew testFullDebugUnitTest
@@ -39,7 +39,7 @@ Run all **133 pure-JVM unit tests** across **26 test suites** locally or in CI:
 | `providers/StreamingAndCachePolicyTest.kt` | 5 | `StableAudioCacheKey` token invariance & quality differentiation, `AdaptiveLoadControlFactory` RAM bounds, metered/Data Saver prefetch guard, and batch scrobble builders |
 | `ui/audio/EqMathUtilsTest.kt` | 5 | 10-band / 5-band EQ spline curve math, dB clamping, `0.0 dB` snap detent, and 240° rotary dial angle mapping |
 | `audio/HiResDspEquivalenceTest.kt` | 4 | Bit-for-bit equivalence (`assertArrayEquals`) of flat-array/bulk-buffer `HiResDspAudioProcessor` vs reference across FLOAT/32/24/16-bit and 1/2/6 channels, plus 24-bit USB bypass null test |
-| `core/AppUpdateManagerTest.kt` | 4 | Semantic version comparison, GitHub Releases JSON + changelog parsing, `full`/`foss` APK asset selection, and draft/prerelease filtering |
+| `core/AppUpdateManagerTest.kt` | 8 | SemVer + pre-release ordering, Stable vs Pre-release OTA channel selection & anti-downgrade guard, 48 h snooze & NAND write-avoidance, `full`/`foss` `.apk` + `.sha256` selection, and SHA-256 verification |
 | `security/CredentialSecurityTest.kt` | 4 | AES-256-GCM + PBKDF2-HMAC-SHA256 round-trip, wrong-password & AAD rejection, and `NetworkSecurityHelper` cleartext policy |
 | `audio/OffloadPolicyTest.kt` | 3 | Complete truth table of `OffloadPolicy.decide` (13 blocking conditions + ReplayGain attenuation via `player.volume`) |
 | `library/LibraryCacheTest.kt` | 3 | Single-load `InMemorySongStore`, O(1) lookup, monotonic versioning, debounced write coalescing, and 8-thread concurrency |
@@ -88,5 +88,5 @@ Triggered on `v*` Git tags or manual `workflow_dispatch`:
 ## 5. Dependency Hygiene
 
 - All library versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
-- Stable production tracks only (`Compose BOM 2026.12.00`, `Material 3 1.5.0`, `Biometric 1.4.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.0`).
+- Stable production tracks only (`Kotlin 2.5.0`, `Compose BOM 2026.12.00`, `Material 3 1.5.0`, `Coroutines 1.11.0`, `Core KTX 1.20.0`, `Activity Compose 1.13.1`, `Lifecycle 2.11.1`, `Biometric 1.4.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.3`, `KSP 2.3.16`).
 - Zero network calls during Gradle build (`copyChangelogs` reads local `fastlane/` files; `dependenciesInfo { includeInApk = false }`).
