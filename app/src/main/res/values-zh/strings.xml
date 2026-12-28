@@ -631,4 +631,11 @@
     <string name="folder_excluded">已从音乐库排除</string>
     <string name="folder_selected_toast">已选择文件夹：%1$s</string>
     <string name="songs_count_format">%1$d 首歌曲</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">热门歌手</string>
+    <string name="nav_library">音乐库</string>
+    <string name="theme_amoled">AMOLED 纯黑模式</string>
+    <string name="audio_route_selector_title">音频输出</string>
+    <string name="audio_route_bluetooth_settings">蓝牙设置</string>
 </resources>

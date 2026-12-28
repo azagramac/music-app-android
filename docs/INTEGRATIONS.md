@@ -51,18 +51,17 @@ All remote clients share a single connection pool (`SharedHttpClient` backed by 
   - Delivers embedded tags, MediaStore artwork, folder covers, and remote server covers through a bounded `384×384` JPEG disk cache.
 - **Car-Only Hi-Res Metadata Badges**: Injects detailed quality tags (`HI-RES FLAC 24/96`, `HI-FI FLAC 16/44.1`, `HI-RES DSD64`) exclusively in Android Auto metadata so phone UI and scrobbling remain clean.
 - **Bilingual Voice Search**: Normalizes Spanish and English voice queries (e.g. `"pon..."`, `"reproduce..."`, `"play..."`) before matching local and remote tracks.
-- **Auto-Resume & Safe Car Routing**:
+- **Auto-Resume, Live Route Indicator & Safe Car Routing**:
   - Configurable **Auto-Resume delay (`0–5 s`)** upon Bluetooth or Android Auto connection.
-  - Automatically skips exclusive USB Bit-Perfect mixer locks and BS2B headphone crossfeed while connected to Android Auto, and optionally switches to the *Car / Android Auto* EQ preset.
+  - Dynamic **`AudioOutputRouteButton`** in `TopAppBar` and `FullPlayer` automatically switches to a **car with audio waves** icon when Android Auto is active (or Bluetooth / Headphones-DAC / Speaker) and opens `AudioOutputSelectorSheet` without interrupting playback.
+  - Automatically skips exclusive USB Bit-Perfect mixer locks and BS2B headphone crossfeed while connected to Android Auto, and optionally switches hands-free to the *Android Auto* EQ profile.
 
 ---
 
-## 4. Nothing Phone Glyph Interface (`NothingGlyphController.kt`)
+## 4. Nothing Phone Flip-to-Glyph (`NothingGlyphController.kt`)
 
-Integrates Nothing's official hardware SDK (`glyph-matrix-sdk-2.0.aar`), disabled by default in **Audio Settings**:
+Integrates Nothing's official hardware SDK (`glyph-matrix-sdk-2.0.aar` in the `full` flavor; zero-dependency no-op stub in `foss`), disabled by default in **Audio Settings**:
 
-- **Supported Hardware**: Nothing Phone (2) (`22111`) and compatible Nothing models (`20111`, `23111`, `23113`, `24111`) on Android 13–16 (`NothingOS 4.1` verified). Operates as a zero-overhead no-op on all non-Nothing devices.
-- **Lighting Modes**:
-  - **Track Progress**: Displays real-time song progress along the rear C1 LED strip.
-  - **Subtle Ambient Pulse**: Gently pulses during active playback and powers off on pause/stop.
-- **Automatic Android Auto Suppression**: Calls `gm.turnOff()` and `gm.closeSession()` whenever Android Auto connects so rear LEDs never distract while driving, resuming automatically on headphones or speaker.
+- **Supported Hardware**: Nothing Phone (2) (`22111` / `A065`) and compatible Nothing models (`20111`, `23111`, `23113`, `24111`) on Android 13–16 (`NothingOS 4.1` verified). Automatically hidden from Settings and Settings Search on non-Nothing devices.
+- **Flip-to-Glyph Track-Change Pulse**: Emits a brief one-shot Channel C LED pulse on track change only when the phone is resting face-down (one-shot gravity/accelerometer check with zero continuous background sensor drain).
+- **Battery & Car Mode Guards**: Automatically suppressed during **Android Auto** sessions, in **Battery Saver** mode, or when battery level is below **20%**, calling `gm.turnOff()` and `gm.closeSession()` cleanly.

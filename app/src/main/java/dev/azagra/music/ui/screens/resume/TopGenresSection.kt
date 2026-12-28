@@ -7,14 +7,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import dev.azagra.music.R
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.SongCoverImage
@@ -46,7 +50,11 @@ fun TopGenresSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items(genres, key = { it.name }) { genre ->
+            items(
+                items = genres,
+                key = { it.name },
+                contentType = { "genre_card" }
+            ) { genre ->
                 GenreCard(
                     genre = genre,
                     onClick = { onGenreClick(genre.name) }
@@ -61,6 +69,17 @@ private fun GenreCard(
     genre: GenreItem,
     onClick: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val coverRequest = remember(genre.name, genre.coverUrl, context) {
+        genre.coverUrl?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(360, 240)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+    }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -74,7 +93,7 @@ private fun GenreCard(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             SongCoverImage(
-                coverUrl = genre.coverUrl,
+                coverUrl = coverRequest,
                 contentDescription = genre.name,
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(0.dp)

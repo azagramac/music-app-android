@@ -1,0 +1,4 @@
+- Nuevo Inicio Material 3 Expressive: tarjeta Top Artista con paleta cacheada y recorte orgánico, tarjeta activa con anillo ondulado, Recomendaciones, Artistas populares y cápsula inferior.
+- Selector dinámico de salida de audio (Android Auto, Bluetooth, USB DAC/cascos, altavoz) sin cortar la reproducción.
+- Botón de 4 temas (Sistema, Claro, Oscuro, AMOLED) y reproductor cohesivo.
+- Interfaz nativa a 120 Hz acelerada por GPU (<8 ms por etapa).

@@ -629,4 +629,11 @@
     <string name="folder_excluded">از کتابخانه مستثنی شده</string>
     <string name="folder_selected_toast">پوشه انتخاب شد: %1$s</string>
     <string name="songs_count_format">%1$d آهنگ</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">خوانندگان محبوب</string>
+    <string name="nav_library">کتابخانه</string>
+    <string name="theme_amoled">حالت امولد</string>
+    <string name="audio_route_selector_title">خروجی صدا</string>
+    <string name="audio_route_bluetooth_settings">بلوتوث</string>
 </resources>

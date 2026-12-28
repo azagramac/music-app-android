@@ -71,7 +71,9 @@ fun SearchScreen(
     currentlyPlayingId: Long?,
     activeCategory: String?,
     activePlaylistId: Long?,
-    onFavoriteClick: ((Song) -> Unit)? = null
+    onFavoriteClick: ((Song) -> Unit)? = null,
+    isEmbeddedInNav: Boolean = false,
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     var query by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
@@ -107,8 +109,10 @@ fun SearchScreen(
 
     val isPlaying = pm.isPlaying
     
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    LaunchedEffect(isEmbeddedInNav) {
+        if (!isEmbeddedInNav) {
+            focusRequester.requestFocus()
+        }
     }
 
     val allSongs = remember(viewModel.filteredSongs, allFolders) {
@@ -236,9 +240,21 @@ fun SearchScreen(
 
     BackHandler(onBack = onDismiss)
 
+    val effectiveBlurColors = if (isEmbeddedInNav) {
+        blurColors.copy(
+            hasBlur = false,
+            containerColor = MaterialTheme.colorScheme.surface,
+            itemContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            textColor = MaterialTheme.colorScheme.onSurface,
+            textSecondaryColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            primaryTint = MaterialTheme.colorScheme.primary,
+            itemBorderColor = null
+        )
+    } else blurColors
+
     AppBlurBackdrop(
-        hasBlurBackground = blurColors.hasBlur,
-        isDarkTheme = blurColors.isDark,
+        hasBlurBackground = effectiveBlurColors.hasBlur,
+        isDarkTheme = effectiveBlurColors.isDark,
         currentSong = currentSong,
         modifier = Modifier.fillMaxSize()
     ) {
@@ -246,6 +262,7 @@ fun SearchScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
+                    windowInsets = if (isEmbeddedInNav) WindowInsets(0, 0, 0, 0) else TopAppBarDefaults.windowInsets,
                     title = { 
                         OutlinedTextField(
                             value = query,
@@ -259,35 +276,47 @@ fun SearchScreen(
                                     stringResource(R.string.search_hint), 
                                     maxLines = 1, 
                                     overflow = TextOverflow.Ellipsis,
-                                    color = blurColors.textSecondaryColor
+                                    color = effectiveBlurColors.textSecondaryColor
                                 ) 
                             },
                             singleLine = true,
+                            shape = CircleShape,
+                            leadingIcon = if (isEmbeddedInNav) {
+                                {
+                                    Icon(
+                                        Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            } else null,
                             colors = TextFieldDefaults.colors(
-                                focusedTextColor = blurColors.textColor,
-                                unfocusedTextColor = blurColors.textColor,
-                                cursorColor = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary,
+                                focusedTextColor = effectiveBlurColors.textColor,
+                                unfocusedTextColor = effectiveBlurColors.textColor,
+                                cursorColor = if (effectiveBlurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent
+                                focusedContainerColor = if (isEmbeddedInNav) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                                unfocusedContainerColor = if (isEmbeddedInNav) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent
                             )
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (blurColors.hasBlur) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ArrowBack, 
-                                        contentDescription = "Back",
-                                        tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                        if (!isEmbeddedInNav) {
+                            IconButton(onClick = onDismiss) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (effectiveBlurColors.hasBlur) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.ArrowBack, 
+                                            contentDescription = "Back",
+                                            tint = if (effectiveBlurColors.hasBlur) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -296,15 +325,15 @@ fun SearchScreen(
                         IconButton(onClick = { showFilterDialog = true }) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (blurColors.hasBlur) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                color = if (effectiveBlurColors.hasBlur) Color.White.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.FilterList,
                                         contentDescription = "Filter",
-                                        tint = if (blurColors.hasBlur) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                        tint = if (effectiveBlurColors.hasBlur) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -327,6 +356,7 @@ fun SearchScreen(
             ) {
                 LazyColumn(
                     state = listState,
+                    contentPadding = PaddingValues(bottom = bottomPadding),
                     modifier = Modifier.fillMaxSize()
                 ) {
                 if (filterSongs && searchResults.songs.isNotEmpty()) {

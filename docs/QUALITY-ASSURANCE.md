@@ -11,21 +11,21 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.3.0`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.4.0`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 
 ## 2. Automated Unit Test Suites (`app/src/test/`)
 
-Run all **117 pure-JVM unit tests** across **23 test suites** locally or in CI:
+Run all **133 pure-JVM unit tests** across **26 test suites** locally or in CI:
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testFullDebugUnitTest
 ```
 
 | Test Suite | Tests | Coverage Focus |
 |---|---:|---|
-| `tools/AndroidAutoSessionTest.kt` | 12 | Android Auto browse tree IDs, ES/EN voice search normalization, car-only Hi-Res/Hi-Fi subtitle badges, and `ArtworkContentProvider` URI generation |
+| `tools/AndroidAutoSessionTest.kt` | 13 | Android Auto browse tree IDs, ES/EN voice search normalization, car-only Hi-Res/Hi-Fi subtitle badges, Flip-to-Glyph guards, and `ArtworkContentProvider` URI generation |
 | `audio/HiResDspAudioProcessorTest.kt` | 11 | 64-bit Float biquad EQ filtering, zero-copy bypass (`NOT_SET`), Auto-Preamp + `tanh` soft limiter, BS2B crossfeed, xorshift64 16-bit TPDF silence distribution (`{-1,0,+1}` LSB, mean ≈ 0), lossy headroom, and 16/24/32-bit PCM handling |
 | `audio/AudioQualityTierTest.kt` | 9 | Unified Hi-Res / Hi-Fi / HQ classification under Strict vs Catalog criteria across FLAC 24/44.1, FLAC 16/44.1, MP3 320, DSD, and edge cases |
 | `audio/OutputDepthPolicyTest.kt` | 9 | Pure decision table for direct USB bit-perfect bypass, 16-bit Android Auto / Bluetooth TPDF dither, 24-bit LDAC preservation, and configurable lossy headroom |
@@ -33,17 +33,20 @@ Run all **117 pure-JVM unit tests** across **23 test suites** locally or in CI:
 | `widget/WidgetLayoutSelectorTest.kt` | 8 | Adaptive Material 3 Expressive widget layout selection across `strip`, `circle`, `square`, `wide`, and `large` cell grids |
 | `audio/AudioQualityAnalyzerTest.kt` | 6 | 24-bit zero-padding detection (`PADDED_BIT_DEPTH`), 8192-point Hann FFT spectral cutoff detection (`SUSPECT_TRANSCODE`, `UPSAMPLED_SUSPECT`, `GENUINE`), and `LOSSY_SOURCE` |
 | `audio/ReplayGainAndLoudnessTest.kt` | 6 | ITU-R BS.1770-4 1 kHz stereo -23 dBFS → -23.0 LUFS ±0.1 (48 & 44.1 kHz), 4x inter-sample true peak, peak-capped gain math, RG/R128 tag parsing, and 10 ms DSP gain ramp |
+| `ui/HomePresentationLogicTest.kt` | 6 | 4-mode theme state cycling (`System → Light → Dark → AMOLED`) and `classifyAudioRouteKind` priority (`ANDROID_AUTO > BLUETOOTH > HEADPHONES_DAC > SPEAKER`) |
 | `core/PowerPolicyAndScrobbleTest.kt` | 5 | `PowerPolicyState` visualizer/widget/analysis gating and monotonic `ScrobbleTimeTracker` across pause, resume, seek, short tracks, and 4-minute cap |
 | `core/SafeExecutionTest.kt` | 5 | `runSafeCatching` / `runSafeOrNull` / `runSafeOrDefault` warning logging and strict rethrow of `CancellationException` and JVM `Error`s |
 | `providers/StreamingAndCachePolicyTest.kt` | 5 | `StableAudioCacheKey` token invariance & quality differentiation, `AdaptiveLoadControlFactory` RAM bounds, metered/Data Saver prefetch guard, and batch scrobble builders |
+| `ui/audio/EqMathUtilsTest.kt` | 5 | 10-band / 5-band EQ spline curve math, dB clamping, `0.0 dB` snap detent, and 240° rotary dial angle mapping |
 | `audio/HiResDspEquivalenceTest.kt` | 4 | Bit-for-bit equivalence (`assertArrayEquals`) of flat-array/bulk-buffer `HiResDspAudioProcessor` vs reference across FLOAT/32/24/16-bit and 1/2/6 channels, plus 24-bit USB bypass null test |
+| `core/AppUpdateManagerTest.kt` | 4 | Semantic version comparison, GitHub Releases JSON + changelog parsing, `full`/`foss` APK asset selection, and draft/prerelease filtering |
 | `security/CredentialSecurityTest.kt` | 4 | AES-256-GCM + PBKDF2-HMAC-SHA256 round-trip, wrong-password & AAD rejection, and `NetworkSecurityHelper` cleartext policy |
 | `audio/OffloadPolicyTest.kt` | 3 | Complete truth table of `OffloadPolicy.decide` (13 blocking conditions + ReplayGain attenuation via `player.volume`) |
-| `core/AppUpdateManagerTest.kt` | 3 | Semantic version comparison, GitHub Releases JSON + changelog parsing, `full`/`foss` APK asset selection, and draft/prerelease filtering |
 | `library/LibraryCacheTest.kt` | 3 | Single-load `InMemorySongStore`, O(1) lookup, monotonic versioning, debounced write coalescing, and 8-thread concurrency |
 | `providers/AudioCodecAndProvidersTest.kt` | 3 | Container/codec inspection (ALAC vs AAC in `.m4a`, DSD/FLAC Hi-Res classification) and raw lossless stream URLs |
 | `providers/ScrobbleManagerTest.kt` | 3 | Scrobble thresholds (50% duration / 4-minute cap), metadata sanitization, and multi-target dispatch |
 | `settings/SettingsStoresTest.kt` | 3 | Domain store defaults, numeric clamping (`crossfeedMode`, `autoResumeDelaySeconds`, `nothingGlyphMode`, `remoteAudioCacheSizeMb`), sort fallbacks, and duration filtering |
+| `widget/WidgetProgressMathTest.kt` | 3 | Expressive widget wavy progress phase quantization and progress fraction clamping |
 | `tools/CueSheetParserTest.kt` | 2 | Single-file `.cue` parsing, `INDEX 01` frame-to-millisecond math, `PERFORMER`, and `REM DISCNUMBER` |
 | `CharsetUtilsTest.kt` | 2 | BOM & legacy encoding detection (`UTF-8`, `Windows-1252`, `ISO-8859-1`) for `.lrc` and `.cue` files |
 | `WavMetadataTest.kt` | 2 | RIFF/WAV `LIST INFO` and embedded ID3v2 tag extraction |

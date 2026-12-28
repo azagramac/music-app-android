@@ -630,4 +630,11 @@
     <string name="folder_excluded">Aus Bibliothek ausgeschlossen</string>
     <string name="folder_selected_toast">Ordner ausgewählt: %1$s</string>
     <string name="songs_count_format">%1$d Titel</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">Beliebte Künstler</string>
+    <string name="nav_library">Mediathek</string>
+    <string name="theme_amoled">AMOLED-Modus</string>
+    <string name="audio_route_selector_title">Audioausgabe</string>
+    <string name="audio_route_bluetooth_settings">Bluetooth</string>
 </resources>

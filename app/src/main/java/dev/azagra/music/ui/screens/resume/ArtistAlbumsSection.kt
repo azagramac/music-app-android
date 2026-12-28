@@ -11,14 +11,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import dev.azagra.music.R
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.SongCoverImage
@@ -54,6 +58,17 @@ fun ArtistAlbumsSection(
                 .clip(RoundedCornerShape(12.dp))
                 .clickable { onArtistClick(section.artistName) }
         ) {
+            val context = LocalContext.current
+            val headerCoverRequest = remember(section.artistName, section.coverUrl, context) {
+                section.coverUrl?.let {
+                    ImageRequest.Builder(context)
+                        .data(it)
+                        .size(128, 128)
+                        .memoryCachePolicy(CachePolicy.ENABLED)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .build()
+                }
+            }
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -64,7 +79,7 @@ fun ArtistAlbumsSection(
                     .bounceClick()
             ) {
                 SongCoverImage(
-                    coverUrl = section.coverUrl,
+                    coverUrl = headerCoverRequest,
                     contentDescription = section.artistName,
                     modifier = Modifier.fillMaxSize(),
                     shape = CircleShape,
@@ -100,7 +115,11 @@ fun ArtistAlbumsSection(
             contentPadding = PaddingValues(horizontal = 16.dp),
             verticalAlignment = Alignment.Top
         ) {
-            items(section.albums, key = { it.id }) { album ->
+            items(
+                items = section.albums,
+                key = { it.id },
+                contentType = { "artist_album_card" }
+            ) { album ->
                 val isPlaying = currentSong?.album?.hashCode()?.toLong() == album.id
                 ArtistAlbumCard(
                     album = album,
@@ -120,6 +139,18 @@ private fun ArtistAlbumCard(
     hasBlurBackground: Boolean,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
+    val coverData = album.coverUrl ?: album.albumArtUri
+    val coverRequest = remember(album.id, coverData, context) {
+        coverData?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(320, 320)
+                .memoryCachePolicy(CachePolicy.ENABLED)
+                .diskCachePolicy(CachePolicy.ENABLED)
+                .build()
+        }
+    }
     val coverShape = RoundedCornerShape(18.dp)
     val titleColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
     val subColor = if (hasBlurBackground) Color.White.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
@@ -139,7 +170,7 @@ private fun ArtistAlbumCard(
             shadowElevation = 3.dp
         ) {
             SongCoverImage(
-                coverUrl = album.coverUrl ?: album.albumArtUri,
+                coverUrl = coverRequest,
                 contentDescription = album.name,
                 modifier = Modifier.fillMaxSize(),
                 shape = coverShape,

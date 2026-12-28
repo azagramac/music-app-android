@@ -636,4 +636,11 @@
     <string name="folder_excluded">Wykluczony z biblioteki</string>
     <string name="folder_selected_toast">Wybrano folder: %1$s</string>
     <string name="songs_count_format">%1$d utworów</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">Popularni wykonawcy</string>
+    <string name="nav_library">Biblioteka</string>
+    <string name="theme_amoled">Tryb AMOLED</string>
+    <string name="audio_route_selector_title">Wyjście audio</string>
+    <string name="audio_route_bluetooth_settings">Bluetooth</string>
 </resources>

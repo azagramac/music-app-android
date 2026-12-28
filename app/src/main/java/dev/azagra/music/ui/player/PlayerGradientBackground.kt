@@ -6,6 +6,7 @@ import androidx.core.graphics.scale
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.drawable.BitmapDrawable
+import android.util.LruCache
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
 import coil.imageLoader
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import dev.azagra.music.tools.Song
@@ -28,6 +30,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val coverPaletteLruCache = LruCache<String, CoverPalette>(64)
 
 data class CoverPalette(
     val primary: Color,
@@ -145,32 +149,45 @@ fun extractPaletteFromBitmap(bitmap: Bitmap, isDarkTheme: Boolean): CoverPalette
 }
 
 @Composable
-fun rememberCoverPalette(song: Song?, isDarkTheme: Boolean): CoverPalette {
+fun rememberArtworkPalette(
+    artworkKey: String?,
+    artworkModel: Any?,
+    isDarkTheme: Boolean
+): CoverPalette {
     val context = LocalContext.current
     val primaryScheme = MaterialTheme.colorScheme.primary
     val secondaryScheme = MaterialTheme.colorScheme.secondary
     val tertiaryScheme = MaterialTheme.colorScheme.tertiary
     val containerScheme = MaterialTheme.colorScheme.primaryContainer
 
-    var palette by remember(song?.id, isDarkTheme) {
-        mutableStateOf(
-            CoverPalette(
-                primary = primaryScheme,
-                secondary = secondaryScheme,
-                tertiary = tertiaryScheme,
-                accent = containerScheme
-            )
+    val cacheKey = if (!artworkKey.isNullOrBlank()) "${artworkKey}_$isDarkTheme" else null
+
+    val fallbackPalette = remember(primaryScheme, secondaryScheme, tertiaryScheme, containerScheme) {
+        CoverPalette(
+            primary = primaryScheme,
+            secondary = secondaryScheme,
+            tertiary = tertiaryScheme,
+            accent = containerScheme
         )
     }
 
-    LaunchedEffect(song?.id, song?.coverUrl, isDarkTheme) {
-        if (song == null) return@LaunchedEffect
-        withContext(Dispatchers.IO) {
+    var palette by remember(cacheKey) {
+        mutableStateOf(cacheKey?.let { coverPaletteLruCache.get(it) } ?: fallbackPalette)
+    }
+
+    LaunchedEffect(cacheKey, artworkModel, isDarkTheme) {
+        if (cacheKey == null || artworkModel == null) return@LaunchedEffect
+        coverPaletteLruCache.get(cacheKey)?.let { cached ->
+            palette = cached
+            return@LaunchedEffect
+        }
+        val extracted = withContext(Dispatchers.IO) {
             try {
-                val model = song.coverUrl ?: song.albumArtUri ?: song.uri
                 val request = ImageRequest.Builder(context)
-                    .data(model)
+                    .data(artworkModel)
                     .size(64, 64)
+                    .memoryCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(CachePolicy.ENABLED)
                     .allowHardware(false)
                     .build()
                 val result = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
@@ -189,16 +206,34 @@ fun rememberCoverPalette(song: Song?, isDarkTheme: Boolean): CoverPalette {
                             bmp
                         }
                     }
-                    val extracted = extractPaletteFromBitmap(bitmap, isDarkTheme)
-                    palette = extracted
+                    withContext(Dispatchers.Default) {
+                        extractPaletteFromBitmap(bitmap, isDarkTheme)
+                    }
+                } else {
+                    null
                 }
             } catch (_: Throwable) {
-                // Keep default fallback
+                null
             }
+        }
+        if (extracted != null) {
+            coverPaletteLruCache.put(cacheKey, extracted)
+            palette = extracted
         }
     }
 
     return palette
+}
+
+@Composable
+fun rememberCoverPalette(song: Song?, isDarkTheme: Boolean): CoverPalette {
+    val model = song?.coverUrl ?: song?.albumArtUri ?: song?.uri
+    val key = song?.let { "${it.id}_${it.coverUrl ?: it.albumArtUri ?: ""}" }
+    return rememberArtworkPalette(
+        artworkKey = key,
+        artworkModel = model,
+        isDarkTheme = isDarkTheme
+    )
 }
 
 @Composable

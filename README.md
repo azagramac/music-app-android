@@ -69,7 +69,7 @@
 - **Live Signal Path & Bluetooth Telemetry:** Inspect your exact `Source → DSP → Output` chain in real time and see active Bluetooth codecs (`LDAC`, `LHDC`, `aptX HD/Adaptive`, `LC3`, `AAC`, `SBC`) with live lossy-link warnings directly on the player.
 
 ### 🎨 Design, Lyrics & Dual Widgets
-- **Material 3 Expressive UI:** Fluid Jetpack Compose (`BOM 2026.12.00` / Material 3 `1.5.0`) interface with dynamic Material You themes, **AMOLED Pitch Black** mode, custom color palettes, adaptive album-art gradients, hardware `RenderEffect` blur, and reorganized 4-section Audio Settings with a live route banner.
+- **Material 3 Expressive UI (120 Hz Hardware-Accelerated):** Fluid Jetpack Compose (`BOM 2026.12.00` / Material 3 `1.5.0`) interface across all **4 theme modes** (*System*, *Light*, *Dark*, and **AMOLED Pitch Black**): redesigned **Home** dashboard (*Top Artist* summary card with `LruCache` artwork palette tint & organic morphing cutout, active track card with circular wavy `ScallopPlayPauseButtonWithProgress`, `Recommendations`, and `Popular artists`), floating **Expressive Bottom Navigation** capsule (`Home`, `Search`, `Library`), live **Audio Output Route Selector** (dynamic Car / Bluetooth / USB DAC-Headphones / Speaker switcher without cutting playback), cohesive **Now Playing** controls with untouched quality badges, and reorganized 4-section Audio Settings.
 - **Live & Cover Lyrics:** Synchronized line- and word-level `.lrc` lyrics with click-to-seek, **Cover Lyrics** overlaid directly on the player artwork, a built-in `.lrc` editor, and JSON lyrics backup/restore.
 - **Dual Adaptive Home Screen Widgets (`Music · Expressive` & `Music · Classic`):** Independent launcher widget providers with `4×1`, `2×2` (circle/rounded), `4×2`, and `4×3` adaptive layouts, live blur or solid themes, smooth wavy progress updates while unlocked (0 wakeups when screen is off/locked), and one-tap **Add to Home Screen**.
 - **Deep Visual Control:** Switch between **4 adaptive app icons**, customize cover shapes, vinyl spin, progress bar styles, swipe gestures, custom `.ttf`/`.otf` fonts, lifecycle-aware audio visualizer, and **10 languages** with per-app locale switching.
@@ -81,7 +81,7 @@
 - **Self-Hosted Lossless Streaming:** Connect to **Subsonic / Navidrome**, **Jellyfin**, and **Ampache** over HTTP/2 (`OkHttpDataSource`) with raw uncompressed streaming (`format=raw`), stable cache keys (`SimpleCache` `512 MB – 5 GB`), RAM-bounded `AdaptiveLoadControl`, metered/Data Saver prefetch gating, and full remote queue restoration on cold start.
 - **Full Android Auto & Scrobbling:** Memoized car browse tree for stutter-free FLAC playback alongside GPS navigation, high-res artwork, car-exclusive Hi-Res badges, automatic hands-free **Android Auto** EQ profile, bilingual ES/EN voice search, configurable Auto-Resume (`0–5 s`), and multi-target scrobbling (**Subsonic**, **ListenBrainz**, **Last.fm**, and broadcast scrobblers).
 - **Nothing Phone Flip-to-Glyph:** Optional brief C1 LED pulse on track change when resting face-down (one-shot sensor check, zero background drain), automatically disabled in Battery Saver, below 20% battery, or in Android Auto, and hidden on non-Nothing devices.
-- **Battery & Performance Engineered:** Centralized `PowerPolicy`, screen-off UI ticker suspension (`<1%` main-thread CPU), optional screen-off local Hardware Audio Offload, and a compiled ART **Baseline Profile** (`androidx.profileinstaller`).
+- **Battery & Performance Engineered:** Native **120 Hz** display mode negotiation (`< 8 ms` UI, RenderThread & GPU frame stages with zero per-frame tree recompositions), centralized `PowerPolicy`, screen-off UI ticker suspension (`<1%` main-thread CPU), optional screen-off local Hardware Audio Offload, and a compiled ART **Baseline Profile** (`androidx.profileinstaller`).
 
 ### 🔒 Privacy & Security First
 - **100% Offline by Default, Zero Trackers:** No ads, no analytics, no crash telemetry, and no cloud accounts. Network access is used strictly when you configure a self-hosted server, scrobbling, or check for GitHub updates.
@@ -132,15 +132,15 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 
 | Document | Contents |
 |---|---|
-| **[Architecture](docs/ARCHITECTURE.md)** | Package layout, `ui/audio/` modular EQ, layer diagram, `AppContainer` DI, `PlaybackUiState` (`StateFlow`), Room 3 (`v9`), domain settings stores, dual widgets, dependencies |
+| **[Architecture](docs/ARCHITECTURE.md)** | Package layout, `ui/` Expressive Home & EQ, dynamic audio route selector, `AppContainer` DI, `PlaybackUiState` (`StateFlow`), Room 3 (`v9`), domain settings stores, dual widgets, dependencies |
 | **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP, 4 curated EQ profiles, BS.1770-4 ReplayGain, Real Quality Inspector, Direct Bit-Perfect USB, smart offload, Bluetooth A2DP inspector |
 | **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, AndroidX Biometric `1.4.0` gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Flip-to-Glyph |
-| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), JVM unit test suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
-| **[Power & Performance](docs/POWER.md)** | 30-min screen-off battery/CPU/RAM protocol, `PowerPolicy`, `LibraryCache`, `OffloadPolicy`, and ART Baseline Profile verification |
+| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 133 JVM unit tests across 26 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Power & Performance](docs/POWER.md)** | 30-min screen-off battery/CPU/RAM protocol, 120 Hz (`< 8 ms`) UI latency benchmark, `PowerPolicy`, `LibraryCache`, `OffloadPolicy`, and ART Baseline Profile verification |
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.3.0`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.0`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
@@ -159,7 +159,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.3.0`** (`versionCode = 26`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.4.0`** (`versionCode = 27`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.
 

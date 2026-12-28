@@ -633,4 +633,11 @@
     <string name="folder_excluded">Исключено из медиатеки</string>
     <string name="folder_selected_toast">Папка выбрана: %1$s</string>
     <string name="songs_count_format">%1$d песен</string>
+
+    <!-- Home Expressive & Audio Route Selector -->
+    <string name="home_popular_artists">Популярные исполнители</string>
+    <string name="nav_library">Медиатека</string>
+    <string name="theme_amoled">Режим AMOLED</string>
+    <string name="audio_route_selector_title">Аудиовыход</string>
+    <string name="audio_route_bluetooth_settings">Bluetooth</string>
 </resources>
