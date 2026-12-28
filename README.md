@@ -136,11 +136,11 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP, 4 curated EQ profiles, BS.1770-4 ReplayGain, Real Quality Inspector, Direct Bit-Perfect USB, smart offload, Bluetooth A2DP inspector |
 | **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, AndroidX Biometric `1.4.0` gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Flip-to-Glyph |
-| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 133 JVM unit tests across 26 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 137 JVM unit tests across 26 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
 | **[Power & Performance](docs/POWER.md)** | 30-min screen-off battery/CPU/RAM protocol, 120 Hz (`< 8 ms`) UI latency benchmark, `PowerPolicy`, `LibraryCache`, `OffloadPolicy`, and ART Baseline Profile verification |
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.0`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.1`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
@@ -159,11 +159,10 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.4.0`** (`versionCode = 27`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.4.1`** (`versionCode = 28`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.
 
 ### Acknowledgments & Credits
-- **Maintainer**: [azagramac](https://github.com/azagramac)
-- **Original Lune Author**: [MrDemonc](https://github.com/MrDemonc) ([Lune](https://github.com/MrDemonc/Lune))
-- **Audiophile & Provider Inspiration**: [The LineageOS Project](https://github.com/LineageOS) ([Twelve](https://github.com/LineageOS/android_packages_apps_Twelve))
+- **Maintainer**: [Jose L. Azagra (`@azagramac`)](https://github.com/azagramac)
+- **Open-Source Acknowledgments**: Inspired by audiophile routing concepts from [LineageOS Twelve](https://github.com/LineageOS/android_packages_apps_Twelve) and early UI roots in [Lune](https://github.com/MrDemonc/Lune).

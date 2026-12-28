@@ -637,4 +637,11 @@
     <string name="theme_amoled">AMOLED-Modus</string>
     <string name="audio_route_selector_title">Audioausgabe</string>
     <string name="audio_route_bluetooth_settings">Bluetooth</string>
+    <string name="open_source_licenses_title">Open-Source-Lizenzen</string>
+    <string name="app_update_channel_stable">Stabil</string>
+    <string name="app_update_channel_prerelease">Vorabversion</string>
+    <string name="app_update_check_error">GitHub Releases konnte nicht geprüft werden</string>
+    <string name="app_update_verifying">SHA-256-Integrität wird überprüft…</string>
+    <string name="app_update_retry">Erneut versuchen</string>
+    <string name="app_update_switch_stable">Zur stabilen Version wechseln (%1$s)</string>
 </resources>

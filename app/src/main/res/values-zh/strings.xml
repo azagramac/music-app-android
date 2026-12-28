@@ -638,4 +638,11 @@
     <string name="theme_amoled">AMOLED 纯黑模式</string>
     <string name="audio_route_selector_title">音频输出</string>
     <string name="audio_route_bluetooth_settings">蓝牙设置</string>
+    <string name="open_source_licenses_title">开源软件许可</string>
+    <string name="app_update_channel_stable">稳定版</string>
+    <string name="app_update_channel_prerelease">预览版</string>
+    <string name="app_update_check_error">无法连接 GitHub Releases</string>
+    <string name="app_update_verifying">正在校验 SHA-256 完整性…</string>
+    <string name="app_update_retry">重试下载</string>
+    <string name="app_update_switch_stable">切换到稳定版 (%1$s)</string>
 </resources>

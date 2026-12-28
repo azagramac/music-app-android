@@ -1,6 +1,6 @@
 # Power, CPU & Memory Optimization Protocol (`dev.azagra.music`)
 
-This document defines the reproducible measurement protocol, baseline audit, before/after comparison tables, and 120 Hz UI latency benchmarks for **Music** (`v2.4.0`, Media3 `1.11.1`, `minSdk = 33`).
+This document defines the reproducible measurement protocol, baseline audit, before/after comparison tables, and 120 Hz UI latency benchmarks for **Music** (`v2.4.1`, Media3 `1.11.1`, `minSdk = 33`).
 
 **Primary test device**: Nothing Phone 2 (NothingOS 4.1) — FLAC/ALAC library over Bluetooth (Nothing Ear (3) LDAC), USB DAC, and Android Auto.
 
@@ -111,7 +111,7 @@ All observations below were verified directly against the current repository (`M
 - **Verified & Resolved (Phases 1–5)**:
   - All 15 baseline findings in Section 3 (unconditional `WAKE_MODE_NETWORK`, 200 ms polling loop, 1 Hz `SharedPreferences` writes, ungated `Visualizer` at max rate, `runBlocking` in `MusicWidgetProvider`, repeated Gson JSON deserialization on every `onGetChildren`/`resolveSong`, `connectedCarControllers.clear()` on wireless BT/AA, missing `onTrimMemory`, missing `CacheKeyFactory` & `OkHttpDataSource`, missing byte-bounded `DefaultLoadControl`, `HiResDspAudioProcessor` hot-loop allocations, and offload ignoring internal DSP) were confirmed at exact line numbers and resolved.
   - **Bit-exactness verified**: `HiResDspEquivalenceTest` validates byte-for-byte identity across `FLOAT`, `32BIT`, `24BIT`, `16BIT` and `1/2/6` channels, plus 24-bit USB bypass null test.
-  - **Baseline Profile verified on device**: `assets/dexopt/baseline.prof` (`12.9 KB`) + `baseline.profm` (`1.5 KB`) confirmed inside release APK; `ProfileInstallReceiver` returns `result=1` (`RESULT_INSTALL_SUCCESS`).
+  - **Baseline Profile verified on device**: Expanded package-wide `app/src/main/baseline-prof.txt` (`Ldev/azagra/music/**;` + `HSPL` rules across app, Compose, Material 3 Expressive, Media3, Room 3, Coil, and OkHttp) compiles into `assets/dexopt/baseline.prof` + `baseline.profm`; `ProfileInstallReceiver` returns `result=1` (`RESULT_INSTALL_SUCCESS`).
 - **Hypotheses Checked**:
   - *(a) Media3 bypasses `AudioProcessor` in offload*: Confirmed — solved via `OffloadPolicy` blocking offload whenever internal DSP/EQ/crossfeed/dither/positive-ReplayGain are active, routing negative ReplayGain attenuation to `player.volume`.
   - *(b) Visualizer & partial wake locks reduce offload savings*: Confirmed — solved via `PowerPolicy` stopping `Visualizer` on screen-off/background and dynamic `WAKE_MODE_LOCAL`.

@@ -2812,7 +2812,9 @@ fun SettingsScreen(
                         ) 
 
                         if (BuildConfig.HAS_IN_APP_UPDATER) {
-                            var checkingUpdate by remember { mutableStateOf(false) }
+                            var manualStatus by remember {
+                                mutableStateOf(dev.azagra.music.core.ManualOtaStatus.IDLE)
+                            }
                             var manualRelease by remember { mutableStateOf<dev.azagra.music.core.GitHubReleaseInfo?>(null) }
                             val updateScope = rememberCoroutineScope()
 
@@ -2827,29 +2829,47 @@ fun SettingsScreen(
                                 )
                             }
 
+                            val checkingUpdate = manualStatus == dev.azagra.music.core.ManualOtaStatus.CHECKING
+                            val updateSubtitle = when (manualStatus) {
+                                dev.azagra.music.core.ManualOtaStatus.IDLE -> stringResource(R.string.app_update_check_desc)
+                                dev.azagra.music.core.ManualOtaStatus.CHECKING -> stringResource(R.string.app_update_checking)
+                                dev.azagra.music.core.ManualOtaStatus.UP_TO_DATE -> stringResource(R.string.app_update_up_to_date)
+                                dev.azagra.music.core.ManualOtaStatus.ERROR -> stringResource(R.string.app_update_check_error)
+                            }
+
                             SettingsPreferenceItem(
                                 headlineText = stringResource(R.string.app_update_check_title),
-                                supportingText = if (checkingUpdate) {
-                                    stringResource(R.string.app_update_checking)
-                                } else {
-                                    stringResource(R.string.app_update_check_desc)
-                                },
+                                supportingText = updateSubtitle,
                                 icon = Icons.Default.CloudDownload,
                                 position = SectionPosition.MIDDLE,
                                 onClick = {
                                     if (!checkingUpdate) {
-                                        checkingUpdate = true
+                                        manualStatus = dev.azagra.music.core.ManualOtaStatus.CHECKING
                                         updateScope.launch {
-                                            val release = dev.azagra.music.core.AppUpdateManager.checkForUpdate(context, force = true)
-                                            checkingUpdate = false
-                                            if (release != null) {
-                                                manualRelease = release
-                                            } else {
-                                                Toast.makeText(
-                                                    context,
-                                                    resources.getString(R.string.app_update_up_to_date),
-                                                    Toast.LENGTH_SHORT
-                                                ).show()
+                                            when (val outcome = dev.azagra.music.core.AppUpdateManager.checkNow(context)) {
+                                                is dev.azagra.music.core.ManualOtaCheckOutcome.UpdateAvailable -> {
+                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.IDLE
+                                                    manualRelease = outcome.release
+                                                }
+                                                is dev.azagra.music.core.ManualOtaCheckOutcome.UpToDate -> {
+                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.UP_TO_DATE
+                                                    Toast.makeText(
+                                                        context,
+                                                        resources.getString(R.string.app_update_up_to_date),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                                is dev.azagra.music.core.ManualOtaCheckOutcome.Error -> {
+                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.ERROR
+                                                    Toast.makeText(
+                                                        context,
+                                                        resources.getString(R.string.app_update_check_error),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                                is dev.azagra.music.core.ManualOtaCheckOutcome.Disabled -> {
+                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.IDLE
+                                                }
                                             }
                                         }
                                     }

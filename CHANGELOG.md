@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.4.1] — `versionCode 28`
+
+### Added
+- **Channel-Aware OTA Updater with SHA-256 Verification (`AppUpdateManager.kt`, `AppUpdateAvailableSheet.kt`)**: Upgraded the integrated GitHub Releases updater (`full` flavor only; strictly disabled in `foss` / F-Droid):
+  - **Stable & Pre-release Channels (`OtaVersion`, `OtaReleaseSelector`)**: Full SemVer + pre-release (`-develop`, `-testing`, `-beta`, `-rc`, `-alpha`) ordering with anti-downgrade protection and optional non-downgrade **"Switch to stable"** graduation button for pre-release testers.
+  - **Atomic `.tmp` Download & Streaming SHA-256 Verification**: Downloads APKs to `cacheDir/updates/*.tmp` with 64 KB buffered streaming, verifies byte length and `.apk.sha256` release checksums via `MessageDigest` before atomic rename, and cleans up residual `.apk`/`.tmp` files automatically after startup.
+  - **NAND-Friendly `.version` State & Expressive UI**: Flat `filesDir/.version` state file with 48-hour snooze ("Later"), zero redundant NAND writes when unchanged, Material 3 Expressive `LinearWavyProgressIndicator`, and `ON_RESUME` auto-launch after granting `ACTION_MANAGE_UNKNOWN_APP_SOURCES`.
+- **Refactored About & Open Source Licenses (`AboutActivity.kt`)**: Rebuilt `AboutScreen` in Material 3 Expressive across all 4 theme modes (**System**, **Light**, **Dark**, **AMOLED**) featuring an active version/channel badge, integrated manual OTA update check card (`full` flavor), streamlined standalone attribution, and a structured **Open Source Licenses** section displaying every library's exact build-time version (`vX.Y.Z`) injected via `BuildConfig.LIB_*_VERSION`.
+- **Expanded OTA Unit Tests (`AppUpdateManagerTest.kt`)**: Added pure-JVM tests for SemVer/pre-release ordering, anti-downgrade channel selection, 48 h snooze & NAND write-avoidance, `.apk.sha256` asset matching, and constant-time SHA-256 verification (**137 tests across 26 suites**).
+
+### Changed & Performance
+- **Expanded ART `speed-profile` (`app/src/main/baseline-prof.txt`)**: Upgraded AOT compilation rules to preload all `dev.azagra.music.**` classes and pre-compile hot paths across `dev.azagra.music.**`, Jetpack Compose (`runtime`, `ui`, `foundation`, `animation`, `material3`), Media3, Room 3, Coil, and OkHttp.
+- **Toolchain & Library Updates (`gradle/libs.versions.toml`, `gradle.properties`)**: Updated **AGP `9.5.3`**, **Kotlin `2.5.0`**, **KSP `2.3.16`**, **AndroidX Core KTX `1.20.0`**, **Activity Compose `1.13.1`**, **Lifecycle `2.11.1`**, and **Kotlinx Coroutines `1.11.0`**, and enabled Gradle build caching and parallel execution.
+
+---
+
 ## [2.4.0] — `versionCode 27`
 
 ### Added

@@ -24,7 +24,7 @@
 - [x] **100% FOSS dependencies in `foss` flavor**: `google()`, `mavenCentral()`, and `jitpack.io` strictly scoped to `com.github.philburk` (transitive `jsyn` dependency of `androidx.media3:media3-exoplayer-midi`).
 - [x] **No Google Play signing block**: `dependenciesInfo { includeInApk = false; includeInBundle = false }` enabled in `app/build.gradle.kts`.
 - [x] **Zero proprietary binaries in `foss` build**: `app/libs/glyph-matrix-sdk-2.0.aar` is stripped via `rm:` in the `fdroiddata` recipe and not referenced by `foss`.
-- [x] **Unified Fastlane metadata**: `fastlane/metadata/android/{en-US,es-ES}/` with `changelogs/<versionCode>.txt` ≤ 500 characters, `short_description.txt` ≤ 80 chars, `full_description.txt` ≤ 4000 chars (including Lune fork attribution).
+- [x] **Unified Fastlane metadata**: `fastlane/metadata/android/{en-US,es-ES}/` with `changelogs/<versionCode>.txt` ≤ 500 characters, `short_description.txt` ≤ 80 chars, `full_description.txt` ≤ 4000 chars.
 - [x] **Local screenshots**: `.png` screenshots added to `fastlane/metadata/android/en-US/images/phoneScreenshots/` and `es-ES/images/phoneScreenshots/`.
 
 > [!NOTE]
@@ -52,9 +52,9 @@ Repo: https://github.com/azagramac/music-app-android.git
 Binaries: https://github.com/azagramac/music-app-android/releases/download/v%v/music-v%v-arm64-v8a-fdroid.apk
 
 Builds:
-  - versionName: 2.4.0
-    versionCode: 27
-    commit: <v2.4.0-commit-sha>
+  - versionName: 2.4.1
+    versionCode: 28
+    commit: <v2.4.1-commit-sha>
     subdir: app
     gradle:
       - foss
@@ -64,8 +64,8 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
 UpdateCheckData: app/build.gradle.kts|versionCode\s*=\s*(\d+)|app/build.gradle.kts|versionName\s*=.*"([0-9]+\.[0-9]+\.[0-9]+)"
-CurrentVersion: 2.4.0
-CurrentVersionCode: 27
+CurrentVersion: 2.4.1
+CurrentVersionCode: 28
 ```
 
 ---

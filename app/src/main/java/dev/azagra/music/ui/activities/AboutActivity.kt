@@ -12,15 +12,33 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +48,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.BluetoothAudio
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DataObject
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
@@ -50,10 +71,35 @@ import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Widgets
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +107,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
@@ -74,23 +119,187 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.azagra.music.BuildConfig
 import dev.azagra.music.R
+import dev.azagra.music.core.AppUpdateManager
+import dev.azagra.music.core.GitHubReleaseInfo
+import dev.azagra.music.core.ManualOtaCheckOutcome
+import dev.azagra.music.core.ManualOtaStatus
+import dev.azagra.music.core.OtaVersion
+import dev.azagra.music.core.runSafeUnit
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
+import dev.azagra.music.ui.sheets.AppUpdateAvailableSheet
 import dev.azagra.music.ui.theme.MusicTheme
 import dev.azagra.music.ui.theme.quicksand
 import dev.azagra.music.ui.utils.bounceClick
+import kotlinx.coroutines.launch
 
-private data class OpenSourceLibrary(
+@Immutable
+private data class OpenSourceLibraryInfo(
     val name: String,
-    val description: String,
+    val artifact: String,
+    val version: String,
     val license: String,
     val icon: ImageVector,
-    val url: String
+    val url: String,
+)
+
+private fun buildOpenSourceLibraries(): List<OpenSourceLibraryInfo> = listOfNotNull(
+    OpenSourceLibraryInfo(
+        name = "Kotlin & Coroutines",
+        artifact = "org.jetbrains.kotlin",
+        version = "${BuildConfig.LIB_KOTLIN_VERSION} / ${BuildConfig.LIB_COROUTINES_VERSION}",
+        license = "Apache-2.0",
+        icon = Icons.Default.Code,
+        url = "https://kotlinlang.org/",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Jetpack Compose",
+        artifact = "androidx.compose:compose-bom",
+        version = BuildConfig.LIB_COMPOSE_BOM_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Widgets,
+        url = "https://developer.android.com/jetpack/compose",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Material 3 Expressive",
+        artifact = "androidx.compose.material3",
+        version = BuildConfig.LIB_MATERIAL3_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Layers,
+        url = "https://m3.material.io/",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Media3 (ExoPlayer)",
+        artifact = "androidx.media3:media3-exoplayer",
+        version = BuildConfig.LIB_MEDIA3_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.LibraryMusic,
+        url = "https://github.com/androidx/media",
+    ),
+    OpenSourceLibraryInfo(
+        name = "NextLib Media3 & FFmpeg",
+        artifact = "io.github.anilbeesetti:nextlib-media3ext",
+        version = BuildConfig.LIB_NEXTLIB_VERSION,
+        license = "GPL-3.0",
+        icon = Icons.Default.GraphicEq,
+        url = "https://github.com/anilbeesetti/nextlib",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Room 3",
+        artifact = "androidx.room3:room3-runtime",
+        version = BuildConfig.LIB_ROOM_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Storage,
+        url = "https://developer.android.com/training/data-storage/room",
+    ),
+    OpenSourceLibraryInfo(
+        name = "OkHttp",
+        artifact = "com.squareup.okhttp3:okhttp",
+        version = BuildConfig.LIB_OKHTTP_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.CloudQueue,
+        url = "https://square.github.io/okhttp/",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Coil",
+        artifact = "io.coil-kt:coil-compose",
+        version = BuildConfig.LIB_COIL_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Image,
+        url = "https://github.com/coil-kt/coil",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Core & Activity",
+        artifact = "androidx.core & activity-compose",
+        version = "${BuildConfig.LIB_CORE_KTX_VERSION} / ${BuildConfig.LIB_ACTIVITY_COMPOSE_VERSION}",
+        license = "Apache-2.0",
+        icon = Icons.Default.Layers,
+        url = "https://developer.android.com/jetpack/androidx",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Lifecycle",
+        artifact = "androidx.lifecycle",
+        version = BuildConfig.LIB_LIFECYCLE_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Memory,
+        url = "https://developer.android.com/topic/libraries/architecture/lifecycle",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX AppCompat & Media",
+        artifact = "androidx.appcompat & androidx.media",
+        version = "${BuildConfig.LIB_APPCOMPAT_VERSION} / ${BuildConfig.LIB_MEDIA_VERSION}",
+        license = "Apache-2.0",
+        icon = Icons.Default.Audiotrack,
+        url = "https://developer.android.com/jetpack/androidx",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Biometric & DocumentFile",
+        artifact = "androidx.biometric & documentfile",
+        version = "${BuildConfig.LIB_BIOMETRIC_VERSION} / ${BuildConfig.LIB_DOCUMENTFILE_VERSION}",
+        license = "Apache-2.0",
+        icon = Icons.Default.Security,
+        url = "https://developer.android.com/jetpack/androidx/releases/biometric",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX ProfileInstaller",
+        artifact = "androidx.profileinstaller",
+        version = BuildConfig.LIB_PROFILEINSTALLER_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Speed,
+        url = "https://developer.android.com/topic/performance/baselineprofiles",
+    ),
+    if (BuildConfig.HAS_NOTHING_GLYPH) {
+        OpenSourceLibraryInfo(
+            name = "Nothing Glyph Matrix SDK",
+            artifact = "com.nothing.ketchum:glyph-matrix-sdk",
+            version = BuildConfig.LIB_NOTHING_GLYPH_VERSION,
+            license = "Nothing SDK",
+            icon = Icons.Default.Lightbulb,
+            url = "https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit",
+        )
+    } else {
+        null
+    },
+    OpenSourceLibraryInfo(
+        name = "Jaudiotagger",
+        artifact = "net.jthink:jaudiotagger",
+        version = BuildConfig.LIB_JAUDIOTAGGER_VERSION,
+        license = "LGPL-2.1",
+        icon = Icons.Default.Audiotrack,
+        url = "https://www.jthink.net/jaudiotagger/",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Gson",
+        artifact = "com.google.code.gson:gson",
+        version = BuildConfig.LIB_GSON_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.DataObject,
+        url = "https://github.com/google/gson",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Core Library Desugaring",
+        artifact = "com.android.tools:desugar_jdk_libs_nio",
+        version = BuildConfig.LIB_DESUGAR_VERSION,
+        license = "GPL-2.0-CE",
+        icon = Icons.Default.Code,
+        url = "https://developer.android.com/studio/write/java8-support",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Quicksand Font",
+        artifact = "google-fonts:quicksand",
+        version = "3.004",
+        license = "OFL-1.1",
+        icon = Icons.Default.FontDownload,
+        url = "https://fonts.google.com/specimen/Quicksand",
+    ),
 )
 
 class AboutActivity : ComponentActivity() {
@@ -99,7 +308,7 @@ class AboutActivity : ComponentActivity() {
         val settingsManager = SettingsManager.getInstance(this)
         enableEdgeToEdge()
         setContent {
-            val themeMode = settingsManager.themeMode
+            var themeMode by remember { mutableIntStateOf(settingsManager.themeMode) }
             val systemInDarkTheme = isSystemInDarkTheme()
             val targetDarkTheme = when (themeMode) {
                 1 -> false
@@ -110,10 +319,11 @@ class AboutActivity : ComponentActivity() {
             var customColorPalette by remember { mutableIntStateOf(settingsManager.customColorPalette) }
             var useAmoledPitchBlack by remember { mutableStateOf(settingsManager.useAmoledPitchBlack) }
 
-            val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+            val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
-                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        themeMode = settingsManager.themeMode
                         useCustomColors = settingsManager.useCustomColors
                         customColorPalette = settingsManager.customColorPalette
                         useAmoledPitchBlack = settingsManager.useAmoledPitchBlack
@@ -135,33 +345,74 @@ class AboutActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val settingsManager = remember { SettingsManager.getInstance(context) }
     val playbackManager = remember { PlaybackManager.getInstance(context) }
     val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+
     val currentSong = playbackManager.currentSong
     val isDarkTheme = when (settingsManager.themeMode) {
         1 -> false
         2 -> true
         else -> isSystemInDarkTheme()
     }
-    val hasBlurBackground = settingsManager.isBlurEnabled && ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
+    val hasBlurBackground = settingsManager.isBlurEnabled &&
+        ((isDarkTheme && settingsManager.isBlurDarkMode) || (!isDarkTheme && settingsManager.isBlurLightMode))
 
     val scrollState = rememberScrollState()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
+    var showDonateDialog by remember { mutableStateOf(false) }
+    var manualOtaStatus by remember { mutableStateOf(ManualOtaStatus.IDLE) }
+    var availableRelease by remember { mutableStateOf<GitHubReleaseInfo?>(null) }
+
+    val libraries = remember { buildOpenSourceLibraries() }
+    val isPreRelease = remember {
+        OtaVersion.parse(BuildConfig.VERSION_NAME)?.isPreRelease == true
+    }
+
     val cardBg = if (hasBlurBackground) {
         if (isDarkTheme) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.22f)
     } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        MaterialTheme.colorScheme.surfaceContainerLow
     }
-    val iconBg = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+    val iconBg = if (hasBlurBackground) {
+        Color.White.copy(alpha = 0.15f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    }
     val iconTint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary
     val headlineColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSurface
-    val supportingColor = if (hasBlurBackground) Color.White.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val supportingColor = if (hasBlurBackground) {
+        Color.White.copy(alpha = 0.75f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    if (showDonateDialog) {
+        DonateDialog(
+            onDismiss = { showDonateDialog = false },
+            hasBlurBackground = hasBlurBackground,
+            isDarkTheme = isDarkTheme,
+            currentSong = currentSong,
+        )
+    }
+
+    availableRelease?.let { release ->
+        AppUpdateAvailableSheet(
+            release = release,
+            onDismiss = { availableRelease = null },
+            onSkipVersion = {
+                AppUpdateManager.skipVersion(context, release.tagName)
+                availableRelease = null
+            }
+        )
+    }
 
     AppBlurBackdrop(
         hasBlurBackground = hasBlurBackground,
@@ -170,7 +421,11 @@ fun AboutScreen() {
     ) {
         Scaffold(
             modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+            containerColor = if (hasBlurBackground && currentSong != null) {
+                Color.Transparent
+            } else {
+                MaterialTheme.colorScheme.background
+            },
             topBar = {
                 LargeTopAppBar(
                     title = {
@@ -178,7 +433,11 @@ fun AboutScreen() {
                             text = stringResource(R.string.about),
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineLarge,
-                            color = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary
+                            color = if (hasBlurBackground && currentSong != null) {
+                                Color.White
+                            } else {
+                                MaterialTheme.colorScheme.onBackground
+                            }
                         )
                     },
                     navigationIcon = {
@@ -188,15 +447,23 @@ fun AboutScreen() {
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                color = if (hasBlurBackground && currentSong != null) {
+                                    Color.White.copy(alpha = 0.15f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
-                                        tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(24.dp)
+                                        tint = if (hasBlurBackground && currentSong != null) {
+                                            Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.size(22.dp)
                                     )
                                 }
                             }
@@ -214,15 +481,23 @@ fun AboutScreen() {
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (hasBlurBackground && currentSong != null) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                color = if (hasBlurBackground && currentSong != null) {
+                                    Color.White.copy(alpha = 0.15f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         Icons.Default.Info,
-                                        contentDescription = "System Settings",
-                                        tint = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(22.dp)
+                                        contentDescription = stringResource(R.string.about),
+                                        tint = if (hasBlurBackground && currentSong != null) {
+                                            Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        modifier = Modifier.size(21.dp)
                                     )
                                 }
                             }
@@ -230,9 +505,21 @@ fun AboutScreen() {
                     },
                     scrollBehavior = scrollBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = if (hasBlurBackground && currentSong != null) Color.Transparent else MaterialTheme.colorScheme.surface,
-                        titleContentColor = if (hasBlurBackground && currentSong != null) Color.White else MaterialTheme.colorScheme.onSurface
+                        containerColor = if (hasBlurBackground && currentSong != null) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.background
+                        },
+                        scrolledContainerColor = if (hasBlurBackground && currentSong != null) {
+                            Color.Transparent
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        titleContentColor = if (hasBlurBackground && currentSong != null) {
+                            Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onBackground
+                        }
                     )
                 )
             }
@@ -252,7 +539,7 @@ fun AboutScreen() {
                         .padding(vertical = 4.dp),
                     shape = RoundedCornerShape(28.dp),
                     color = cardBg,
-                    tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
+                    tonalElevation = 0.dp
                 ) {
                     Column(
                         modifier = Modifier
@@ -260,17 +547,16 @@ fun AboutScreen() {
                             .padding(horizontal = 20.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Animated Logo Section
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(130.dp)
+                            modifier = Modifier.size(116.dp)
                         ) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "rotation")
+                            val infiniteTransition = rememberInfiniteTransition(label = "about_logo_rotation")
                             val rotation by infiniteTransition.animateFloat(
                                 initialValue = 0f,
                                 targetValue = 360f,
                                 animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = 12000, easing = LinearEasing),
+                                    animation = tween(durationMillis = 14000, easing = LinearEasing),
                                     repeatMode = RepeatMode.Restart
                                 ),
                                 label = "diamond_rotation"
@@ -279,7 +565,11 @@ fun AboutScreen() {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_logo_diamonds),
                                 contentDescription = null,
-                                tint = if (hasBlurBackground) Color.White.copy(alpha = 0.35f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+                                tint = if (hasBlurBackground) {
+                                    Color.White.copy(alpha = 0.35f)
+                                } else {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                                },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .rotate(rotation)
@@ -288,11 +578,11 @@ fun AboutScreen() {
                                 painter = painterResource(id = R.drawable.ic_logo_note),
                                 contentDescription = null,
                                 tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(130.dp)
+                                modifier = Modifier.size(116.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
                             text = stringResource(R.string.app_name),
@@ -304,66 +594,121 @@ fun AboutScreen() {
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // Chips Row: Version + License
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        // Version + Channel + License pills
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = if (hasBlurBackground) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.bounceClick()
+                                color = if (hasBlurBackground) {
+                                    Color.White.copy(alpha = 0.18f)
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Info,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
-                                        tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+                                        tint = if (hasBlurBackground) {
+                                            Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        }
                                     )
                                     Text(
-                                        text = "v${BuildConfig.VERSION_NAME}",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        text = "v${BuildConfig.VERSION_NAME.removePrefix("v")}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                         fontWeight = FontWeight.Bold,
-                                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = if (hasBlurBackground) {
+                                            Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        }
                                     )
                                 }
                             }
 
                             Surface(
                                 shape = CircleShape,
-                                color = if (hasBlurBackground) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier.bounceClick()
+                                color = if (hasBlurBackground) {
+                                    Color.White.copy(alpha = 0.14f)
+                                } else if (isPreRelease) {
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                }
+                            ) {
+                                val pillTint = when {
+                                    hasBlurBackground -> Color.White
+                                    isPreRelease -> MaterialTheme.colorScheme.onTertiaryContainer
+                                    else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isPreRelease) Icons.Default.Science else Icons.Default.Verified,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = pillTint
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (isPreRelease) {
+                                                R.string.app_update_channel_prerelease
+                                            } else {
+                                                R.string.app_update_channel_stable
+                                            }
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = pillTint
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = if (hasBlurBackground) {
+                                    Color.White.copy(alpha = 0.12f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Code,
                                         contentDescription = null,
                                         modifier = Modifier.size(14.dp),
-                                        tint = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
+                                        tint = headlineColor
                                     )
                                     Text(
                                         text = "GPL-3.0",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSecondaryContainer
+                                        color = headlineColor
                                     )
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = stringResource(R.string.about_fork_tagline),
+                            text = stringResource(R.string.about_app_tagline),
                             style = MaterialTheme.typography.bodySmall,
                             color = supportingColor,
                             textAlign = TextAlign.Center
@@ -371,21 +716,24 @@ fun AboutScreen() {
 
                         Spacer(modifier = Modifier.height(18.dp))
 
-                        // Action Button Row (Centered GitHub Fork Link)
+                        // GitHub & Donate Action Buttons
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center
+                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = {
-                                    runCatching { uriHandler.openUri("https://github.com/azagramac/music-app-android") }
+                                    runSafeUnit("AboutActivity", "openGitHubRepo") {
+                                        uriHandler.openUri("https://github.com/azagramac/music-app-android")
+                                    }
                                 },
                                 modifier = Modifier
-                                    .widthIn(min = 180.dp)
+                                    .weight(1f)
                                     .height(44.dp)
                                     .bounceClick(),
-                                shape = RoundedCornerShape(16.dp),
-                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
                                     contentColor = if (hasBlurBackground) Color.Black else MaterialTheme.colorScheme.onPrimary
@@ -405,26 +753,169 @@ fun AboutScreen() {
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+
+                            FilledTonalButton(
+                                onClick = { showDonateDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .bounceClick(),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Favorite,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.donate_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. Integrated OTA Update Check Card (full flavor only; excluded from FOSS / F-Droid)
+                if (BuildConfig.HAS_IN_APP_UPDATER) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    val isChecking = manualOtaStatus == ManualOtaStatus.CHECKING
+                    val statusSubtitle = when (manualOtaStatus) {
+                        ManualOtaStatus.IDLE -> stringResource(R.string.app_update_check_desc)
+                        ManualOtaStatus.CHECKING -> stringResource(R.string.app_update_checking)
+                        ManualOtaStatus.UP_TO_DATE -> stringResource(R.string.app_update_up_to_date)
+                        ManualOtaStatus.ERROR -> stringResource(R.string.app_update_check_error)
+                    }
+                    val leadingIcon = when (manualOtaStatus) {
+                        ManualOtaStatus.UP_TO_DATE -> Icons.Default.CheckCircle
+                        ManualOtaStatus.ERROR -> Icons.Default.ErrorOutline
+                        else -> Icons.Default.CloudDownload
+                    }
+
+                    Surface(
+                        onClick = {
+                            if (!isChecking) {
+                                manualOtaStatus = ManualOtaStatus.CHECKING
+                                scope.launch {
+                                    when (val outcome = AppUpdateManager.checkNow(context)) {
+                                        is ManualOtaCheckOutcome.UpdateAvailable -> {
+                                            manualOtaStatus = ManualOtaStatus.IDLE
+                                            availableRelease = outcome.release
+                                        }
+                                        is ManualOtaCheckOutcome.UpToDate -> {
+                                            manualOtaStatus = ManualOtaStatus.UP_TO_DATE
+                                            Toast.makeText(
+                                                context,
+                                                resources.getString(R.string.app_update_up_to_date),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        is ManualOtaCheckOutcome.Error -> {
+                                            manualOtaStatus = ManualOtaStatus.ERROR
+                                            Toast.makeText(
+                                                context,
+                                                resources.getString(R.string.app_update_check_error),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                        is ManualOtaCheckOutcome.Disabled -> {
+                                            manualOtaStatus = ManualOtaStatus.IDLE
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .bounceClick()
+                            .clip(RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
+                        color = cardBg,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = iconBg,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isChecking) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.2.dp,
+                                            color = iconTint
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = leadingIcon,
+                                            contentDescription = null,
+                                            tint = when (manualOtaStatus) {
+                                                ManualOtaStatus.ERROR -> MaterialTheme.colorScheme.error
+                                                else -> iconTint
+                                            },
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.app_update_check_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = headlineColor
+                                )
+                                Text(
+                                    text = statusSubtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = when (manualOtaStatus) {
+                                        ManualOtaStatus.UP_TO_DATE -> iconTint
+                                        ManualOtaStatus.ERROR -> MaterialTheme.colorScheme.error
+                                        else -> supportingColor
+                                    }
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.Default.Sync,
+                                contentDescription = null,
+                                tint = supportingColor,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 2. Author Section (Joselazagra - @azagramac)
+                // 3. Author / Maintainer Section (Jose L. Azagra - @azagramac)
                 SettingsSection(title = stringResource(R.string.author)) {
                     Surface(
                         onClick = {
-                            runCatching { uriHandler.openUri("https://github.com/azagramac") }
+                            runSafeUnit("AboutActivity", "openAuthorGitHub") {
+                                uriHandler.openUri("https://github.com/azagramac")
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.dp)
                             .bounceClick()
-                            .clip(RoundedCornerShape(28.dp)),
-                        shape = RoundedCornerShape(28.dp),
+                            .clip(RoundedCornerShape(24.dp)),
+                        shape = RoundedCornerShape(24.dp),
                         color = cardBg,
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
                     ) {
                         Row(
                             modifier = Modifier
@@ -435,7 +926,7 @@ fun AboutScreen() {
                             Surface(
                                 shape = CircleShape,
                                 color = iconBg,
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(46.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
@@ -447,21 +938,21 @@ fun AboutScreen() {
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(14.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(R.string.author_name),
+                                    text = "Jose L. Azagra (@azagramac)",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = headlineColor
                                 )
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
 
                                 Text(
-                                    text = stringResource(R.string.author_fork_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = stringResource(R.string.author_maintainer_desc),
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = supportingColor
                                 )
                             }
@@ -472,7 +963,7 @@ fun AboutScreen() {
                                 imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                 contentDescription = null,
                                 tint = supportingColor,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -480,138 +971,8 @@ fun AboutScreen() {
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // 3. Credits & Acknowledgments Section (MrDemonc — Lune & LineageOS 24.0 — Twelve)
-                SettingsSection(title = stringResource(R.string.about_credits_acknowledgments)) {
-                    val topCardShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                    val bottomCardShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 28.dp, bottomEnd = 28.dp)
-
-                    Surface(
-                        onClick = {
-                            runCatching { uriHandler.openUri("https://github.com/MrDemonc/Lune") }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.dp)
-                            .bounceClick()
-                            .clip(topCardShape),
-                        shape = topCardShape,
-                        color = cardBg,
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.avatar_mrdemonc),
-                                contentDescription = stringResource(R.string.demon),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                            )
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${stringResource(R.string.demon)} — ${stringResource(R.string.about_original_lune)}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = headlineColor
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = stringResource(R.string.credits_mrdemonc_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = supportingColor
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                tint = supportingColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        onClick = {
-                            runCatching { uriHandler.openUri("https://github.com/LineageOS/android_packages_apps_Twelve") }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 1.dp)
-                            .bounceClick()
-                            .clip(bottomCardShape),
-                        shape = bottomCardShape,
-                        color = cardBg,
-                        tonalElevation = if (hasBlurBackground) 0.dp else 1.dp
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = iconBg,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Audiotrack,
-                                        contentDescription = stringResource(R.string.credits_twelve_title),
-                                        tint = iconTint,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(16.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.credits_twelve_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = headlineColor
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = stringResource(R.string.credits_twelve_desc),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = supportingColor
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                                contentDescription = null,
-                                tint = supportingColor,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 4. Audio Engine & Fork Enhancements
-                SettingsSection(title = stringResource(R.string.about_enhancements_section)) {
+                // 4. Audio Engine & Architecture Highlights
+                SettingsSection(title = stringResource(R.string.about_architecture_section)) {
                     SettingsPreferenceItem(
                         headlineText = stringResource(R.string.about_feat_engine_title),
                         supportingText = stringResource(R.string.about_feat_engine_desc),
@@ -642,131 +1003,175 @@ fun AboutScreen() {
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
-                // 5. Open Source Libraries & SDKs
-                SettingsSection(title = stringResource(R.string.open_source_libraries)) {
-                    val libraries = listOfNotNull(
-                        OpenSourceLibrary(
-                            name = "AndroidX Media3 (ExoPlayer)",
-                            description = stringResource(R.string.media3_desc),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.LibraryMusic,
-                            url = "https://github.com/androidx/media"
-                        ),
-                        OpenSourceLibrary(
-                            name = "NextLib Media3 Extensions",
-                            description = stringResource(R.string.nextlib_desc),
-                            license = "GPL-3.0",
-                            icon = Icons.Default.GraphicEq,
-                            url = "https://github.com/anilbeesetti/nextlib"
-                        ),
-                        OpenSourceLibrary(
-                            name = "FFmpeg",
-                            description = stringResource(R.string.ffmpeg_desc),
-                            license = "LGPL 2.1 / GPL",
-                            icon = Icons.Default.Memory,
-                            url = "https://ffmpeg.org/"
-                        ),
-                        OpenSourceLibrary(
-                            name = "OkHttp",
-                            description = stringResource(R.string.okhttp_desc),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.CloudQueue,
-                            url = "https://square.github.io/okhttp/"
-                        ),
-                        if (BuildConfig.HAS_NOTHING_GLYPH) {
-                            OpenSourceLibrary(
-                                name = "Nothing Glyph SDK",
-                                description = stringResource(R.string.nothing_glyph_sdk_desc),
-                                license = "Nothing SDK",
-                                icon = Icons.Default.Lightbulb,
-                                url = "https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit"
-                            )
-                        } else null,
-                        OpenSourceLibrary(
-                            name = "Jaudiotagger",
-                            description = stringResource(R.string.jaudiotagger_desc).substringBefore("\n"),
-                            license = "LGPL 2.1",
-                            icon = Icons.Default.Audiotrack,
-                            url = "https://www.jthink.net/jaudiotagger/"
-                        ),
-                        OpenSourceLibrary(
-                            name = "Coil",
-                            description = stringResource(R.string.coil_desc).substringBefore("\n"),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.Image,
-                            url = "https://github.com/coil-kt/coil"
-                        ),
-                        OpenSourceLibrary(
-                            name = "AndroidX Room",
-                            description = stringResource(R.string.room_desc).substringBefore("\n"),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.Storage,
-                            url = "https://developer.android.com/training/data-storage/room"
-                        ),
-                        OpenSourceLibrary(
-                            name = "Gson",
-                            description = stringResource(R.string.gson_desc).substringBefore("\n"),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.DataObject,
-                            url = "https://github.com/google/gson"
-                        ),
-                        OpenSourceLibrary(
-                            name = "Jetpack Compose & Material 3",
-                            description = stringResource(R.string.compose_desc).substringBefore("\n"),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.Widgets,
-                            url = "https://developer.android.com/jetpack/compose"
-                        ),
-                        OpenSourceLibrary(
-                            name = "AndroidX Core, AppCompat & Media",
-                            description = stringResource(R.string.androidx_desc),
-                            license = "Apache 2.0",
-                            icon = Icons.Default.Layers,
-                            url = "https://developer.android.com/jetpack/androidx"
-                        ),
-                        OpenSourceLibrary(
-                            name = "Quicksand Font",
-                            description = stringResource(R.string.quicksand_desc).substringBefore("\n"),
-                            license = "OFL 1.1",
-                            icon = Icons.Default.FontDownload,
-                            url = "https://fonts.google.com/specimen/Quicksand"
-                        )
+                // 5. Open Source Licenses with Exact Version Used (aligned with androidtv-launcher)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.open_source_licenses_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
                     )
+                    Text(
+                        text = "GPL-3.0 • ${libraries.size}",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = supportingColor
+                    )
+                }
 
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     libraries.forEachIndexed { index, lib ->
-                        val position = when {
-                            index == 0 -> SectionPosition.FIRST
-                            index == libraries.lastIndex -> SectionPosition.LAST
-                            else -> SectionPosition.MIDDLE
+                        val shape = when {
+                            libraries.size == 1 -> RoundedCornerShape(24.dp)
+                            index == 0 -> RoundedCornerShape(
+                                topStart = 24.dp,
+                                topEnd = 24.dp,
+                                bottomStart = 6.dp,
+                                bottomEnd = 6.dp
+                            )
+                            index == libraries.lastIndex -> RoundedCornerShape(
+                                topStart = 6.dp,
+                                topEnd = 6.dp,
+                                bottomStart = 24.dp,
+                                bottomEnd = 24.dp
+                            )
+                            else -> RoundedCornerShape(6.dp)
                         }
-                        SettingsPreferenceItem(
-                            headlineText = lib.name,
-                            supportingText = lib.description,
-                            icon = lib.icon,
-                            position = position,
-                            onClick = { runCatching { uriHandler.openUri(lib.url) } },
-                            trailingContent = {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (hasBlurBackground) Color.White.copy(alpha = 0.15f) else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
-                                    modifier = Modifier.padding(start = 4.dp)
-                                ) {
-                                    Text(
-                                        text = lib.license,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (hasBlurBackground) Color.White else MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+
+                        OpenSourceLicenseRow(
+                            lib = lib,
+                            shape = shape,
+                            cardBg = cardBg,
+                            iconBg = iconBg,
+                            iconTint = iconTint,
+                            headlineColor = headlineColor,
+                            supportingColor = supportingColor,
+                            hasBlurBackground = hasBlurBackground,
+                            onClick = {
+                                runSafeUnit("AboutActivity", "openLibraryUrl") {
+                                    uriHandler.openUri(lib.url)
                                 }
                             }
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Discreet single-line open-source attribution footnote
+                Text(
+                    text = stringResource(R.string.about_upstream_footnote),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = supportingColor.copy(alpha = 0.72f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OpenSourceLicenseRow(
+    lib: OpenSourceLibraryInfo,
+    shape: RoundedCornerShape,
+    cardBg: Color,
+    iconBg: Color,
+    iconTint: Color,
+    headlineColor: Color,
+    supportingColor: Color,
+    hasBlurBackground: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = cardBg,
+        modifier = Modifier
+            .fillMaxWidth()
+            .bounceClick()
+            .clip(shape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = iconBg,
+                modifier = Modifier.size(38.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = lib.icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = lib.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = headlineColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${lib.artifact} • ${lib.license}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = supportingColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = if (hasBlurBackground) {
+                    Color.White.copy(alpha = 0.16f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (hasBlurBackground) {
+                        Color.White.copy(alpha = 0.25f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    }
+                )
+            ) {
+                Text(
+                    text = "v${lib.version}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    color = headlineColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
             }
         }
     }
@@ -813,7 +1218,6 @@ fun DonateDialog(
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Header Badge
                     Surface(
                         shape = CircleShape,
                         color = if (blurColors.hasBlur) {
@@ -827,7 +1231,11 @@ fun DonateDialog(
                             Icon(
                                 imageVector = Icons.Filled.Favorite,
                                 contentDescription = null,
-                                tint = if (blurColors.hasBlur) blurColors.primaryTint else MaterialTheme.colorScheme.primary,
+                                tint = if (blurColors.hasBlur) {
+                                    blurColors.primaryTint
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
                                 modifier = Modifier.size(28.dp)
                             )
                         }
@@ -1000,7 +1408,11 @@ fun DonateDialog(
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
                                         color = if (blurColors.hasBlur) {
-                                            if (blurColors.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+                                            if (blurColors.isDark) {
+                                                Color.White.copy(alpha = 0.08f)
+                                            } else {
+                                                Color.Black.copy(alpha = 0.05f)
+                                            }
                                         } else {
                                             MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
                                         },
@@ -1025,7 +1437,10 @@ fun DonateDialog(
                                             IconButton(
                                                 onClick = {
                                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                    val clip = ClipData.newPlainText("Tron Address", resources.getString(R.string.tron_address))
+                                                    val clip = ClipData.newPlainText(
+                                                        "Tron Address",
+                                                        resources.getString(R.string.tron_address)
+                                                    )
                                                     clipboard.setPrimaryClip(clip)
                                                     Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
                                                 },
@@ -1046,7 +1461,6 @@ fun DonateDialog(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Cancel / Close button
                     Button(
                         onClick = onDismiss,
                         modifier = Modifier

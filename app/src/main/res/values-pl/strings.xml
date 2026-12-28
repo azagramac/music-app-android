@@ -643,4 +643,11 @@
     <string name="theme_amoled">Tryb AMOLED</string>
     <string name="audio_route_selector_title">Wyjście audio</string>
     <string name="audio_route_bluetooth_settings">Bluetooth</string>
+    <string name="open_source_licenses_title">Licencje wolnego oprogramowania</string>
+    <string name="app_update_channel_stable">Stabilna</string>
+    <string name="app_update_channel_prerelease">Pre-release</string>
+    <string name="app_update_check_error">Nie udało się sprawdzić GitHub Releases</string>
+    <string name="app_update_verifying">Weryfikacja sumy SHA-256…</string>
+    <string name="app_update_retry">Ponów pobieranie</string>
+    <string name="app_update_switch_stable">Przejdź na wersję stabilną (%1$s)</string>
 </resources>

@@ -1,0 +1,4 @@
+v2.4.1 — OTA, About, Libraries & ART speed-profile
+• Upgraded OTA updater (full): Stable & Pre-release channels, safe Stable switch, atomic .tmp download + SHA-256 verification, 48 h snooze, LinearWavyProgressIndicator & auto-resume after permission grant
+• Refactored About with manual OTA check & Open Source Licenses showing exact library versions
+• Expanded ART speed-profile AOT coverage & updated Kotlin 2.5.0, AGP 9.5.3, KSP 2.3.16 & AndroidX

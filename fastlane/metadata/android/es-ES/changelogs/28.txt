@@ -1,0 +1,4 @@
+v2.4.1 — OTA, Acerca de, librerías y speed-profile
+• Actualizador OTA mejorado (full): canales Estable y Pre-release, cambio seguro a Estable, descarga atómica .tmp con verificación SHA-256, pausa 48 h, barra ondulada y auto-instalación tras permiso
+• Nuevo Acerca de con búsqueda OTA manual y Licencias de software libre con la versión exacta usada
+• Perfil ART speed-profile ampliado y actualización a Kotlin 2.5.0, AGP 9.5.3, KSP 2.3.16 y AndroidX

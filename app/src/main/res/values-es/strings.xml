@@ -707,16 +707,13 @@
     <string name="genre_albums_section">Álbumes</string>
     <string name="genre_artists_section">Artistas</string>
 
-    <!-- Acerca de: Autor y Créditos -->
-    <string name="author_name">joselazagra</string>
-    <string name="author_fork_desc">Basado en el Fork original de Lune, mantenido y desarrollado por (@azagramac) • Enfocado en audio de alta fidelidad, privacidad y desarrollo Android open-source</string>
-    <string name="credits_mrdemonc_desc">Agradecimiento especial al desarrollador original de Lune, reproductor y base de código sobre la que nace este fork</string>
-    <string name="credits_twelve_title">Twelve (LineageOS 24.0)</string>
-    <string name="credits_twelve_desc">Elementos del motor de audio, proveedores remotos (Subsonic, Jellyfin, Ampache) y mejoras de reproducción adaptadas de Twelve de LineageOS</string>
-    <string name="about_fork_tagline">Fork de Lune mejorado con elementos de Twelve (LineageOS), DSP Float de 64 bits, decodificación FFmpeg Hi-Res, Bluetooth Hi-Res y Android Auto</string>
-    <string name="about_original_lune">Lune (Original)</string>
-    <string name="about_credits_acknowledgments">Créditos y agradecimientos</string>
-    <string name="about_enhancements_section">Motor de audio y mejoras del fork</string>
+    <!-- Acerca de: Autor y Arquitectura -->
+    <string name="author_name">Jose L. Azagra</string>
+    <string name="author_maintainer_desc">Desarrollador y mantenedor • Audio de alta fidelidad, privacidad y software libre en Android</string>
+    <string name="about_app_tagline">Reproductor audiófilo para Android con salida 32-bit Float / Bit-Perfect, DSP de 64 bits, decodificación FFmpeg Hi-Res, Bluetooth Hi-Res y Android Auto</string>
+    <string name="about_architecture_section">Motor de audio y arquitectura</string>
+    <string name="open_source_licenses_title">Licencias de software libre</string>
+    <string name="about_upstream_footnote">Código abierto bajo licencia GPL-3.0 • Con agradecimientos a LineageOS Twelve y al proyecto original Lune.</string>
     <string name="about_feat_engine_title">Motor 32-bit Float y Bit-Perfect</string>
     <string name="about_feat_engine_desc">Salida directa por USB/cable, reproducción Gapless real y streaming remoto sin recompresión</string>
     <string name="about_feat_dsp_title">Procesamiento DSP 64-bit Float</string>
@@ -794,6 +791,13 @@
     <string name="app_update_check_desc">Comprobar nuevas versiones en GitHub Releases</string>
     <string name="app_update_checking">Comprobando en GitHub Releases…</string>
     <string name="app_update_up_to_date">Ya tienes la última versión</string>
+    <string name="app_update_check_error">No se pudo conectar con GitHub Releases</string>
+    <string name="app_update_channel_stable">Estable</string>
+    <string name="app_update_channel_prerelease">Pre-release</string>
+    <string name="app_update_verifying">Verificando integridad SHA-256 del paquete…</string>
+    <string name="app_update_retry">Reintentar descarga</string>
+    <string name="app_update_switch_stable">Cambiar a versión estable (%1$s)</string>
+    <string name="app_update_default_changelog">Mejoras de rendimiento, estabilidad y motor de audio.</string>
     <string name="widget_power_save_title">Refresco del widget en ahorro (5 s)</string>
     <string name="widget_power_save_desc">Actualiza la barra del widget cada 5 s en vez de cada 1 s con pantalla encendida</string>
     <string name="prefetch_metered_title">Precargar pistas remotas en red medida</string>
