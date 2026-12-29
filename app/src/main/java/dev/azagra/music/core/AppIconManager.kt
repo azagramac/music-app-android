@@ -7,12 +7,14 @@ import android.content.pm.PackageManager
 
 object AppIconManager {
     const val ICON_DEFAULT = "default"
+    const val ICON_CLASSIC = "classic"
     const val ICON_DYNAMIC = "dynamic"
     const val ICON_MONO_WHITE = "mono_white"
     const val ICON_MONO_BLACK = "mono_black"
 
     val ALIAS_MAP = mapOf(
         ICON_DEFAULT to "dev.azagra.music.MainActivityDefault",
+        ICON_CLASSIC to "dev.azagra.music.MainActivityClassic",
         ICON_DYNAMIC to "dev.azagra.music.MainActivityDynamic",
         ICON_MONO_WHITE to "dev.azagra.music.MainActivityMonoWhite",
         ICON_MONO_BLACK to "dev.azagra.music.MainActivityMonoBlack"

@@ -1329,6 +1329,7 @@ fun SettingsScreen(
                 title = resources.getString(R.string.app_icon_title),
                 description = when (appIconKey) {
                     AppIconManager.ICON_DYNAMIC -> resources.getString(R.string.app_icon_dynamic)
+                    AppIconManager.ICON_CLASSIC -> resources.getString(R.string.app_icon_classic)
                     AppIconManager.ICON_MONO_WHITE -> resources.getString(R.string.app_icon_mono_white)
                     AppIconManager.ICON_MONO_BLACK -> resources.getString(R.string.app_icon_mono_black)
                     else -> resources.getString(R.string.app_icon_default)
@@ -2288,6 +2289,7 @@ fun SettingsScreen(
                             headlineText = stringResource(R.string.app_icon_title),
                             supportingText = when (appIconKey) {
                                 AppIconManager.ICON_DYNAMIC -> stringResource(R.string.app_icon_dynamic)
+                                AppIconManager.ICON_CLASSIC -> stringResource(R.string.app_icon_classic)
                                 AppIconManager.ICON_MONO_WHITE -> stringResource(R.string.app_icon_mono_white)
                                 AppIconManager.ICON_MONO_BLACK -> stringResource(R.string.app_icon_mono_black)
                                 else -> stringResource(R.string.app_icon_default)
