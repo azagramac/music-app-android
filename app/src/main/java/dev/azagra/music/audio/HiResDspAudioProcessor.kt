@@ -51,6 +51,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
     @Volatile private var crossfeedMode: Int = CROSSFEED_OFF
     @Volatile private var carModeBypassCrossfeed: Boolean = false
     @Volatile private var ditherEnabled: Boolean = true
+    @Volatile private var floatOutputPreferred: Boolean = false
     @Volatile private var outputRoute: OutputRoute = OutputRoute.SPEAKER_OR_WIRED
     @Volatile private var bluetoothBitsPerSample: Int? = null
     @Volatile private var bluetoothCodecName: String? = null
@@ -264,13 +265,28 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         return checkReconfigureNeeded()
     }
 
+    /**
+     * Enables promoting 64-bit DSP output directly to [C.ENCODING_PCM_FLOAT] when processing is
+     * active on non-direct mixer routes (Bluetooth, Android Auto, Speaker, Wired), avoiding
+     * intermediate integer quantization prior to AudioFlinger's 32-bit float mixer.
+     */
+    @Synchronized
+    fun setFloatOutputPreferred(preferred: Boolean): Boolean {
+        if (floatOutputPreferred == preferred) return false
+        floatOutputPreferred = preferred
+        return checkReconfigureNeeded()
+    }
+
+    private fun shouldPromoteActiveOutputToFloat(): Boolean =
+        floatOutputPreferred && outputRoute != OutputRoute.DIRECT_USB
+
     private fun syncCoefficientsAndCheckBypass(): Boolean {
         recalculateCoefficients(currentSampleRateHz)
         return checkReconfigureNeeded()
     }
 
     private fun evaluatePolicy(inputEncoding: Int): OutputDepthDecision {
-        val isFloatInput = inputEncoding == C.ENCODING_PCM_FLOAT
+        val isFloatTarget = inputEncoding == C.ENCODING_PCM_FLOAT || shouldPromoteActiveOutputToFloat()
         val inferredBitDepth = when (inputEncoding) {
             C.ENCODING_PCM_16BIT -> sourceBitDepthHint ?: 16
             C.ENCODING_PCM_24BIT -> sourceBitDepthHint ?: 24
@@ -280,7 +296,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         }
         return OutputDepthPolicy.decide(
             sourceBitDepth = inferredBitDepth,
-            sourceIsFloat = isFloatInput,
+            sourceIsFloat = isFloatTarget,
             route = outputRoute,
             bluetoothBitsPerSample = bluetoothBitsPerSample,
             bluetoothCodecName = bluetoothCodecName,
@@ -292,6 +308,14 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         )
     }
 
+    private fun resolveActiveOutputEncoding(inputEncoding: Int, mode: OutputDepthMode): Int = when (mode) {
+        OutputDepthMode.BYPASS_BIT_PERFECT -> C.ENCODING_INVALID
+        OutputDepthMode.PCM_16_TPDF -> C.ENCODING_PCM_16BIT
+        OutputDepthMode.FLOAT_NO_DITHER -> {
+            if (shouldPromoteActiveOutputToFloat()) C.ENCODING_PCM_FLOAT else inputEncoding
+        }
+    }
+
     private fun checkReconfigureNeeded(): Boolean {
         val refEncoding = if (lastConfiguredInputEncoding != C.ENCODING_INVALID) {
             lastConfiguredInputEncoding
@@ -300,11 +324,7 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
         }
         val nextDecision = evaluatePolicy(refEncoding)
         val nextActive = nextDecision.requiresProcessing
-        val nextOutEncoding = when (nextDecision.mode) {
-            OutputDepthMode.BYPASS_BIT_PERFECT -> C.ENCODING_INVALID
-            OutputDepthMode.PCM_16_TPDF -> C.ENCODING_PCM_16BIT
-            OutputDepthMode.FLOAT_NO_DITHER -> refEncoding
-        }
+        val nextOutEncoding = resolveActiveOutputEncoding(refEncoding, nextDecision.mode)
         val headroomChanged = abs(nextDecision.headroomDb - configuredDecision.headroomDb) > 0.01
         val ditherChanged = nextDecision.applyDither != configuredDecision.applyDither
         val changed = nextActive != lastEffectiveActive ||
@@ -350,13 +370,10 @@ class HiResDspAudioProcessor : BaseAudioProcessor() {
             return AudioProcessor.AudioFormat.NOT_SET
         }
 
-        val outputEncoding = when (decision.mode) {
-            OutputDepthMode.PCM_16_TPDF -> C.ENCODING_PCM_16BIT
-            OutputDepthMode.FLOAT_NO_DITHER -> inputEncoding
-            OutputDepthMode.BYPASS_BIT_PERFECT -> {
-                lastConfiguredOutputEncoding = C.ENCODING_INVALID
-                return AudioProcessor.AudioFormat.NOT_SET
-            }
+        val outputEncoding = resolveActiveOutputEncoding(inputEncoding, decision.mode)
+        if (outputEncoding == C.ENCODING_INVALID) {
+            lastConfiguredOutputEncoding = C.ENCODING_INVALID
+            return AudioProcessor.AudioFormat.NOT_SET
         }
 
         lastConfiguredOutputEncoding = outputEncoding

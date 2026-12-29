@@ -633,31 +633,31 @@ class PlaybackManager private constructor(private val context: Context) {
     private fun updateAudioOutput() {
         musicService?.onAudioOutputDeviceChanged()
         val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        var bestDevice: AudioDeviceInfo? = null
-        
-        // Priority: Bluetooth > Wired > Speaker
-        for (device in devices) {
-            when (device.type) {
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
-                    bestDevice = device
-                    break 
-                }
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> {
-                    if (bestDevice == null || (bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO)) {
-                        bestDevice = device
-                    }
-                }
-                else -> Unit
-            }
+        // Priority: Bluetooth A2DP/BLE > Wired/USB > Bluetooth SCO > Speaker
+        val bestDevice: AudioDeviceInfo? = devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+        } ?: devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_USB_DEVICE
+        } ?: devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         }
-        
+
         if (bestDevice != null) {
-            currentOutputName = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+            val isBt = bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                bestDevice.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                bestDevice.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+            currentOutputName = if (isBt) {
                 context.getString(R.string.output_bluetooth)
             } else {
                 context.getString(R.string.output_headphones)
             }
-            currentOutputIcon = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+            currentOutputIcon = if (isBt) {
                 Icons.Default.Bluetooth
             } else {
                 Icons.Default.Headphones

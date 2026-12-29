@@ -140,9 +140,11 @@ class MusicService : MediaLibraryService() {
     private var carModeReceiver: BroadcastReceiver? = null
     private var configChangedReceiver: BroadcastReceiver? = null
     @Volatile private var lastCarModeActive: Boolean = false
-    @Volatile private var lastAppliedPreferredDeviceId: Int = -1
+    @Volatile private var lastAppliedPreferredDeviceId: Int = Int.MIN_VALUE
     @Volatile private var lastAppliedDirectOutputEnabled: Boolean? = null
     @Volatile private var lastAppliedOffloadEnabled: Boolean? = null
+    @Volatile private var lastAppliedCustomLayoutKey: Pair<Boolean, Boolean>? = null
+    @Volatile private var lastPublishedAaBadgeKey: Pair<Long, String?>? = null
     private var autoResumeJob: Job? = null
 
     @Volatile private var currentInputFormat: Format? = null
@@ -223,13 +225,7 @@ class MusicService : MediaLibraryService() {
         audioRoutingController.buildOffloadPreferences(directOutputEnabled, offloadEnabled)
 
     private fun publishOutputConfiguration() {
-        val route = resolveCurrentOutputRoute()
-        val btCodec = bluetoothAudioInspector?.codecInfo?.value
-        val is16BitRoute = dev.azagra.music.audio.OutputDepthPolicy.is16BitOutputRoute(
-            route = route,
-            bluetoothBitsPerSample = btCodec?.bitsPerSample,
-            bluetoothCodecName = btCodec?.codecName,
-        ) || primaryHiResDspProcessor.currentDecision().mode == dev.azagra.music.audio.OutputDepthMode.PCM_16_TPDF
+        val intentional16Bit = primaryHiResDspProcessor.currentDecision().mode == dev.azagra.music.audio.OutputDepthMode.PCM_16_TPDF
         audioRoutingController.publishOutputConfiguration(
             format = currentInputFormat,
             trackConfig = currentAudioTrackConfig,
@@ -237,10 +233,26 @@ class MusicService : MediaLibraryService() {
             directOutputActive = currentDirectOutputActive,
             sourceBitDepthHint = activeSong?.bitDepth,
             pcmFloatModeEnabled = ::settingsManager.isInitialized && effectiveFloatOutputEnabled(),
-            intentional16BitQuantization = is16BitRoute,
+            intentional16BitQuantization = intentional16Bit,
         )
         if (isAndroidAutoConnected()) {
-            musicPlayerAdapter?.notifyStateChanged()
+            val song = activeSong
+            if (song != null && ::settingsManager.isInitialized) {
+                val pm = PlaybackManager.getInstance(applicationContext)
+                val badge = resolveAndroidAutoQualityBadge(
+                    song = song,
+                    settings = settingsManager,
+                    outputConfig = pm.outputConfiguration,
+                    detailed = true,
+                )
+                val badgeKey = song.id to badge
+                if (badgeKey != lastPublishedAaBadgeKey) {
+                    lastPublishedAaBadgeKey = badgeKey
+                    musicPlayerAdapter?.notifyStateChanged()
+                }
+            }
+        } else {
+            lastPublishedAaBadgeKey = null
         }
     }
 
@@ -443,7 +455,10 @@ class MusicService : MediaLibraryService() {
         val lossyHeadroomDb = settingsManager.lossyHeadroomDb.toDouble()
         val route = resolveCurrentOutputRoute(isCar)
         val btCodec = bluetoothAudioInspector?.codecInfo?.value
+        val floatPreferred = effectiveFloatOutputEnabled()
 
+        primaryHiResDspProcessor.setFloatOutputPreferred(floatPreferred)
+        secondaryHiResDspProcessor.setFloatOutputPreferred(floatPreferred)
         primaryHiResDspProcessor.updateRouteContext(
             route = route,
             bluetoothBitsPerSample = btCodec?.bitsPerSample,
@@ -486,9 +501,18 @@ class MusicService : MediaLibraryService() {
         syncSmartOffloadPolicy()
     }
 
+    private fun resolveEffectivePreferredOutputDevice(isCar: Boolean = isCarUiMode()): AudioDeviceInfo? {
+        // Never override Android Auto's dynamic car projection mix (REMOTE_SUBMIX / BUS)
+        // with a local phone/Bluetooth preferred device ID.
+        if (isCar) return null
+        return findAudioDeviceById(settingsManager.preferredAudioDeviceId)
+    }
+
     fun updatePreferredAudioDevice(deviceId: Int) {
-        val device = findAudioDeviceById(deviceId)
-        lastAppliedPreferredDeviceId = deviceId
+        val isCar = isCarUiMode()
+        val effectiveId = if (isCar) -1 else deviceId
+        val device = if (isCar) null else findAudioDeviceById(deviceId)
+        lastAppliedPreferredDeviceId = effectiveId
         primaryRenderersFactory?.setPreferredOutputDevice(device)
         secondaryRenderersFactory?.setPreferredOutputDevice(device)
         applySmartRoutingAndCarMode()
@@ -502,18 +526,20 @@ class MusicService : MediaLibraryService() {
         applyNothingGlyphSettings()
         bluetoothAudioInspector?.refresh()
 
-        if (settingsManager.isSmartOutputRoutingEnabled) {
-            val preferredId = settingsManager.preferredAudioDeviceId
-            if (preferredId != lastAppliedPreferredDeviceId) {
-                lastAppliedPreferredDeviceId = preferredId
-                val preferredDevice = findAudioDeviceById(preferredId)
+        if (settingsManager.isSmartOutputRoutingEnabled || isCar) {
+            val effectivePreferredId = if (isCar) -1 else settingsManager.preferredAudioDeviceId
+            if (effectivePreferredId != lastAppliedPreferredDeviceId) {
+                lastAppliedPreferredDeviceId = effectivePreferredId
+                val preferredDevice = if (isCar) null else findAudioDeviceById(effectivePreferredId)
                 primaryRenderersFactory?.setPreferredOutputDevice(preferredDevice)
                 secondaryRenderersFactory?.setPreferredOutputDevice(preferredDevice)
             }
-            val directEnabled = settingsManager.isExclusiveModeEnabled
-            val offloadEnabled = settingsManager.isOffloadEnabled
-            if (lastAppliedDirectOutputEnabled != directEnabled || lastAppliedOffloadEnabled != offloadEnabled) {
-                applyDirectOutputSetting(directEnabled)
+            if (settingsManager.isSmartOutputRoutingEnabled) {
+                val directEnabled = settingsManager.isExclusiveModeEnabled
+                val offloadEnabled = settingsManager.isOffloadEnabled
+                if (lastAppliedDirectOutputEnabled != directEnabled || lastAppliedOffloadEnabled != offloadEnabled) {
+                    applyDirectOutputSetting(directEnabled)
+                }
             }
         }
         val bypassChanged = syncHiResProcessorsFromSettings(isCar)
@@ -804,11 +830,12 @@ class MusicService : MediaLibraryService() {
         val directEnabled = effectiveDirectOutputEnabled()
         val offloadEnabled = effectiveOffloadEnabled()
         val skipSilence = settingsManager.isSkipSilenceEnabled
-        syncHiResProcessorsFromSettings()
+        val isCar = isCarUiMode()
+        syncHiResProcessorsFromSettings(isCar)
         val balanceProc = if (isSecondary) secondaryBalanceProcessor else primaryBalanceProcessor
         val dspProc = if (isSecondary) secondaryHiResDspProcessor else primaryHiResDspProcessor
         balanceProc.setBalance(PlaybackManager.getInstance(applicationContext).balance)
-        val preferredDevice = findAudioDeviceById(settingsManager.preferredAudioDeviceId)
+        val preferredDevice = resolveEffectivePreferredOutputDevice(isCar)
 
         val factory = MusicRenderersFactory(
             context = applicationContext,
@@ -860,7 +887,7 @@ class MusicService : MediaLibraryService() {
             primaryTrackSelector = trackSelector
             lastEngineFloatEnabled = floatEnabled
             lastEngineDirectEnabled = directEnabled
-            lastAppliedPreferredDeviceId = settingsManager.preferredAudioDeviceId
+            lastAppliedPreferredDeviceId = if (isCar) -1 else settingsManager.preferredAudioDeviceId
             lastAppliedDirectOutputEnabled = directEnabled
             lastAppliedOffloadEnabled = offloadEnabled
         }
@@ -1931,7 +1958,10 @@ class MusicService : MediaLibraryService() {
                 this, 0, sessionIntent, PendingIntent.FLAG_IMMUTABLE
             )
             val adapter = musicPlayerAdapter ?: return
+            val pm = PlaybackManager.getInstance(this)
+            val initialKey = pm.isShuffle to (pm.currentSong?.isFavorite == true)
             val initialLayout = buildCustomLayout()
+            lastAppliedCustomLayoutKey = initialKey
             val newSession = MediaLibrarySession.Builder(this, adapter, librarySessionCallback)
                 .setSessionActivity(sessionPendingIntent)
                 .setCustomLayout(initialLayout)
@@ -2951,24 +2981,31 @@ class MusicService : MediaLibraryService() {
     private fun bitmapToSafeByteArray(bitmap: Bitmap?): ByteArray? =
         notificationController.bitmapToSafeByteArray(bitmap)
 
+    private fun syncCustomLayoutIfNeeded(force: Boolean = false) {
+        val session = mediaSession ?: return
+        val pm = PlaybackManager.getInstance(this)
+        val currentKey = pm.isShuffle to (pm.currentSong?.isFavorite == true)
+        if (!force && currentKey == lastAppliedCustomLayoutKey) return
+        lastAppliedCustomLayoutKey = currentKey
+        val customLayout = buildCustomLayout()
+        session.setCustomLayout(customLayout)
+        session.setMediaButtonPreferences(customLayout)
+    }
+
     private fun updateMetadata(song: Song, art: android.graphics.Bitmap? = null) {
         ensureMediaSession()
         art?.let {
             musicPlayerAdapter?.currentArtworkData = bitmapToSafeByteArray(it)
         }
         musicPlayerAdapter?.notifyStateChanged()
-        val customLayout = buildCustomLayout()
-        mediaSession?.setCustomLayout(customLayout)
-        mediaSession?.setMediaButtonPreferences(customLayout)
+        syncCustomLayoutIfNeeded()
         broadcastMediaMetadata(song, isPlaying())
     }
 
     private fun updatePlaybackState() {
         ensureMediaSession()
         musicPlayerAdapter?.notifyStateChanged()
-        val customLayout = buildCustomLayout()
-        mediaSession?.setCustomLayout(customLayout)
-        mediaSession?.setMediaButtonPreferences(customLayout)
+        syncCustomLayoutIfNeeded()
         currentSong()?.let { broadcastMediaMetadata(it, isPlaying()) }
     }
 
@@ -3059,6 +3096,8 @@ class MusicService : MediaLibraryService() {
             it.release()
         }
         mediaSession = null
+        lastAppliedCustomLayoutKey = null
+        lastPublishedAaBadgeKey = null
         musicPlayerAdapter?.release()
         musicPlayerAdapter = null
         serviceScope.cancel()

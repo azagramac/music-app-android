@@ -194,7 +194,9 @@ class DirectOutputAudioSink(
 
         var bitPerfectActive = false
         val isBluetoothOrRemoteRoute = routedDevice != null && isBluetoothOrRemoteDevice(routedDevice)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && routedDevice != null && !isBluetoothOrRemoteRoute) {
+        if (isBluetoothOrRemoteRoute || routedDevice == null) {
+            clearBitPerfectMixerAttributes()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             bitPerfectActive = tryEnableBitPerfectMixer(
                 audioAttributes = audioAttributes,
                 audioFormat = audioFormat,

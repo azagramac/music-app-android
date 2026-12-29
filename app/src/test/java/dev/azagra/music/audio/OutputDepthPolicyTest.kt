@@ -49,8 +49,8 @@ class OutputDepthPolicyTest {
     }
 
     @Test
-    fun androidAuto24BitSource_applies16BitTpdfDitherEvenWithDspOff() {
-        val decision = OutputDepthPolicy.decide(
+    fun androidAuto24BitAndFloatWithDspOff_bypassCompletelyWithout16BitTruncation() {
+        val pcm24 = OutputDepthPolicy.decide(
             sourceBitDepth = 24,
             sourceIsFloat = false,
             route = OutputRoute.CAR_ANDROID_AUTO,
@@ -58,9 +58,21 @@ class OutputDepthPolicyTest {
             isLossySource = false,
             ditherEnabled = true,
         )
-        assertEquals(OutputDepthMode.PCM_16_TPDF, decision.mode)
-        assertTrue(decision.applyDither)
-        assertEquals(0.0, decision.headroomDb, 1e-9)
+        assertEquals(OutputDepthMode.BYPASS_BIT_PERFECT, pcm24.mode)
+        assertFalse(pcm24.applyDither)
+        assertEquals(0.0, pcm24.headroomDb, 1e-9)
+
+        val pcmFloat = OutputDepthPolicy.decide(
+            sourceBitDepth = 24,
+            sourceIsFloat = true,
+            route = OutputRoute.CAR_ANDROID_AUTO,
+            dspActive = true,
+            isLossySource = false,
+            ditherEnabled = true,
+        )
+        assertEquals(OutputDepthMode.FLOAT_NO_DITHER, pcmFloat.mode)
+        assertFalse(pcmFloat.applyDither)
+        assertEquals(0.0, pcmFloat.headroomDb, 1e-9)
     }
 
     @Test
@@ -78,7 +90,7 @@ class OutputDepthPolicyTest {
     }
 
     @Test
-    fun androidAuto16BitWithDspOn_applies16BitTpdfDither() {
+    fun integer16BitPipelineWithDspOn_applies16BitTpdfDither() {
         val decision = OutputDepthPolicy.decide(
             sourceBitDepth = 16,
             sourceIsFloat = false,
@@ -92,30 +104,30 @@ class OutputDepthPolicyTest {
     }
 
     @Test
-    fun bluetooth16BitCodec_applies16BitTpdfFrom24BitOrFloat() {
-        val byBits = OutputDepthPolicy.decide(
+    fun bluetoothAacAndSbc_preserveFloatAnd24BitWithoutPremature16BitDither() {
+        val dspOff = OutputDepthPolicy.decide(
             sourceBitDepth = 24,
-            sourceIsFloat = false,
+            sourceIsFloat = true,
             route = OutputRoute.BLUETOOTH,
             bluetoothBitsPerSample = 16,
             bluetoothCodecName = "AAC",
             dspActive = false,
             isLossySource = false,
         )
-        assertEquals(OutputDepthMode.PCM_16_TPDF, byBits.mode)
-        assertTrue(byBits.applyDither)
+        assertEquals(OutputDepthMode.BYPASS_BIT_PERFECT, dspOff.mode)
+        assertFalse(dspOff.applyDither)
 
-        val byCodecNameOnly = OutputDepthPolicy.decide(
+        val dspOnFloat = OutputDepthPolicy.decide(
             sourceBitDepth = null,
             sourceIsFloat = true,
             route = OutputRoute.BLUETOOTH,
-            bluetoothBitsPerSample = null,
+            bluetoothBitsPerSample = 16,
             bluetoothCodecName = "SBC",
-            dspActive = false,
+            dspActive = true,
             isLossySource = false,
         )
-        assertEquals(OutputDepthMode.PCM_16_TPDF, byCodecNameOnly.mode)
-        assertTrue(byCodecNameOnly.applyDither)
+        assertEquals(OutputDepthMode.FLOAT_NO_DITHER, dspOnFloat.mode)
+        assertFalse(dspOnFloat.applyDither)
     }
 
     @Test
@@ -146,7 +158,21 @@ class OutputDepthPolicyTest {
     }
 
     @Test
-    fun lossySourceWithoutPeakInfo_appliesConfigurableHeadroom() {
+    fun lossySourceWithoutPeakInfo_defaultsToZeroHeadroomAndAppliesOptInHeadroomInFloat() {
+        val defaultTransparent = OutputDepthPolicy.decide(
+            sourceBitDepth = null,
+            sourceIsFloat = true,
+            route = OutputRoute.BLUETOOTH,
+            bluetoothBitsPerSample = 16,
+            bluetoothCodecName = "AAC",
+            dspActive = false,
+            isLossySource = true,
+            hasPeakInfo = false,
+        )
+        assertEquals(OutputDepthMode.BYPASS_BIT_PERFECT, defaultTransparent.mode)
+        assertFalse(defaultTransparent.applyDither)
+        assertEquals(0.0, defaultTransparent.headroomDb, 1e-9)
+
         val ldacLossy = OutputDepthPolicy.decide(
             sourceBitDepth = null,
             sourceIsFloat = true,
@@ -171,8 +197,8 @@ class OutputDepthPolicyTest {
             hasPeakInfo = false,
             lossyHeadroomDb = -2.0,
         )
-        assertEquals(OutputDepthMode.PCM_16_TPDF, autoLossy.mode)
-        assertTrue(autoLossy.applyDither)
+        assertEquals(OutputDepthMode.FLOAT_NO_DITHER, autoLossy.mode)
+        assertFalse(autoLossy.applyDither)
         assertEquals(-2.0, autoLossy.headroomDb, 1e-9)
 
         val withPeakInfo = OutputDepthPolicy.decide(

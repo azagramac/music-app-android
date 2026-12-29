@@ -198,12 +198,13 @@ class HiResDspAudioProcessorTest {
     }
 
     @Test
-    fun digitalSilence24BitToAndroidAuto16Bit_tpdfOnlyProducesMinus1ZeroPlus1WithZeroMean() {
+    fun digitalSilence16BitWithActiveDsp_tpdfOnlyProducesMinus1ZeroPlus1WithZeroMean() {
         val processor = HiResDspAudioProcessor()
         processor.updateRouteContext(route = OutputRoute.CAR_ANDROID_AUTO)
-        processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
+        processor.updateTrackContext(sourceBitDepth = 16, isLossySource = false)
+        processor.updateReplayGainDb(-1.0)
 
-        val inputFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_24BIT)
+        val inputFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT)
         val outputFormat = processor.configure(inputFormat)
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
 
@@ -213,9 +214,9 @@ class HiResDspAudioProcessorTest {
         assertTrue(processor.isActive)
 
         val frameCount = 16_384
-        val input = ByteBuffer.allocateDirect(frameCount * 2 * 3).order(ByteOrder.nativeOrder())
+        val input = ByteBuffer.allocateDirect(frameCount * 2 * 2).order(ByteOrder.nativeOrder())
         input.position(0)
-        input.limit(frameCount * 2 * 3)
+        input.limit(frameCount * 2 * 2)
 
         processor.queueInput(input)
         val out = processor.output.order(ByteOrder.nativeOrder())
@@ -246,42 +247,34 @@ class HiResDspAudioProcessorTest {
     }
 
     @Test
-    fun digitalSilenceFloatToBluetooth16Bit_tpdfOnlyProducesMinus1ZeroPlus1WithZeroMean() {
+    fun bluetoothAndAndroidAutoFloatStreams_bypassWhenDspOffAndStayFloatWhenDspOn() {
         val processor = HiResDspAudioProcessor()
+        processor.setFloatOutputPreferred(true)
         processor.updateRouteContext(
             route = OutputRoute.BLUETOOTH,
             bluetoothBitsPerSample = 16,
-            bluetoothCodecName = "SBC",
+            bluetoothCodecName = "AAC",
         )
         processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
 
-        val inputFormat = AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT)
-        val outputFormat = processor.configure(inputFormat)
-        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        // DSP OFF: 100% bypassed (0% CPU, zero 16-bit truncation or dither before AudioFlinger)
+        val bypassed = processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
+        assertEquals(AudioProcessor.AudioFormat.NOT_SET, bypassed)
+        assertFalse(processor.isActive)
 
-        assertEquals(C.ENCODING_PCM_16BIT, outputFormat.encoding)
+        // DSP ON (even from 16-bit PCM decoder on Android Auto): promotes 64-bit DSP output to PCM_FLOAT
+        processor.updateRouteContext(route = OutputRoute.CAR_ANDROID_AUTO)
+        processor.configureSettings(
+            eqEnabled = true,
+            gainsDb = ParametricEqPresets.findById(ParametricEqPresets.ID_HI_RES).gainsDb.toFloatArray(),
+            autoPreamp = true,
+            crossfeedMode = HiResDspAudioProcessor.CROSSFEED_OFF,
+            carModeBypassCrossfeed = true,
+            ditherEnabled = true,
+        )
+        val activeOut = processor.configure(AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT))
+        assertEquals(C.ENCODING_PCM_FLOAT, activeOut.encoding)
         assertTrue(processor.isActive)
-
-        val frameCount = 8_192
-        val input = ByteBuffer.allocateDirect(frameCount * 2 * 4).order(ByteOrder.nativeOrder())
-        for (i in 0 until frameCount * 2) {
-            input.putFloat(0.0f)
-        }
-        input.flip()
-
-        processor.queueInput(input)
-        val out = processor.output.order(ByteOrder.nativeOrder())
-        val sampleCount = out.remaining() / 2
-        assertEquals(frameCount * 2, sampleCount)
-
-        var sum = 0L
-        for (i in 0 until sampleCount) {
-            val s = out.short.toInt()
-            assertTrue("Expected sample in {-1, 0, +1}, got $s", s in -1..1)
-            sum += s
-        }
-        val mean = sum.toDouble() / sampleCount.toDouble()
-        assertTrue("Expected TPDF mean near 0.0, got $mean", abs(mean) < 0.03)
     }
 
     @Test
@@ -299,17 +292,26 @@ class HiResDspAudioProcessorTest {
     }
 
     @Test
-    fun lossySourceOnLdac24Bit_appliesHeadroomWithoutDowngradingTo16Bit() {
+    fun lossySourceWithOptInHeadroom_appliesHeadroomWithoutDowngradingTo16Bit() {
         val processor = HiResDspAudioProcessor()
         processor.updateRouteContext(
             route = OutputRoute.BLUETOOTH,
-            bluetoothBitsPerSample = 24,
-            bluetoothCodecName = "LDAC",
+            bluetoothBitsPerSample = 16,
+            bluetoothCodecName = "AAC",
         )
         processor.updateTrackContext(
             sourceBitDepth = null,
             isLossySource = true,
             hasPeakInfo = false,
+        )
+        processor.configureSettings(
+            eqEnabled = false,
+            gainsDb = FloatArray(10),
+            autoPreamp = true,
+            crossfeedMode = HiResDspAudioProcessor.CROSSFEED_OFF,
+            carModeBypassCrossfeed = false,
+            ditherEnabled = true,
+            lossyHeadroomDb = -1.5,
         )
 
         val inputFormat = AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_FLOAT)
@@ -335,19 +337,20 @@ class HiResDspAudioProcessorTest {
     }
 
     @Test
-    fun fullScaleFloatTo16BitTpdf_clipsSafelyWithoutWrapAround() {
+    fun fullScale16BitTpdf_clipsSafelyWithoutWrapAround() {
         val processor = HiResDspAudioProcessor()
         processor.updateRouteContext(route = OutputRoute.CAR_ANDROID_AUTO)
-        processor.updateTrackContext(sourceBitDepth = 24, isLossySource = false)
+        processor.updateTrackContext(sourceBitDepth = 16, isLossySource = false)
+        processor.updateReplayGainDb(0.5)
 
-        val outputFormat = processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
+        val outputFormat = processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
         processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
         assertEquals(C.ENCODING_PCM_16BIT, outputFormat.encoding)
 
-        val input = ByteBuffer.allocateDirect(4 * 2 * 4).order(ByteOrder.nativeOrder())
+        val input = ByteBuffer.allocateDirect(4 * 2 * 2).order(ByteOrder.nativeOrder())
         repeat(4) {
-            input.putFloat(1.0f)
-            input.putFloat(-1.0f)
+            input.putShort(Short.MAX_VALUE)
+            input.putShort(Short.MIN_VALUE)
         }
         input.flip()
 

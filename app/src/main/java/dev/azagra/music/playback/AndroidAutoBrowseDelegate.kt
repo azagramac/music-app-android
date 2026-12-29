@@ -232,13 +232,18 @@ internal class AndroidAutoBrowseDelegate(
         return ArtworkContentProvider.uriForSong(song.id)
     }
 
+    private fun isProjectedCarController(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): Boolean = session.isAutomotiveController(controller) ||
+        MusicService.isAndroidAutoPackage(controller.packageName)
+
     private fun isCarBrowser(
         session: MediaSession,
         browser: MediaSession.ControllerInfo,
     ): Boolean = isAndroidAutoConnected() ||
         session.isAutoCompanionController(browser) ||
-        session.isAutomotiveController(browser) ||
-        MusicService.isAndroidAutoPackage(browser.packageName)
+        isProjectedCarController(session, browser)
 
     private fun createPlayableItem(
         song: Song,
@@ -1177,10 +1182,10 @@ internal class AndroidAutoBrowseDelegate(
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ): MediaSession.ConnectionResult {
-            val isCarController = session.isAutoCompanionController(controller) ||
-                session.isAutomotiveController(controller) ||
-                MusicService.isAndroidAutoPackage(controller.packageName)
-            val isSystemOrAuto = session.isMediaNotificationController(controller) || isCarController
+            val isProjectedCar = isProjectedCarController(session, controller)
+            val isSystemOrAuto = session.isMediaNotificationController(controller) ||
+                session.isAutoCompanionController(controller) ||
+                isProjectedCar
             if (!MusicService.isAllowedController(
                     ownPackage = appContext.packageName,
                     callerPackage = controller.packageName,
@@ -1191,7 +1196,7 @@ internal class AndroidAutoBrowseDelegate(
                 Log.w("MusicService", "Rejected unauthorized MediaSession controller: ${controller.packageName} (uid=${controller.uid})")
                 return MediaSession.ConnectionResult.reject()
             }
-            if (isCarController) {
+            if (isProjectedCar) {
                 val controllerKey = "${controller.packageName}:${controller.uid}:${controller.hashCode()}"
                 if (connectedCarControllers.add(controllerKey)) {
                     Handler(Looper.getMainLooper()).post {
@@ -1217,10 +1222,7 @@ internal class AndroidAutoBrowseDelegate(
             session: MediaSession,
             controller: MediaSession.ControllerInfo
         ) {
-            val isCarController = session.isAutoCompanionController(controller) ||
-                session.isAutomotiveController(controller) ||
-                MusicService.isAndroidAutoPackage(controller.packageName)
-            if (isCarController) {
+            if (isProjectedCarController(session, controller)) {
                 val controllerKey = "${controller.packageName}:${controller.uid}:${controller.hashCode()}"
                 if (connectedCarControllers.remove(controllerKey)) {
                     Handler(Looper.getMainLooper()).post { onApplySmartRoutingAndCarMode() }
