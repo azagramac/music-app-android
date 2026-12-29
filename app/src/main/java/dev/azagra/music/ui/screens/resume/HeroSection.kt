@@ -87,8 +87,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import coil.request.CachePolicy
-import coil.request.ImageRequest
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import dev.azagra.music.R
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.components.SongCoverImage

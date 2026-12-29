@@ -153,12 +153,20 @@ private data class OpenSourceLibraryInfo(
 
 private fun buildOpenSourceLibraries(): List<OpenSourceLibraryInfo> = listOfNotNull(
     OpenSourceLibraryInfo(
-        name = "Kotlin & Coroutines",
-        artifact = "org.jetbrains.kotlin",
-        version = "${BuildConfig.LIB_KOTLIN_VERSION} / ${BuildConfig.LIB_COROUTINES_VERSION}",
+        name = "Kotlin",
+        artifact = "org.jetbrains.kotlin:kotlin-stdlib",
+        version = BuildConfig.LIB_KOTLIN_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Code,
         url = "https://kotlinlang.org/",
+    ),
+    OpenSourceLibraryInfo(
+        name = "Kotlinx Coroutines",
+        artifact = "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+        version = BuildConfig.LIB_COROUTINES_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Sync,
+        url = "https://github.com/Kotlin/kotlinx.coroutines",
     ),
     OpenSourceLibraryInfo(
         name = "Jetpack Compose",
@@ -170,7 +178,7 @@ private fun buildOpenSourceLibraries(): List<OpenSourceLibraryInfo> = listOfNotN
     ),
     OpenSourceLibraryInfo(
         name = "Material 3 Expressive",
-        artifact = "androidx.compose.material3",
+        artifact = "androidx.compose.material3:material3",
         version = BuildConfig.LIB_MATERIAL3_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Layers,
@@ -185,12 +193,20 @@ private fun buildOpenSourceLibraries(): List<OpenSourceLibraryInfo> = listOfNotN
         url = "https://github.com/androidx/media",
     ),
     OpenSourceLibraryInfo(
-        name = "NextLib Media3 & FFmpeg",
+        name = "NextLib Media3 Extension",
         artifact = "io.github.anilbeesetti:nextlib-media3ext",
         version = BuildConfig.LIB_NEXTLIB_VERSION,
         license = "GPL-3.0",
         icon = Icons.Default.GraphicEq,
         url = "https://github.com/anilbeesetti/nextlib",
+    ),
+    OpenSourceLibraryInfo(
+        name = "FFmpeg",
+        artifact = "org.ffmpeg:ffmpeg",
+        version = BuildConfig.LIB_FFMPEG_VERSION,
+        license = "GPL-3.0",
+        icon = Icons.Default.Audiotrack,
+        url = "https://ffmpeg.org/",
     ),
     OpenSourceLibraryInfo(
         name = "AndroidX Room 3",
@@ -210,47 +226,71 @@ private fun buildOpenSourceLibraries(): List<OpenSourceLibraryInfo> = listOfNotN
     ),
     OpenSourceLibraryInfo(
         name = "Coil",
-        artifact = "io.coil-kt:coil-compose",
+        artifact = "io.coil-kt.coil3:coil-compose",
         version = BuildConfig.LIB_COIL_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Image,
         url = "https://github.com/coil-kt/coil",
     ),
     OpenSourceLibraryInfo(
-        name = "AndroidX Core & Activity",
-        artifact = "androidx.core & activity-compose",
-        version = "${BuildConfig.LIB_CORE_KTX_VERSION} / ${BuildConfig.LIB_ACTIVITY_COMPOSE_VERSION}",
+        name = "AndroidX Core KTX",
+        artifact = "androidx.core:core-ktx",
+        version = BuildConfig.LIB_CORE_KTX_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Layers,
-        url = "https://developer.android.com/jetpack/androidx",
+        url = "https://developer.android.com/jetpack/androidx/releases/core",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Activity Compose",
+        artifact = "androidx.activity:activity-compose",
+        version = BuildConfig.LIB_ACTIVITY_COMPOSE_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Widgets,
+        url = "https://developer.android.com/jetpack/androidx/releases/activity",
     ),
     OpenSourceLibraryInfo(
         name = "AndroidX Lifecycle",
-        artifact = "androidx.lifecycle",
+        artifact = "androidx.lifecycle:lifecycle-runtime-ktx",
         version = BuildConfig.LIB_LIFECYCLE_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Memory,
         url = "https://developer.android.com/topic/libraries/architecture/lifecycle",
     ),
     OpenSourceLibraryInfo(
-        name = "AndroidX AppCompat & Media",
-        artifact = "androidx.appcompat & androidx.media",
-        version = "${BuildConfig.LIB_APPCOMPAT_VERSION} / ${BuildConfig.LIB_MEDIA_VERSION}",
+        name = "AndroidX AppCompat",
+        artifact = "androidx.appcompat:appcompat",
+        version = BuildConfig.LIB_APPCOMPAT_VERSION,
         license = "Apache-2.0",
-        icon = Icons.Default.Audiotrack,
-        url = "https://developer.android.com/jetpack/androidx",
+        icon = Icons.Default.Layers,
+        url = "https://developer.android.com/jetpack/androidx/releases/appcompat",
     ),
     OpenSourceLibraryInfo(
-        name = "AndroidX Biometric & DocumentFile",
-        artifact = "androidx.biometric & documentfile",
-        version = "${BuildConfig.LIB_BIOMETRIC_VERSION} / ${BuildConfig.LIB_DOCUMENTFILE_VERSION}",
+        name = "AndroidX Media",
+        artifact = "androidx.media:media",
+        version = BuildConfig.LIB_MEDIA_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Audiotrack,
+        url = "https://developer.android.com/jetpack/androidx/releases/media",
+    ),
+    OpenSourceLibraryInfo(
+        name = "AndroidX Biometric",
+        artifact = "androidx.biometric:biometric",
+        version = BuildConfig.LIB_BIOMETRIC_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Security,
         url = "https://developer.android.com/jetpack/androidx/releases/biometric",
     ),
     OpenSourceLibraryInfo(
+        name = "AndroidX DocumentFile",
+        artifact = "androidx.documentfile:documentfile",
+        version = BuildConfig.LIB_DOCUMENTFILE_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Storage,
+        url = "https://developer.android.com/jetpack/androidx/releases/documentfile",
+    ),
+    OpenSourceLibraryInfo(
         name = "AndroidX ProfileInstaller",
-        artifact = "androidx.profileinstaller",
+        artifact = "androidx.profileinstaller:profileinstaller",
         version = BuildConfig.LIB_PROFILEINSTALLER_VERSION,
         license = "Apache-2.0",
         icon = Icons.Default.Speed,
@@ -719,7 +759,7 @@ fun AboutScreen() {
                         // GitHub & Donate Action Buttons
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
@@ -729,7 +769,6 @@ fun AboutScreen() {
                                     }
                                 },
                                 modifier = Modifier
-                                    .weight(1f)
                                     .height(44.dp)
                                     .bounceClick(),
                                 shape = CircleShape,
@@ -750,7 +789,7 @@ fun AboutScreen() {
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    softWrap = false,
                                 )
                             }
 
@@ -761,7 +800,7 @@ fun AboutScreen() {
                                     .height(44.dp)
                                     .bounceClick(),
                                 shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Favorite,
@@ -769,12 +808,11 @@ fun AboutScreen() {
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
+                                dev.azagra.music.ui.components.ResponsiveText(
                                     text = stringResource(R.string.donate_title),
-                                    style = MaterialTheme.typography.labelLarge,
+                                    targetTextSize = MaterialTheme.typography.labelLarge.fontSize,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

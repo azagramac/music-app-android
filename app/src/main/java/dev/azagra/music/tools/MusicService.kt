@@ -47,10 +47,11 @@ import dev.azagra.music.audio.ReplayGainCalculator
 import dev.azagra.music.audio.ReplayGainMode
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import coil.ImageLoader
-import coil.imageLoader
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import dev.azagra.music.R
 import dev.azagra.music.audio.BalanceEffect
 import dev.azagra.music.audio.DynamicsEffect
@@ -139,9 +140,11 @@ class MusicService : MediaLibraryService() {
     private var carModeReceiver: BroadcastReceiver? = null
     private var configChangedReceiver: BroadcastReceiver? = null
     @Volatile private var lastCarModeActive: Boolean = false
-    @Volatile private var lastAppliedPreferredDeviceId: Int = -1
+    @Volatile private var lastAppliedPreferredDeviceId: Int = Int.MIN_VALUE
     @Volatile private var lastAppliedDirectOutputEnabled: Boolean? = null
     @Volatile private var lastAppliedOffloadEnabled: Boolean? = null
+    @Volatile private var lastAppliedCustomLayoutKey: Pair<Boolean, Boolean>? = null
+    @Volatile private var lastPublishedAaBadgeKey: Pair<Long, String?>? = null
     private var autoResumeJob: Job? = null
 
     @Volatile private var currentInputFormat: Format? = null
@@ -151,6 +154,8 @@ class MusicService : MediaLibraryService() {
     @Volatile private var lastEngineFloatEnabled: Boolean = false
     @Volatile private var lastEngineDirectEnabled: Boolean = false
     @Volatile private var triedPathFallbackForActiveSong: Boolean = false
+    @Volatile private var triedSinkResetForActiveSong: Boolean = false
+    @Volatile private var consecutivePlaybackErrors: Int = 0
     @Volatile private var pendingStartPlayOnReady: Boolean = true
     @Volatile private var sleepFadeScale: Float = 1.0f
     private var lastStartedScrobbleSongId: Long? = null
@@ -221,12 +226,37 @@ class MusicService : MediaLibraryService() {
     ): TrackSelectionParameters.AudioOffloadPreferences =
         audioRoutingController.buildOffloadPreferences(directOutputEnabled, offloadEnabled)
 
-    private fun publishOutputConfiguration() = audioRoutingController.publishOutputConfiguration(
-        format = currentInputFormat,
-        trackConfig = currentAudioTrackConfig,
-        deviceInfo = currentAudioDeviceInfo,
-        directOutputActive = currentDirectOutputActive,
-    )
+    private fun publishOutputConfiguration() {
+        val intentional16Bit = primaryHiResDspProcessor.currentDecision().mode == dev.azagra.music.audio.OutputDepthMode.PCM_16_TPDF
+        audioRoutingController.publishOutputConfiguration(
+            format = currentInputFormat,
+            trackConfig = currentAudioTrackConfig,
+            deviceInfo = currentAudioDeviceInfo,
+            directOutputActive = currentDirectOutputActive,
+            sourceBitDepthHint = activeSong?.bitDepth,
+            pcmFloatModeEnabled = ::settingsManager.isInitialized && effectiveFloatOutputEnabled(),
+            intentional16BitQuantization = intentional16Bit,
+        )
+        if (isAndroidAutoConnected()) {
+            val song = activeSong
+            if (song != null && ::settingsManager.isInitialized) {
+                val pm = PlaybackManager.getInstance(applicationContext)
+                val badge = resolveAndroidAutoQualityBadge(
+                    song = song,
+                    settings = settingsManager,
+                    outputConfig = pm.outputConfiguration,
+                    detailed = true,
+                )
+                val badgeKey = song.id to badge
+                if (badgeKey != lastPublishedAaBadgeKey) {
+                    lastPublishedAaBadgeKey = badgeKey
+                    musicPlayerAdapter?.notifyStateChanged()
+                }
+            }
+        } else {
+            lastPublishedAaBadgeKey = null
+        }
+    }
 
     private fun attachPrimaryAnalyticsListener(player: ExoPlayer) {
         player.addAnalyticsListener(object : AnalyticsListener {
@@ -470,9 +500,18 @@ class MusicService : MediaLibraryService() {
         syncSmartOffloadPolicy()
     }
 
+    private fun resolveEffectivePreferredOutputDevice(isCar: Boolean = isCarUiMode()): AudioDeviceInfo? {
+        // Never override Android Auto's dynamic car projection mix (REMOTE_SUBMIX / BUS)
+        // with a local phone/Bluetooth preferred device ID.
+        if (isCar) return null
+        return findAudioDeviceById(settingsManager.preferredAudioDeviceId)
+    }
+
     fun updatePreferredAudioDevice(deviceId: Int) {
-        val device = findAudioDeviceById(deviceId)
-        lastAppliedPreferredDeviceId = deviceId
+        val isCar = isCarUiMode()
+        val effectiveId = if (isCar) -1 else deviceId
+        val device = if (isCar) null else findAudioDeviceById(deviceId)
+        lastAppliedPreferredDeviceId = effectiveId
         primaryRenderersFactory?.setPreferredOutputDevice(device)
         secondaryRenderersFactory?.setPreferredOutputDevice(device)
         applySmartRoutingAndCarMode()
@@ -486,18 +525,20 @@ class MusicService : MediaLibraryService() {
         applyNothingGlyphSettings()
         bluetoothAudioInspector?.refresh()
 
-        if (settingsManager.isSmartOutputRoutingEnabled) {
-            val preferredId = settingsManager.preferredAudioDeviceId
-            if (preferredId != lastAppliedPreferredDeviceId) {
-                lastAppliedPreferredDeviceId = preferredId
-                val preferredDevice = findAudioDeviceById(preferredId)
+        if (settingsManager.isSmartOutputRoutingEnabled || isCar) {
+            val effectivePreferredId = if (isCar) -1 else settingsManager.preferredAudioDeviceId
+            if (effectivePreferredId != lastAppliedPreferredDeviceId) {
+                lastAppliedPreferredDeviceId = effectivePreferredId
+                val preferredDevice = if (isCar) null else findAudioDeviceById(effectivePreferredId)
                 primaryRenderersFactory?.setPreferredOutputDevice(preferredDevice)
                 secondaryRenderersFactory?.setPreferredOutputDevice(preferredDevice)
             }
-            val directEnabled = settingsManager.isExclusiveModeEnabled
-            val offloadEnabled = settingsManager.isOffloadEnabled
-            if (lastAppliedDirectOutputEnabled != directEnabled || lastAppliedOffloadEnabled != offloadEnabled) {
-                applyDirectOutputSetting(directEnabled)
+            if (settingsManager.isSmartOutputRoutingEnabled) {
+                val directEnabled = settingsManager.isExclusiveModeEnabled
+                val offloadEnabled = settingsManager.isOffloadEnabled
+                if (lastAppliedDirectOutputEnabled != directEnabled || lastAppliedOffloadEnabled != offloadEnabled) {
+                    applyDirectOutputSetting(directEnabled)
+                }
             }
         }
         val bypassChanged = syncHiResProcessorsFromSettings(isCar)
@@ -547,8 +588,11 @@ class MusicService : MediaLibraryService() {
                 if (exoPlayer !== player) return
                 when (playbackState) {
                     Player.STATE_READY -> {
-                        if (!isPlayerPrepared) {
+                        if (isPlayerPrepared) {
+                            musicPlayerAdapter?.notifyStateChanged()
+                        } else {
                             isPlayerPrepared = true
+                            consecutivePlaybackErrors = 0
                             val pm = PlaybackManager.getInstance(applicationContext)
                             val sessionId = player.audioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 } ?: 0
                             if (sessionId != 0) {
@@ -612,6 +656,8 @@ class MusicService : MediaLibraryService() {
                     ?: return
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                triedSinkResetForActiveSong = false
+                publishOutputConfiguration()
                 player.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
@@ -647,16 +693,20 @@ class MusicService : MediaLibraryService() {
                             startCrossfadeMonitor()
                         }
                     }
-                    Player.DISCONTINUITY_REASON_SEEK -> {
+                    Player.DISCONTINUITY_REASON_SEEK,
+                    Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT -> {
                         scrobbleTracker.onSeek(player.isPlaying)
+                        updatePlaybackState()
                         startCrossfadeMonitor()
                     }
+                    else -> Unit
                 }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (exoPlayer !== player) return
                 scrobbleTracker.onPlaybackStateChanged(isPlaying)
+                musicPlayerAdapter?.notifyStateChanged()
                 if (isPlaying) {
                     startCrossfadeMonitor()
                     startWidgetUpdateTimer()
@@ -686,8 +736,22 @@ class MusicService : MediaLibraryService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 if (exoPlayer !== player) return
-                Log.e("MusicService", "ExoPlayer error: ${error.errorCodeName}", error)
                 val song = activeSong
+                Log.e(
+                    "MusicService",
+                    "ExoPlayer error: ${error.errorCodeName} (${error.message}) " +
+                        "song='${song?.title}' format='${song?.format}' uri='${song?.uri}' cause=${error.cause?.javaClass?.simpleName}: ${error.cause?.message}",
+                    error,
+                )
+                val isAudioSinkError = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+                if (isAudioSinkError && song != null && !triedSinkResetForActiveSong) {
+                    triedSinkResetForActiveSong = true
+                    isPlayerPrepared = false
+                    primaryRenderersFactory?.clearDirectOutputMixerAttributes()
+                    restorePlayback(song, currentPosition().toLong().coerceAtLeast(0L), andPlay = pendingStartPlayOnReady)
+                    return
+                }
                 if (song != null && !triedPathFallbackForActiveSong && song.path.isNotBlank() && File(song.path).let { it.exists() && it.canRead() }) {
                     triedPathFallbackForActiveSong = true
                     isPlayerPrepared = false
@@ -696,6 +760,14 @@ class MusicService : MediaLibraryService() {
                     return
                 }
                 isPlayerPrepared = false
+                consecutivePlaybackErrors++
+                if (consecutivePlaybackErrors >= MAX_CONSECUTIVE_PLAYBACK_ERRORS) {
+                    Log.w("MusicService", "Stopping auto-skip after $consecutivePlaybackErrors consecutive playback errors")
+                    consecutivePlaybackErrors = 0
+                    PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
+                    updatePlaybackState()
+                    return
+                }
                 PlaybackManager.getInstance(applicationContext).playNextFromService(true)
             }
         })
@@ -779,11 +851,12 @@ class MusicService : MediaLibraryService() {
         val directEnabled = effectiveDirectOutputEnabled()
         val offloadEnabled = effectiveOffloadEnabled()
         val skipSilence = settingsManager.isSkipSilenceEnabled
-        syncHiResProcessorsFromSettings()
+        val isCar = isCarUiMode()
+        syncHiResProcessorsFromSettings(isCar)
         val balanceProc = if (isSecondary) secondaryBalanceProcessor else primaryBalanceProcessor
         val dspProc = if (isSecondary) secondaryHiResDspProcessor else primaryHiResDspProcessor
         balanceProc.setBalance(PlaybackManager.getInstance(applicationContext).balance)
-        val preferredDevice = findAudioDeviceById(settingsManager.preferredAudioDeviceId)
+        val preferredDevice = resolveEffectivePreferredOutputDevice(isCar)
 
         val factory = MusicRenderersFactory(
             context = applicationContext,
@@ -835,7 +908,7 @@ class MusicService : MediaLibraryService() {
             primaryTrackSelector = trackSelector
             lastEngineFloatEnabled = floatEnabled
             lastEngineDirectEnabled = directEnabled
-            lastAppliedPreferredDeviceId = settingsManager.preferredAudioDeviceId
+            lastAppliedPreferredDeviceId = if (isCar) -1 else settingsManager.preferredAudioDeviceId
             lastAppliedDirectOutputEnabled = directEnabled
             lastAppliedOffloadEnabled = offloadEnabled
         }
@@ -1055,6 +1128,7 @@ class MusicService : MediaLibraryService() {
         const val ACTION_DISMISS = "dev.azagra.music.ACTION_DISMISS"
         const val ACTION_UPDATE_WIDGET = "dev.azagra.music.ACTION_UPDATE_WIDGET"
         const val PAUSE_TIMEOUT_MS = 5 * 60 * 1000L
+        private const val MAX_CONSECUTIVE_PLAYBACK_ERRORS = 5
 
         internal val ANDROID_AUTO_ROOT_TAB_IDS = listOf("recents", "all_songs", "library", "playlists")
         internal val REQUIRED_ANDROID_AUTO_LIBRARY_COMMAND_CODES = intArrayOf(
@@ -1154,6 +1228,66 @@ class MusicService : MediaLibraryService() {
             }
         }
 
+        internal fun resolveAndroidAutoQualityBadge(
+            song: Song,
+            settings: SettingsManager? = null,
+            outputConfig: dev.azagra.music.audio.OutputConfiguration? = null,
+            detailed: Boolean,
+        ): String? = resolveAndroidAutoQualityBadgeFromSpecs(
+            cachedIsHiRes = song.isHiRes,
+            cachedIsHiFi = song.isHiFi,
+            format = song.format,
+            path = song.path,
+            sampleRate = song.sampleRate,
+            bitDepth = song.bitDepth,
+            bitrate = song.bitrate,
+            criterion = settings?.let { dev.azagra.music.audio.HiResCriterion.fromId(it.hiResCriterion) }
+                ?: dev.azagra.music.audio.HiResCriterion.STRICT,
+            outputConfig = outputConfig,
+            detailed = detailed,
+        )
+
+        internal fun resolveAndroidAutoQualityBadgeFromSpecs(
+            cachedIsHiRes: Boolean,
+            cachedIsHiFi: Boolean,
+            format: String,
+            path: String,
+            sampleRate: Int?,
+            bitDepth: Int?,
+            bitrate: Int?,
+            criterion: dev.azagra.music.audio.HiResCriterion = dev.azagra.music.audio.HiResCriterion.STRICT,
+            outputConfig: dev.azagra.music.audio.OutputConfiguration? = null,
+            detailed: Boolean,
+        ): String? {
+            val rawFormat = format.trim().ifEmpty {
+                path.substringAfterLast('.', "")
+            }
+            val cleanFormat = rawFormat.trim().uppercase()
+            val ext = path.substringAfterLast('.', "").ifBlank { null }
+            val effectiveSampleRate = outputConfig?.source?.sampleRateHz ?: sampleRate
+            val effectiveBitDepth = outputConfig?.source?.bitDepth ?: bitDepth
+            val effectiveBitrate = outputConfig?.source?.averageBitrateBps ?: bitrate
+            val tier = dev.azagra.music.audio.AudioQualityTier.classify(
+                format = cleanFormat,
+                sampleRate = effectiveSampleRate,
+                bitDepth = effectiveBitDepth,
+                bitrate = effectiveBitrate,
+                isLossless = null,
+                extension = ext,
+                criterion = criterion,
+            )
+            val isHiRes = cachedIsHiRes || tier == dev.azagra.music.audio.AudioQualityTier.HI_RES
+            val isHiFi = cachedIsHiFi || tier.isLosslessTier
+            return formatAndroidAutoQualityBadge(
+                isHiRes = isHiRes,
+                isHiFi = isHiFi,
+                format = cleanFormat,
+                bitDepth = effectiveBitDepth,
+                sampleRate = effectiveSampleRate,
+                detailed = detailed,
+            )
+        }
+
         internal fun formatAndroidAutoQualityBadge(
             isHiRes: Boolean,
             isHiFi: Boolean,
@@ -1231,6 +1365,7 @@ class MusicService : MediaLibraryService() {
                     Player.COMMAND_CHANGE_MEDIA_ITEMS,
                     Player.COMMAND_SET_SHUFFLE_MODE,
                     Player.COMMAND_SET_REPEAT_MODE,
+                    Player.COMMAND_SET_SPEED_AND_PITCH,
                 )
                 .build()
         }
@@ -1353,6 +1488,22 @@ class MusicService : MediaLibraryService() {
                 // when no car UI mode or active car session is present.
                 if (isWiredOrUsbAdded && !audioRoutingController.isSystemUiModeCar() && connectedCarControllers.isEmpty()) {
                     Log.d("MusicService", "Wired/USB audio added without active car session")
+                }
+                // When Smart Output Routing is enabled and a new external output sink (Bluetooth A2DP/BLE,
+                // USB DAC, or Wired Headphones) connects, clear any previously pinned local device ID
+                // (e.g. built-in speaker selected in AudioOutputSelectorSheet) so Android routes naturally.
+                val prefId = settingsManager.preferredAudioDeviceId
+                val hasExternalSinkAdded = addedDevices?.any {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                        it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                        it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                } == true
+                if (settingsManager.isSmartOutputRoutingEnabled && prefId >= 0 && hasExternalSinkAdded && addedDevices.none { it.id == prefId }) {
+                    PlaybackManager.getInstance(this@MusicService).updatePreferredAudioDeviceId(-1)
                 }
                 applySmartRoutingAndCarMode()
                 updateWidget()
@@ -1845,7 +1996,10 @@ class MusicService : MediaLibraryService() {
                 this, 0, sessionIntent, PendingIntent.FLAG_IMMUTABLE
             )
             val adapter = musicPlayerAdapter ?: return
+            val pm = PlaybackManager.getInstance(this)
+            val initialKey = pm.isShuffle to (pm.currentSong?.isFavorite == true)
             val initialLayout = buildCustomLayout()
+            lastAppliedCustomLayoutKey = initialKey
             val newSession = MediaLibrarySession.Builder(this, adapter, librarySessionCallback)
                 .setSessionActivity(sessionPendingIntent)
                 .setCustomLayout(initialLayout)
@@ -1970,6 +2124,7 @@ class MusicService : MediaLibraryService() {
 
         releaseSecondaryPlayer()
         triedPathFallbackForActiveSong = false
+        triedSinkResetForActiveSong = false
         pendingStartPlayOnReady = true
         isPlayerPrepared = false
 
@@ -2303,6 +2458,7 @@ class MusicService : MediaLibraryService() {
                 playbackManager.isTransitioning = false
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                triedSinkResetForActiveSong = false
                 exoPlayer?.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
@@ -2349,17 +2505,7 @@ class MusicService : MediaLibraryService() {
             .build()
 
         val result = loader.execute(request)
-        var bitmap = (result as? SuccessResult)?.drawable?.let {
-            val bmp = createBitmap(
-                it.intrinsicWidth.coerceAtLeast(1),
-                it.intrinsicHeight.coerceAtLeast(1),
-                android.graphics.Bitmap.Config.ARGB_8888
-            )
-            val canvas = android.graphics.Canvas(bmp)
-            it.setBounds(0, 0, canvas.width, canvas.height)
-            it.draw(canvas)
-            bmp
-        }
+        var bitmap = (result as? SuccessResult)?.image?.toBitmap()
 
         val scheme = song.uri.scheme?.lowercase()
         if (bitmap == null && scheme != "http" && scheme != "https" && scheme != "rtsp") {
@@ -2505,6 +2651,31 @@ class MusicService : MediaLibraryService() {
         (isPlayerPrepared && exoPlayer?.isPlaying == true) || (isSecondaryPrepared && secondaryPlayer?.isPlaying == true)
     } catch (_: Throwable) { false }
 
+    fun playWhenReadyState(): Boolean = try {
+        when {
+            isPlayerPrepared -> exoPlayer?.playWhenReady == true || exoPlayer?.isPlaying == true
+            isSecondaryPrepared -> secondaryPlayer?.playWhenReady == true || secondaryPlayer?.isPlaying == true
+            exoPlayer != null -> pendingStartPlayOnReady
+            else -> false
+        }
+    } catch (_: Throwable) { false }
+
+    fun sessionPlaybackState(hasSong: Boolean): Int = try {
+        val player = exoPlayer
+        when {
+            !hasSong -> Player.STATE_IDLE
+            player != null && isPlayerPrepared && player.playbackState == Player.STATE_ENDED -> Player.STATE_ENDED
+            else -> Player.STATE_READY
+        }
+    } catch (_: Throwable) { if (hasSong) Player.STATE_READY else Player.STATE_IDLE }
+
+    fun effectivePlaybackParameters(): PlaybackParameters = try {
+        exoPlayer?.playbackParameters ?: run {
+            val pm = PlaybackManager.getInstance(applicationContext)
+            PlaybackParameters(pm.playbackSpeed, pm.playbackPitch)
+        }
+    } catch (_: Throwable) { PlaybackParameters.DEFAULT }
+
     fun currentPosition(): Int = try {
         if (isPlayerPrepared) exoPlayer?.currentPosition?.coerceAtLeast(0L)?.toInt() ?: 0 else 0
     } catch (_: Throwable) { 0 }
@@ -2538,14 +2709,29 @@ class MusicService : MediaLibraryService() {
             val params = PlaybackParameters(speed, pitch)
             exoPlayer?.playbackParameters = params
             secondaryPlayer?.playbackParameters = params
+            updatePlaybackState()
         } catch (e: Throwable) {
             e.printStackTrace()
         }
     }
 
     fun seekTo(pos: Int) {
-        if (!isPlayerPrepared) return
-        exoPlayer?.seekTo(pos.toLong().coerceAtLeast(0L))
+        val safePos = pos.toLong().coerceAtLeast(0L)
+        if (!isPlayerPrepared) {
+            val pm = PlaybackManager.getInstance(applicationContext)
+            val song = activeSong ?: pm.currentSong
+            if (song != null && exoPlayer == null) {
+                restorePlayback(song, safePos, andPlay = pm.isPlaying)
+                updatePlaybackState()
+                updateWidget()
+            }
+            return
+        }
+        val durationMs = duration().toLong()
+        val clampedPos = if (durationMs > 0L) safePos.coerceAtMost(durationMs) else safePos
+        exoPlayer?.seekTo(clampedPos)
+        scrobbleTracker.onSeek(playWhenReadyState())
+        startCrossfadeMonitor()
         updatePlaybackState()
         updateWidget()
     }
@@ -2829,24 +3015,31 @@ class MusicService : MediaLibraryService() {
     private fun bitmapToSafeByteArray(bitmap: Bitmap?): ByteArray? =
         notificationController.bitmapToSafeByteArray(bitmap)
 
+    private fun syncCustomLayoutIfNeeded(force: Boolean = false) {
+        val session = mediaSession ?: return
+        val pm = PlaybackManager.getInstance(this)
+        val currentKey = pm.isShuffle to (pm.currentSong?.isFavorite == true)
+        if (!force && currentKey == lastAppliedCustomLayoutKey) return
+        lastAppliedCustomLayoutKey = currentKey
+        val customLayout = buildCustomLayout()
+        session.setCustomLayout(customLayout)
+        session.setMediaButtonPreferences(customLayout)
+    }
+
     private fun updateMetadata(song: Song, art: android.graphics.Bitmap? = null) {
         ensureMediaSession()
         art?.let {
             musicPlayerAdapter?.currentArtworkData = bitmapToSafeByteArray(it)
         }
         musicPlayerAdapter?.notifyStateChanged()
-        val customLayout = buildCustomLayout()
-        mediaSession?.setCustomLayout(customLayout)
-        mediaSession?.setMediaButtonPreferences(customLayout)
+        syncCustomLayoutIfNeeded()
         broadcastMediaMetadata(song, isPlaying())
     }
 
     private fun updatePlaybackState() {
         ensureMediaSession()
         musicPlayerAdapter?.notifyStateChanged()
-        val customLayout = buildCustomLayout()
-        mediaSession?.setCustomLayout(customLayout)
-        mediaSession?.setMediaButtonPreferences(customLayout)
+        syncCustomLayoutIfNeeded()
         currentSong()?.let { broadcastMediaMetadata(it, isPlaying()) }
     }
 
@@ -2937,6 +3130,8 @@ class MusicService : MediaLibraryService() {
             it.release()
         }
         mediaSession = null
+        lastAppliedCustomLayoutKey = null
+        lastPublishedAaBadgeKey = null
         musicPlayerAdapter?.release()
         musicPlayerAdapter = null
         serviceScope.cancel()

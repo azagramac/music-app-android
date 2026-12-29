@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import android.media.audiofx.Visualizer
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -509,8 +510,9 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     val uiState: StateFlow<PlaybackUiState> by lazy {
+        val initialState = Snapshot.withoutReadObservation { buildUiState() }
         snapshotFlow { buildUiState() }
-            .stateIn(managerScope, SharingStarted.Eagerly, buildUiState())
+            .stateIn(managerScope, SharingStarted.Eagerly, initialState)
     }
     var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
     var currentVolumePercent by mutableFloatStateOf(0f)
@@ -607,10 +609,12 @@ class PlaybackManager private constructor(private val context: Context) {
 
         fun getInstance(context: Context): PlaybackManager {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: PlaybackManager(context.applicationContext).also { 
-                    INSTANCE = it
-                    it.bindService()
-                    it.initAudioOutputMonitoring()
+                INSTANCE ?: Snapshot.withoutReadObservation {
+                    PlaybackManager(context.applicationContext).also {
+                        INSTANCE = it
+                        it.bindService()
+                        it.initAudioOutputMonitoring()
+                    }
                 }
             }
         }
@@ -629,31 +633,31 @@ class PlaybackManager private constructor(private val context: Context) {
     private fun updateAudioOutput() {
         musicService?.onAudioOutputDeviceChanged()
         val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-        var bestDevice: AudioDeviceInfo? = null
-        
-        // Priority: Bluetooth > Wired > Speaker
-        for (device in devices) {
-            when (device.type) {
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> {
-                    bestDevice = device
-                    break 
-                }
-                AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET -> {
-                    if (bestDevice == null || (bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && bestDevice.type != AudioDeviceInfo.TYPE_BLUETOOTH_SCO)) {
-                        bestDevice = device
-                    }
-                }
-                else -> Unit
-            }
+        // Priority: Bluetooth A2DP/BLE > Wired/USB > Bluetooth SCO > Speaker
+        val bestDevice: AudioDeviceInfo? = devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+        } ?: devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_USB_DEVICE
+        } ?: devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         }
-        
+
         if (bestDevice != null) {
-            currentOutputName = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+            val isBt = bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                bestDevice.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                bestDevice.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+            currentOutputName = if (isBt) {
                 context.getString(R.string.output_bluetooth)
             } else {
                 context.getString(R.string.output_headphones)
             }
-            currentOutputIcon = if (bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || bestDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
+            currentOutputIcon = if (isBt) {
                 Icons.Default.Bluetooth
             } else {
                 Icons.Default.Headphones
@@ -1118,14 +1122,14 @@ class PlaybackManager private constructor(private val context: Context) {
         val prev = getPreviousSong()
         managerScope.launch(Dispatchers.IO) {
             runSafeUnit("PlaybackManager", "preloadSurroundingArtwork") {
-                val imageLoader = coil.Coil.imageLoader(context)
+                val imageLoader = coil3.SingletonImageLoader.get(context)
                 val displayWidth = context.resources.displayMetrics.widthPixels
                 listOfNotNull(next, prev).distinctBy { it.id }.forEach { s ->
                     val model = s.coverUrl ?: s.uri
-                    val request = coil.request.ImageRequest.Builder(context)
+                    val request = coil3.request.ImageRequest.Builder(context)
                         .data(model)
                         .size(displayWidth)
-                        .precision(coil.size.Precision.INEXACT)
+                        .precision(coil3.size.Precision.INEXACT)
                         .build()
                     imageLoader.enqueue(request)
                 }
@@ -1918,6 +1922,7 @@ class PlaybackManager private constructor(private val context: Context) {
     fun getAvailableAudioOutputDevices(): List<AudioDeviceOption> {
         val devices = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }
             .getOrNull() ?: return emptyList()
+        val hasA2dp = devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
         return devices
             .filter { dev ->
                 dev.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ||
@@ -1926,12 +1931,15 @@ class PlaybackManager private constructor(private val context: Context) {
                     dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     dev.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
                     dev.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                    dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                    // Avoid exposing duplicate narrowband BLE conversational headset profile when A2DP is active
+                    (dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET && !hasA2dp)
             }
             .map { dev ->
                 val typeLabel = when (dev.type) {
                     AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"
                     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth Hi-Res / A2DP"
+                    AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Bluetooth LE Audio"
                     AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired Jack / Adapter"
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone Speaker"
                     else -> "Audio Output"

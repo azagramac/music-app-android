@@ -1,0 +1,5 @@
+v2.4.2 — Transparencia de audio, Android Auto y estabilidad
+• Restaurada la transparencia 32-bit float en Bluetooth y Android Auto alineada con v2.3.0
+• Liberación de bloqueos USB bit-perfect al cambiar formato (FLAC→MP3) y protección ante saltos
+• Arreglado arranque en frío, aviso falso de 32-bit float y barra/badges de Android Auto
+• Coil 3.7.0, licencias separadas en Acerca de, ajustes sin duplicados y botón Apoyar corregido

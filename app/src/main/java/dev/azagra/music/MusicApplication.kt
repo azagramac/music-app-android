@@ -4,18 +4,23 @@ import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.os.Bundle
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.disk.DiskCache
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
 import dev.azagra.music.core.AppContainer
 import dev.azagra.music.core.PowerPolicy
+import dev.azagra.music.library.AudioThumbnailFetcher
 import dev.azagra.music.library.LibraryCache
 import dev.azagra.music.providers.SharedHttpClient
-import dev.azagra.music.library.AudioThumbnailFetcher
 import dev.azagra.music.tools.ArtworkContentProvider
 import dev.azagra.music.widget.WidgetProgressRenderer
+import okio.Path.Companion.toOkioPath
 
-class MusicApplication : Application(), ImageLoaderFactory {
+class MusicApplication : Application(), SingletonImageLoader.Factory {
     val appContainer: AppContainer by lazy { AppContainer(this) }
     private var startedActivityCount = 0
 
@@ -50,21 +55,21 @@ class MusicApplication : Application(), ImageLoaderFactory {
         }
     }
 
-    override fun newImageLoader(): ImageLoader {
-        return ImageLoader.Builder(this)
-            .okHttpClient { SharedHttpClient.client }
+    override fun newImageLoader(context: PlatformContext): ImageLoader {
+        return ImageLoader.Builder(context)
             .components {
+                add(OkHttpNetworkFetcherFactory(callFactory = { SharedHttpClient.client }))
                 add(AudioThumbnailFetcher.Factory(this@MusicApplication))
             }
             .memoryCache {
-                coil.memory.MemoryCache.Builder(this)
-                    .maxSizePercent(0.25)
+                MemoryCache.Builder()
+                    .maxSizePercent(context, 0.25)
                     .build()
             }
             .crossfade(true)
             .diskCache {
                 DiskCache.Builder()
-                    .directory(cacheDir.resolve("coil_cache"))
+                    .directory(cacheDir.resolve("coil_cache").toOkioPath())
                     .maxSizeBytes(64L * 1024 * 1024)
                     .build()
             }

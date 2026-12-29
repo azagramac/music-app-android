@@ -89,7 +89,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.size.Precision
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.utils.fastSmoothScrollToItem
 import androidx.compose.ui.draw.blur
@@ -161,7 +164,7 @@ fun AppBlurBackdrop(
                     .alpha(if (isDarkTheme) 0.35f else if (isSheet) 0.60f else 0.45f)
             ) {
                 val req = remember(currentSong.id, currentSong.coverUrl) {
-                    coil.request.ImageRequest.Builder(context)
+                    ImageRequest.Builder(context)
                         .data(currentSong.coverUrl ?: currentSong.albumArtUri ?: currentSong.uri)
                         .crossfade(true)
                         .build()
@@ -1699,12 +1702,12 @@ fun SongCoverImage(
     }
 
     val imageRequest = remember(coverUrl, context) {
-        if (coverUrl is coil.request.ImageRequest) {
+        if (coverUrl is ImageRequest) {
             coverUrl
         } else {
-            coil.request.ImageRequest.Builder(context)
+            ImageRequest.Builder(context)
                 .data(coverUrl)
-                .precision(coil.size.Precision.INEXACT)
+                .precision(Precision.INEXACT)
                 .build()
         }
     }

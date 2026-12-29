@@ -77,7 +77,10 @@ internal class AudioRoutingController(
                 it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
         } ?: devices.firstOrNull {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+        } ?: devices.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         } ?: devices.firstOrNull()
     }
 
@@ -94,17 +97,26 @@ internal class AudioRoutingController(
         trackConfig: AudioSink.AudioTrackConfig?,
         deviceInfo: AudioDeviceInfo?,
         directOutputActive: Boolean,
+        sourceBitDepthHint: Int? = null,
+        pcmFloatModeEnabled: Boolean = false,
+        intentional16BitQuantization: Boolean = false,
     ) {
         val effectiveDevice = deviceInfo ?: resolveFallbackOutputDeviceInfo()
         val config = if (format != null && trackConfig != null && effectiveDevice != null) {
-            val source = format.toModel()
+            val source = format.toModel(fallbackBitDepth = sourceBitDepthHint)
             val transcoding = OutputConfigurationUtils.buildOutputTranscoding(
                 audioTrackConfig = trackConfig,
                 format = format,
                 directOutputActive = directOutputActive,
             )
             val device = effectiveDevice.toModel()
-            OutputConfigurationUtils.classifyNullable(source, transcoding, device)
+            OutputConfigurationUtils.classifyNullable(
+                source = source,
+                transcoding = transcoding,
+                device = device,
+                pcmFloatModeEnabled = pcmFloatModeEnabled,
+                intentional16BitQuantization = intentional16BitQuantization,
+            )
         } else null
         PlaybackManager.getInstance(appContext).updateOutputConfiguration(config)
     }
@@ -150,7 +162,10 @@ internal class AudioRoutingController(
         } ?: emptyArray()
         for (device in devices) {
             when (device.type) {
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO ->
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO ->
                     return R.drawable.ic_bluetooth
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET ->
                     return R.drawable.ic_headphones
@@ -166,7 +181,10 @@ internal class AudioRoutingController(
         } ?: emptyArray()
         for (device in devices) {
             when (device.type) {
-                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO ->
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO ->
                     return appContext.getString(R.string.output_bluetooth)
                 AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET ->
                     return appContext.getString(R.string.output_headphones)

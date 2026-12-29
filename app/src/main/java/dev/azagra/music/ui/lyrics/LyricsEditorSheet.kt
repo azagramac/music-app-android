@@ -42,7 +42,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import android.view.WindowManager
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import dev.azagra.music.tools.SettingsManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight

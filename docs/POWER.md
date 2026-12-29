@@ -1,6 +1,6 @@
 # Power, CPU & Memory Optimization Protocol (`dev.azagra.music`)
 
-This document defines the reproducible measurement protocol, baseline audit, before/after comparison tables, and 120 Hz UI latency benchmarks for **Music** (`v2.4.1`, Media3 `1.11.1`, `minSdk = 33`).
+This document defines the reproducible measurement protocol, baseline audit, before/after comparison tables, and 120 Hz UI latency benchmarks for **Music** (`v2.4.2`, Media3 `1.11.1`, `minSdk = 33`).
 
 **Primary test device**: Nothing Phone 2 (NothingOS 4.1) — FLAC/ALAC library over Bluetooth (Nothing Ear (3) LDAC), USB DAC, and Android Auto.
 
@@ -123,7 +123,7 @@ All observations below were verified directly against the current repository (`M
 
 ---
 
-## 6. 120 Hz Hardware-Accelerated UI Latency Benchmark (`v2.4.0`)
+## 6. 120 Hz Hardware-Accelerated UI Latency Benchmark (`v2.4.0`–`v2.4.2`)
 
 Verified on **Nothing Phone 2 (`A065` / `PongEEA`, Android 16, NothingOS)** at locked **120.00001 Hz** (`mActiveModeId=1`, `vsync=8.33 ms`, `presentationDeadline=13.33 ms`) running an R8-minified `fullRelease` build pre-compiled with ART AOT (`adb shell cmd package compile -m speed -f`):
 
@@ -152,3 +152,15 @@ adb shell dumpsys gfxinfo dev.azagra.music framestats
 - **RenderThread CPU (`IssueDrawCommands → SwapBuffers`)**: `p50 = 2.24–2.25 ms` · `p90 = 3.31–3.46 ms` · `p95 = 3.67–3.74 ms` · `max = 7.50 ms` (**100% < 8 ms**)
 - **Combined CPU + RenderThread (`HandleInput → SwapBuffers`)**: `p50 = 3.58–3.83 ms` · `p90 = 4.70–4.83 ms` · `p95 = 6.10–7.52 ms`
 - **GPU + Queue (`SwapBuffers → FrameCompleted`)**: `p50 = 3.35–3.44 ms` · `p90 = 4.71–4.85 ms` · `p95 = 4.95–5.03 ms` · `max = 5.66 ms` (**100% < 6 ms**)
+
+### Post-Fix Real-World Validation (`v2.4.2-testing`, Android Auto + Cold Start)
+
+Verified on the same **Nothing Phone 2 (`A065`, Android 16)** across a live **Android Auto** in-car session (`REMOTE_SUBMIX`, `com.google.android.projection.gearhead`) and fresh cold start:
+
+| Metric | Observed Result |
+|---|---|
+| **Cold Start (`am force-stop` → `am start -W`)** | **`209 ms`** `TotalTime` (`211 ms` `WaitTime`, first tap reliable, `0` crashes/ANRs) |
+| **Audio Transport (`logcat`)** | `AUDIO_FORMAT_PCM_FLOAT` (`encoding=4` / `0x5`) at `96 kHz` & `44.1 kHz`; `Delayed writes: 0`; `0` `PlaybackException` |
+| **CPU Usage (`top`)** | **`0.0 %`** idle · `7.6 %` of 1 core during active playback (`< 1 %` total device CPU) |
+| **Memory (`dumpsys meminfo`)** | `111.5 MB PSS` (idle/playback) · `141.5 MB PSS` (post-Android Auto session) |
+| **Cumulative 120 Hz `gfxinfo` (49,406 frames)** | **`238` janky (`0.48 %`)** · `P50 = 8 ms` · `P90 = 11 ms` · `GPU P50 = 4 ms` · `GPU P99 = 8 ms` |

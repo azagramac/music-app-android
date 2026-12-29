@@ -215,6 +215,72 @@ class OutputConfigurationUtilsTest {
     }
 
     @Test
+    fun classifyDoesNotEmitFalsePcmFloatWarningWhenAlreadyEnabledOrOn16BitRoute() {
+        val source = OutputConfiguration.Source(
+            mimeType = "audio/flac",
+            encoding = OutputConfiguration.Encoding.FLAC,
+            compression = OutputConfiguration.Compression.LOSSLESS,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            peakBitrateBps = null,
+            averageBitrateBps = 2_800_000,
+            bitDepth = 24,
+        )
+        val pcm16Transcoding = OutputConfiguration.Transcoding(
+            outputMode = OutputConfiguration.Transcoding.OutputMode.PCM,
+            encoding = OutputConfiguration.Encoding.PCM_16_BIT,
+            sampleRateHz = 96000,
+            channelCount = 2,
+            bitrateBps = null,
+            bitDepth = 16,
+        )
+
+        // 1. User already has 32-bit float PCM enabled (e.g. TPDF 16-bit output stage or HAL fallback) -> no false warning
+        val floatEnabledResult = OutputConfigurationUtils.classify(
+            source = source,
+            transcoding = pcm16Transcoding,
+            device = dacDevice,
+            pcmFloatModeEnabled = true,
+        )
+        assertFalse(OutputConfiguration.Verdict.Issue.PCM_FLOAT_MODE_DISABLED in floatEnabledResult.verdict.potentialIssues)
+
+        // 2. Intentional 16-bit route (Android Auto / 16-bit Bluetooth TPDF) -> no false warning
+        val intentional16BitResult = OutputConfigurationUtils.classify(
+            source = source,
+            transcoding = pcm16Transcoding,
+            device = dacDevice,
+            pcmFloatModeEnabled = false,
+            intentional16BitQuantization = true,
+        )
+        assertFalse(OutputConfiguration.Verdict.Issue.PCM_FLOAT_MODE_DISABLED in intentional16BitResult.verdict.potentialIssues)
+
+        // 3. Hardware device only supports 16-bit PCM -> no false warning asking to enable 32-bit float
+        val pcm16OnlySpeaker = OutputConfiguration.Device(
+            name = "16-bit Speaker",
+            type = OutputConfiguration.Device.Type.BUILTIN,
+            sampleRatesHz = setOf(48000),
+            channelCounts = setOf(2),
+            encodings = setOf(OutputConfiguration.Encoding.PCM_16_BIT),
+        )
+        val hardwareLimitedResult = OutputConfigurationUtils.classify(
+            source = source,
+            transcoding = pcm16Transcoding,
+            device = pcm16OnlySpeaker,
+            pcmFloatModeEnabled = false,
+        )
+        assertFalse(OutputConfiguration.Verdict.Issue.PCM_FLOAT_MODE_DISABLED in hardwareLimitedResult.verdict.potentialIssues)
+
+        // 4. 32-bit float disabled on a float/24-bit capable DAC -> genuine warning
+        val genuinelyDisabledResult = OutputConfigurationUtils.classify(
+            source = source,
+            transcoding = pcm16Transcoding,
+            device = dacDevice,
+            pcmFloatModeEnabled = false,
+        )
+        assertTrue(OutputConfiguration.Verdict.Issue.PCM_FLOAT_MODE_DISABLED in genuinelyDisabledResult.verdict.potentialIssues)
+    }
+
+    @Test
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     fun media3DirectOutputReflectionFieldsExist() {
         val audioOutputField = androidx.media3.exoplayer.audio.DefaultAudioSink::class.java

@@ -96,7 +96,7 @@ class HiResDspEquivalenceTest {
             isLossy = false,
         )
 
-        // PCM_24BIT -> PCM_16BIT with TPDF dither (Android Auto)
+        // PCM_24BIT -> PCM_24BIT preserved without premature 16-bit truncation (Android Auto)
         verifyEquivalence(
             sampleRate = 44_100,
             channels = 2,

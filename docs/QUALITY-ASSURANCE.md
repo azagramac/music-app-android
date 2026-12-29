@@ -11,13 +11,13 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.4.1`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.4.2`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 
 ## 2. Automated Unit Test Suites (`app/src/test/`)
 
-Run all **137 pure-JVM unit tests** across **26 test suites** locally or in CI:
+Run all **139 pure-JVM unit tests** across **26 test suites** locally or in CI:
 
 ```bash
 ./gradlew testFullDebugUnitTest
@@ -88,5 +88,5 @@ Triggered on `v*` Git tags or manual `workflow_dispatch`:
 ## 5. Dependency Hygiene
 
 - All library versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
-- Stable production tracks only (`Kotlin 2.5.0`, `Compose BOM 2026.12.00`, `Material 3 1.5.0`, `Coroutines 1.11.0`, `Core KTX 1.20.0`, `Activity Compose 1.13.1`, `Lifecycle 2.11.1`, `Biometric 1.4.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.3`, `KSP 2.3.16`).
+- Stable production tracks only (`Kotlin 2.5.0`, `Compose BOM 2026.12.00`, `Material 3 1.5.0`, `Coil 3.7.0`, `Coroutines 1.11.0`, `Core KTX 1.20.0`, `Activity Compose 1.13.1`, `Lifecycle 2.11.1`, `Biometric 1.4.0`, `OkHttp 5.5.1`, `Media3 1.11.1`, `Room 3.0.3`, `AGP 9.5.3`, `KSP 2.3.16`).
 - Zero network calls during Gradle build (`copyChangelogs` reads local `fastlane/` files; `dependenciesInfo { includeInApk = false }`).

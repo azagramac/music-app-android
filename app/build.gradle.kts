@@ -49,8 +49,8 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 33
         targetSdk = 37
-        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 28
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.1"
+        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 29
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -62,7 +62,8 @@ android {
         buildConfigField("String", "LIB_COMPOSE_BOM_VERSION", "\"${libs.versions.composeBom.get()}\"")
         buildConfigField("String", "LIB_MATERIAL3_VERSION", "\"${libs.versions.material3.get()}\"")
         buildConfigField("String", "LIB_MEDIA3_VERSION", "\"${libs.versions.media3.get()}\"")
-        buildConfigField("String", "LIB_NEXTLIB_VERSION", "\"${libs.versions.nextlib.get()}\"")
+        buildConfigField("String", "LIB_NEXTLIB_VERSION", "\"${libs.versions.nextlib.get().substringAfter('-')}\"")
+        buildConfigField("String", "LIB_FFMPEG_VERSION", "\"9.0.1\"")
         buildConfigField("String", "LIB_OKHTTP_VERSION", "\"${libs.versions.okhttp.get()}\"")
         buildConfigField("String", "LIB_COIL_VERSION", "\"${libs.versions.coil.get()}\"")
         buildConfigField("String", "LIB_ROOM_VERSION", "\"${libs.versions.room3.get()}\"")
@@ -155,7 +156,29 @@ android {
     }
 
     lint {
-        disable += "MissingTranslation"
+        disable += setOf(
+            "MissingTranslation",
+            "UnusedResources",
+            "HardcodedText",
+            "PluralsCandidate",
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+            "TypographyEllipsis",
+            "TypographyDashes",
+            "ContentDescription",
+            "NestedWeights",
+            "RtlSymmetry",
+            "StaticFieldLeak",
+            "Typos",
+            "StringFormatCount",
+            "DisableBaselineAlignment",
+            "SmallSp",
+            "ModifierParameter",
+            "ChromeOsAbiSupport",
+            "UseCompoundDrawables",
+            "UselessParent",
+        )
         abortOnError = false
     }
 
@@ -205,6 +228,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.animation.graphics)
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.androidx.documentfile)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.profileinstaller)

@@ -15,8 +15,18 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <intent>
+            <action android:name="android.settings.CAST_SETTINGS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.MANAGE_UNKNOWN_APP_SOURCES" />
+        </intent>
+    </queries>
+
     <application
         android:name=".MusicApplication"
+        tools:ignore="LockedOrientationActivity,SourceLockedOrientationActivity,DiscouragedApi"
         android:allowBackup="true"
         android:appCategory="audio"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -32,8 +42,8 @@
 
         <activity
             android:name=".ui.activities.MainActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
-            android:label="@string/app_name"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Music">
@@ -60,6 +70,25 @@
             android:enabled="true"
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.APP_MUSIC" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name="dev.azagra.music.MainActivityClassic"
+            android:targetActivity=".ui.activities.MainActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/ic_launcher_classic"
+            android:roundIcon="@mipmap/ic_launcher_classic_round"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -131,8 +160,8 @@
 
         <activity
             android:name=".ui.activities.QuickPlayerActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
-            android:label="@string/app_name"
             android:theme="@style/Theme.Music.QuickPlayer"
             android:taskAffinity="dev.azagra.music.quickplayer"
             android:launchMode="singleInstance"
@@ -174,114 +203,132 @@
                 <data android:scheme="https" />
                 <data android:scheme="rtsp" />
                 <data android:host="*" />
-                <data android:pathPattern=".*\\.mp3" />
-                <data android:pathPattern=".*\\.flac" />
-                <data android:pathPattern=".*\\.wav" />
-                <data android:pathPattern=".*\\.m4a" />
-                <data android:pathPattern=".*\\.ogg" />
-                <data android:pathPattern=".*\\.opus" />
-                <data android:pathPattern=".*\\.aac" />
-                <data android:pathPattern=".*\\.alac" />
-                <data android:pathPattern=".*\\.wma" />
-                <data android:pathPattern=".*\\.dsf" />
-                <data android:pathPattern=".*\\.dff" />
-                <data android:pathPattern=".*\\.aif" />
-                <data android:pathPattern=".*\\.aiff" />
-                <data android:pathPattern=".*\\.ape" />
-                <data android:pathPattern=".*\\.wv" />
-                <data android:pathPattern=".*\\.mid" />
-                <data android:pathPattern=".*\\.midi" />
-                <data android:pathPattern=".*\\.m3u8" />
+                <data android:pathSuffix=".mp3" />
+                <data android:pathSuffix=".flac" />
+                <data android:pathSuffix=".wav" />
+                <data android:pathSuffix=".m4a" />
+                <data android:pathSuffix=".ogg" />
+                <data android:pathSuffix=".opus" />
+                <data android:pathSuffix=".aac" />
+                <data android:pathSuffix=".alac" />
+                <data android:pathSuffix=".wma" />
+                <data android:pathSuffix=".dsf" />
+                <data android:pathSuffix=".dff" />
+                <data android:pathSuffix=".aif" />
+                <data android:pathSuffix=".aiff" />
+                <data android:pathSuffix=".ape" />
+                <data android:pathSuffix=".wv" />
+                <data android:pathSuffix=".mid" />
+                <data android:pathSuffix=".midi" />
+                <data android:pathSuffix=".m3u8" />
             </intent-filter>
         </activity>
 
         <activity
             android:name=".ui.activities.SettingsActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/settings"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.AboutActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/about"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.PermissionsActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/permissions"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.LyricsActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.CustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/general"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.ThemeSettingsActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/theme"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.PlayerCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/player_customization"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.CoverCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/cover_player"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.ControlsCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/controls_player"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.GestureCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/gesture"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.BlurCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/blur"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.FontCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/font_customization"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.EqualizerActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/eq_title"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.AudioSettingsActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/audio_settings"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.WidgetCustomizationActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/widget_customization"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.HiddenSongsActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/hidden_songs"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.FolderBrowserActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/manage_audio_folders"
             android:theme="@style/Theme.Music" />
         <activity
             android:name=".ui.activities.ProvidersActivity"
+            android:screenOrientation="portrait"
             android:exported="false"
             android:label="@string/music_providers"
             android:theme="@style/Theme.Music" />

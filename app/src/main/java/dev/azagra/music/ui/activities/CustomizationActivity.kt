@@ -314,6 +314,7 @@ fun CustomizationScreen(
                 SettingsPreferenceItem(
                     headlineText = stringResource(R.string.app_icon_title),
                     supportingText = when (appIconKey) {
+                        AppIconManager.ICON_CLASSIC -> stringResource(R.string.app_icon_classic)
                         AppIconManager.ICON_DYNAMIC -> stringResource(R.string.app_icon_dynamic)
                         AppIconManager.ICON_MONO_WHITE -> stringResource(R.string.app_icon_mono_white)
                         AppIconManager.ICON_MONO_BLACK -> stringResource(R.string.app_icon_mono_black)
@@ -982,6 +983,15 @@ fun AppIconDialog(
             nameRes = R.string.app_icon_default,
             msgRes = R.string.app_icon_msg_default,
             bgColor = Color.White,
+            bgDrawableRes = R.drawable.ic_launcher_new_background,
+            fgDrawableRes = R.drawable.ic_launcher_new_foreground,
+            accentColor = Color(0xFF2CAED2)
+        ),
+        IconOptionData(
+            key = AppIconManager.ICON_CLASSIC,
+            nameRes = R.string.app_icon_classic,
+            msgRes = R.string.app_icon_msg_classic,
+            bgColor = Color.White,
             bgDrawableRes = R.drawable.ic_launcher_background,
             fgDrawableRes = R.drawable.ic_launcher_foreground,
             accentColor = Color(0xFFF73487)
@@ -1076,7 +1086,7 @@ fun AppIconDialog(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // 2x2 Grid of Icon Cards
+                    // 2-column Grid of Icon Cards
                     val chunked = iconOptions.chunked(2)
                     chunked.forEachIndexed { rowIndex, rowItems ->
                         Row(
@@ -1124,7 +1134,7 @@ fun AppIconDialog(
                                                 shape = RoundedCornerShape(18.dp),
                                                 color = item.bgColor,
                                                 shadowElevation = if (isSelected) 6.dp else 2.dp,
-                                                border = if (item.key == AppIconManager.ICON_MONO_WHITE || item.key == AppIconManager.ICON_DEFAULT) {
+                                                border = if (item.key == AppIconManager.ICON_MONO_WHITE || item.key == AppIconManager.ICON_DEFAULT || item.key == AppIconManager.ICON_CLASSIC) {
                                                     BorderStroke(1.dp, if (blurColors.isDark) Color.White.copy(alpha = 0.2f) else Color.Black.copy(alpha = 0.12f))
                                                 } else null,
                                                 modifier = Modifier.size(64.dp)
@@ -1191,6 +1201,9 @@ fun AppIconDialog(
                                         )
                                     }
                                 }
+                            }
+                            if (rowItems.size < 2) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                         if (rowIndex < chunked.size - 1) {

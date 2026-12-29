@@ -58,7 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.Song
 import dev.azagra.music.ui.theme.MusicTheme
@@ -67,7 +67,7 @@ import dev.azagra.music.tools.SettingsManager
 import kotlinx.coroutines.delay
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import coil.request.ImageRequest
+import coil3.request.ImageRequest
 import android.os.Vibrator
 import dev.azagra.music.ui.player.MiniPlayer
 import dev.azagra.music.ui.player.MiniPlayerMinimized

@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Music banner" width="100%" />
+  <img src="https://github.com/user-attachments/assets/a3cf6c95-e642-4f97-a543-17239efa0dae" alt="Music banner" width="100%" />
   <br><br>
 
   <p align="center">
@@ -52,8 +52,9 @@
 ### Android Auto
 <p align="center">
   <img src="https://github.com/user-attachments/assets/eb777e07-37c3-4889-a8f7-61c7447e97d0" width="45%" alt="Android Auto.01" />
-  <img src="https://github.com/user-attachments/assets/f683ec0e-5cfb-4d06-8eb4-97f2c286b298" width="45%" alt="Android Auto.02" />
+  <img src="https://github.com/user-attachments/assets/5d762c8b-3690-489f-bcb4-7a59b2325d54" width="45%" alt="Android Auto.02" />
   <img src="https://github.com/user-attachments/assets/d07be823-6ee7-42a7-9810-b2736fbc4d36" width="45%" alt="Android Auto.03" />
+  <img src="https://github.com/user-attachments/assets/241a6cf8-2534-4927-871e-236d9ca40ba4" width="45%" alt="Android Auto.04" />
 </p>
 
 ---
@@ -69,10 +70,10 @@
 - **Live Signal Path & Bluetooth Telemetry:** Inspect your exact `Source → DSP → Output` chain in real time and see active Bluetooth codecs (`LDAC`, `LHDC`, `aptX HD/Adaptive`, `LC3`, `AAC`, `SBC`) with live lossy-link warnings directly on the player.
 
 ### 🎨 Design, Lyrics & Dual Widgets
-- **Material 3 Expressive UI (120 Hz Hardware-Accelerated):** Fluid Jetpack Compose (`BOM 2026.12.00` / Material 3 `1.5.0`) interface across all **4 theme modes** (*System*, *Light*, *Dark*, and **AMOLED Pitch Black**): redesigned **Home** dashboard (*Top Artist* summary card with `LruCache` artwork palette tint & organic morphing cutout, active track card with circular wavy `ScallopPlayPauseButtonWithProgress`, `Recommendations`, and `Popular artists`), floating **Expressive Bottom Navigation** capsule (`Home`, `Search`, `Library`), live **Audio Output Route Selector** (dynamic Car / Bluetooth / USB DAC-Headphones / Speaker switcher without cutting playback), cohesive **Now Playing** controls with untouched quality badges, and reorganized 4-section Audio Settings.
+- **Material 3 Expressive UI:** Fluid Jetpack Compose (`BOM 2026.12.00` / Material 3 `1.5.0`) interface across all **4 theme modes** (*System*, *Light*, *Dark*, and **AMOLED Pitch Black**): redesigned **Home** dashboard (*Top Artist* summary card with `LruCache` artwork palette tint & organic morphing cutout, active track card with circular wavy `ScallopPlayPauseButtonWithProgress`, `Recommendations`, and `Popular artists`), floating **Expressive Bottom Navigation** capsule (`Home`, `Search`, `Library`), live **Audio Output Route Selector** (dynamic Car / Bluetooth / USB DAC-Headphones / Speaker switcher without cutting playback), cohesive **Now Playing** controls with untouched quality badges, and reorganized 4-section Audio Settings.
 - **Live & Cover Lyrics:** Synchronized line- and word-level `.lrc` lyrics with click-to-seek, **Cover Lyrics** overlaid directly on the player artwork, a built-in `.lrc` editor, and JSON lyrics backup/restore.
 - **Dual Adaptive Home Screen Widgets (`Music · Expressive` & `Music · Classic`):** Independent launcher widget providers with `4×1`, `2×2` (circle/rounded), `4×2`, and `4×3` adaptive layouts, live blur or solid themes, smooth wavy progress updates while unlocked (0 wakeups when screen is off/locked), and one-tap **Add to Home Screen**.
-- **Deep Visual Control:** Switch between **4 adaptive app icons**, customize cover shapes, vinyl spin, progress bar styles, swipe gestures, custom `.ttf`/`.otf` fonts, lifecycle-aware audio visualizer, and **10 languages** with per-app locale switching.
+- **Deep Visual Control:** Switch between **5 adaptive app icons**, customize cover shapes, vinyl spin, progress bar styles, swipe gestures, custom `.ttf`/`.otf` fonts, lifecycle-aware audio visualizer, and **10 languages** with per-app locale switching.
 - **Quick Player & Smart Sleep Timer:** Open audio files or `.m3u8` streams from any file manager in a floating preview player, and fall asleep to a timer with **"End of current track"** mode and a smooth **10-second fade-out**.
 
 ### 📚 Smart Library, Streaming, Car Mode & Power
@@ -136,11 +137,11 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP, 4 curated EQ profiles, BS.1770-4 ReplayGain, Real Quality Inspector, Direct Bit-Perfect USB, smart offload, Bluetooth A2DP inspector |
 | **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, AndroidX Biometric `1.4.0` gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Flip-to-Glyph |
-| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 137 JVM unit tests across 26 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 139 JVM unit tests across 26 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
 | **[Power & Performance](docs/POWER.md)** | 30-min screen-off battery/CPU/RAM protocol, 120 Hz (`< 8 ms`) UI latency benchmark, `PowerPolicy`, `LibraryCache`, `OffloadPolicy`, and ART Baseline Profile verification |
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.1`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.2`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
@@ -159,7 +160,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.4.1`** (`versionCode = 28`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.4.2`** (`versionCode = 29`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.
 

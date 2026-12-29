@@ -1,6 +1,6 @@
 # Music — System Architecture
 
-This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.1`, `versionCode = 28`).
+This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.2`, `versionCode = 29`).
 
 ---
 
@@ -64,7 +64,7 @@ All Kotlin source resides under `app/src/main/java/dev/azagra/music/` (with flav
 
 ```text
 dev.azagra.music/
-├── MusicApplication.kt             # Initializes PowerPolicy, Coil ImageLoader (25% RAM / 64 MB disk), onTrimMemory
+├── MusicApplication.kt             # Initializes PowerPolicy, Coil 3.7.0 ImageLoader (25% RAM / 64 MB disk), onTrimMemory
 ├── ai/                             # 100% offline on-device habit learning & contextual mixes
 │   ├── MusicAiEngine.kt
 │   ├── model/AiModels.kt

@@ -174,7 +174,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.PlaybackManager
@@ -203,8 +203,9 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import coil.imageLoader
-import coil.request.ImageRequest
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 class MainActivity : AppCompatActivity() {
@@ -326,6 +327,7 @@ class MainActivity : AppCompatActivity() {
         requestHighRefreshRateDisplayMode()
         handleIntent(intent)
         val settingsManager = SettingsManager.getInstance(this)
+        val initialPlaybackManager = PlaybackManager.getInstance(this)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(
                 android.graphics.Color.TRANSPARENT,
@@ -341,7 +343,7 @@ class MainActivity : AppCompatActivity() {
             val resources = LocalResources.current
             val settingsManager = SettingsManager.getInstance(context)
             val musicViewModel: MusicViewModel = viewModel()
-            val playbackManager = remember { PlaybackManager.getInstance(context) }
+            val playbackManager = remember { initialPlaybackManager }
 
             // Stable Tab IDs
             val TAB_HOME = "HOME"

@@ -606,10 +606,12 @@
     <string name="app_icon_title">App Icon</string>
     <string name="app_icon_desc">Choose your favorite look for the Music launcher icon.</string>
     <string name="app_icon_default">Default</string>
+    <string name="app_icon_classic">Classic</string>
     <string name="app_icon_dynamic">Dynamic Color</string>
     <string name="app_icon_mono_white">Monochrome White</string>
     <string name="app_icon_mono_black">Monochrome Black</string>
-    <string name="app_icon_msg_default">The classic, unmistakable Music icon. Never goes out of style!</string>
+    <string name="app_icon_msg_default">The fresh Music icon with neon cyan wave contours. Crisp and modern!</string>
+    <string name="app_icon_msg_classic">The classic, unmistakable Music icon. Never goes out of style!</string>
     <string name="app_icon_msg_dynamic">Chameleonic. Matches your wallpaper like an absolute fashion icon! 🎨</string>
     <string name="app_icon_msg_mono_white">Pure minimalism. So bright your other icons might need sunglasses! ☀️</string>
     <string name="app_icon_msg_mono_black">Stealth mode engaged. Sleek, mysterious, and an OLED display\'s best friend! 🕶️</string>

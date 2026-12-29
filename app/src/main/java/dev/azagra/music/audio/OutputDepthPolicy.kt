@@ -59,11 +59,14 @@ object OutputDepthPolicy {
      *
      * Rules:
      * 1. DSP off + direct/USB output -> [OutputDepthMode.BYPASS_BIT_PERFECT] (bit-perfect untouched).
-     * 2. 16-bit output target (Android Auto, or Bluetooth with known 16-bit codec) when source is
-     *    > 16-bit / float, or DSP / lossy headroom is active -> [OutputDepthMode.PCM_16_TPDF]
-     *    (when [ditherEnabled] is true).
-     * 3. Lossy source without peak metadata -> apply [lossyHeadroomDb] (default -1.5 dB) unless
-     *    rule 1 bypassed processing for bit-perfect direct output.
+     * 2. DSP off + no explicit lossy headroom requested -> [OutputDepthMode.BYPASS_BIT_PERFECT] on
+     *    ALL routes (Bluetooth, Android Auto, Speaker, Wired) so AudioFlinger receives pure untouched
+     *    32-bit float / native PCM with 0% CPU overhead and no premature 16-bit truncation or dither
+     *    noise prior to sample-rate conversion and Bluetooth A2DP psychoacoustic encoding.
+     * 3. When DSP or explicit lossy headroom is active:
+     *    - Only quantize to [OutputDepthMode.PCM_16_TPDF] when the processor pipeline itself is
+     *      constrained to 16-bit integer PCM (`!sourceIsFloat && sourceBitDepth == 16`).
+     *    - Otherwise preserve full float / high-depth precision ([OutputDepthMode.FLOAT_NO_DITHER]).
      */
     fun decide(
         sourceBitDepth: Int?,
@@ -93,38 +96,8 @@ object OutputDepthPolicy {
         }
         val needsHeadroom = clampedHeadroom < -0.001
 
-        val is16BitTarget = is16BitOutputRoute(
-            route = route,
-            bluetoothBitsPerSample = bluetoothBitsPerSample,
-            bluetoothCodecName = bluetoothCodecName,
-        )
-        val isHighDepthSource = sourceIsFloat || (sourceBitDepth != null && sourceBitDepth > 16)
-
-        if (is16BitTarget) {
-            if (isHighDepthSource || dspActive || needsHeadroom) {
-                return if (ditherEnabled) {
-                    OutputDepthDecision(
-                        mode = OutputDepthMode.PCM_16_TPDF,
-                        applyDither = true,
-                        headroomDb = clampedHeadroom,
-                    )
-                } else {
-                    OutputDepthDecision(
-                        mode = OutputDepthMode.FLOAT_NO_DITHER,
-                        applyDither = false,
-                        headroomDb = clampedHeadroom,
-                    )
-                }
-            }
-            // Already 16-bit lossless with DSP off and no headroom needed: leave untouched.
-            return OutputDepthDecision(
-                mode = OutputDepthMode.BYPASS_BIT_PERFECT,
-                applyDither = false,
-                headroomDb = 0.0,
-            )
-        }
-
-        // High-depth or non-16-bit output (LDAC 24-bit, USB with DSP, speaker/wired).
+        // Rule 2: Bypass completely when DSP is off and no lossy headroom attenuation is requested.
+        // Never downgrade 32-bit float / 24-bit / 32-bit streams to 16-bit integer before AudioFlinger.
         if (!dspActive && !needsHeadroom) {
             return OutputDepthDecision(
                 mode = OutputDepthMode.BYPASS_BIT_PERFECT,
@@ -133,7 +106,7 @@ object OutputDepthPolicy {
             )
         }
 
-        // Preserve TPDF dither when the pipeline itself is already 16-bit PCM (not float).
+        // Rule 3: Apply 16-bit TPDF dither ONLY when the active processor pipeline is 16-bit integer PCM.
         if (!sourceIsFloat && sourceBitDepth == 16 && ditherEnabled) {
             return OutputDepthDecision(
                 mode = OutputDepthMode.PCM_16_TPDF,

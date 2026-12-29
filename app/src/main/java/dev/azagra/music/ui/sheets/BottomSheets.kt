@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 import dev.azagra.music.R
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import dev.azagra.music.ui.components.SongCoverImage

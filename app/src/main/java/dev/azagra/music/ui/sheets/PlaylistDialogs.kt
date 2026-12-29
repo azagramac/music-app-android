@@ -36,7 +36,7 @@ import dev.azagra.music.ui.components.AppBlurBackdrop
 import dev.azagra.music.ui.components.rememberBlurSheetColors
 import dev.azagra.music.ui.utils.bounceClick
 import dev.azagra.music.ui.viewmodels.MusicViewModel
-import coil.compose.AsyncImage
+import coil3.compose.AsyncImage
 
 @Composable
 fun AddSongsToPlaylistDialog(
