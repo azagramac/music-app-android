@@ -50,6 +50,10 @@ class MusicRenderersFactory(
         audioSink?.setDirectOutputEnabled(enabled)
     }
 
+    fun clearDirectOutputMixerAttributes() {
+        audioSink?.clearMixerAttributes()
+    }
+
     fun getActiveAudioSessionId(): Int = audioSink?.activeAudioSessionId ?: 0
 
     fun setPreferredOutputDevice(device: AudioDeviceInfo?) {

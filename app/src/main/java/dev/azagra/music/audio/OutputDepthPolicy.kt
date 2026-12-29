@@ -48,7 +48,7 @@ data class OutputDepthDecision(
  * from source characteristics, active output route, and DSP state.
  */
 object OutputDepthPolicy {
-    const val DEFAULT_LOSSY_HEADROOM_DB = 0.0
+    const val DEFAULT_LOSSY_HEADROOM_DB = -1.5
     const val MIN_LOSSY_HEADROOM_DB = -6.0
     const val MAX_LOSSY_HEADROOM_DB = 0.0
 

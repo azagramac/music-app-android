@@ -154,6 +154,8 @@ class MusicService : MediaLibraryService() {
     @Volatile private var lastEngineFloatEnabled: Boolean = false
     @Volatile private var lastEngineDirectEnabled: Boolean = false
     @Volatile private var triedPathFallbackForActiveSong: Boolean = false
+    @Volatile private var triedSinkResetForActiveSong: Boolean = false
+    @Volatile private var consecutivePlaybackErrors: Int = 0
     @Volatile private var pendingStartPlayOnReady: Boolean = true
     @Volatile private var sleepFadeScale: Float = 1.0f
     private var lastStartedScrobbleSongId: Long? = null
@@ -455,10 +457,7 @@ class MusicService : MediaLibraryService() {
         val lossyHeadroomDb = settingsManager.lossyHeadroomDb.toDouble()
         val route = resolveCurrentOutputRoute(isCar)
         val btCodec = bluetoothAudioInspector?.codecInfo?.value
-        val floatPreferred = effectiveFloatOutputEnabled()
 
-        primaryHiResDspProcessor.setFloatOutputPreferred(floatPreferred)
-        secondaryHiResDspProcessor.setFloatOutputPreferred(floatPreferred)
         primaryHiResDspProcessor.updateRouteContext(
             route = route,
             bluetoothBitsPerSample = btCodec?.bitsPerSample,
@@ -588,14 +587,12 @@ class MusicService : MediaLibraryService() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (exoPlayer !== player) return
                 when (playbackState) {
-                    Player.STATE_IDLE, Player.STATE_BUFFERING -> {
-                        updatePlaybackState()
-                    }
                     Player.STATE_READY -> {
                         if (isPlayerPrepared) {
-                            updatePlaybackState()
+                            musicPlayerAdapter?.notifyStateChanged()
                         } else {
                             isPlayerPrepared = true
+                            consecutivePlaybackErrors = 0
                             val pm = PlaybackManager.getInstance(applicationContext)
                             val sessionId = player.audioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET && it != 0 } ?: 0
                             if (sessionId != 0) {
@@ -645,6 +642,7 @@ class MusicService : MediaLibraryService() {
                             PlaybackManager.getInstance(applicationContext).playNextFromService(true)
                         }
                     }
+                    Player.STATE_IDLE, Player.STATE_BUFFERING -> Unit
                 }
             }
 
@@ -658,6 +656,7 @@ class MusicService : MediaLibraryService() {
                     ?: return
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                triedSinkResetForActiveSong = false
                 publishOutputConfiguration()
                 player.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
@@ -707,7 +706,7 @@ class MusicService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (exoPlayer !== player) return
                 scrobbleTracker.onPlaybackStateChanged(isPlaying)
-                updatePlaybackState()
+                musicPlayerAdapter?.notifyStateChanged()
                 if (isPlaying) {
                     startCrossfadeMonitor()
                     startWidgetUpdateTimer()
@@ -737,8 +736,22 @@ class MusicService : MediaLibraryService() {
 
             override fun onPlayerError(error: PlaybackException) {
                 if (exoPlayer !== player) return
-                Log.e("MusicService", "ExoPlayer error: ${error.errorCodeName}", error)
                 val song = activeSong
+                Log.e(
+                    "MusicService",
+                    "ExoPlayer error: ${error.errorCodeName} (${error.message}) " +
+                        "song='${song?.title}' format='${song?.format}' uri='${song?.uri}' cause=${error.cause?.javaClass?.simpleName}: ${error.cause?.message}",
+                    error,
+                )
+                val isAudioSinkError = error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+                if (isAudioSinkError && song != null && !triedSinkResetForActiveSong) {
+                    triedSinkResetForActiveSong = true
+                    isPlayerPrepared = false
+                    primaryRenderersFactory?.clearDirectOutputMixerAttributes()
+                    restorePlayback(song, currentPosition().toLong().coerceAtLeast(0L), andPlay = pendingStartPlayOnReady)
+                    return
+                }
                 if (song != null && !triedPathFallbackForActiveSong && song.path.isNotBlank() && File(song.path).let { it.exists() && it.canRead() }) {
                     triedPathFallbackForActiveSong = true
                     isPlayerPrepared = false
@@ -747,6 +760,14 @@ class MusicService : MediaLibraryService() {
                     return
                 }
                 isPlayerPrepared = false
+                consecutivePlaybackErrors++
+                if (consecutivePlaybackErrors >= MAX_CONSECUTIVE_PLAYBACK_ERRORS) {
+                    Log.w("MusicService", "Stopping auto-skip after $consecutivePlaybackErrors consecutive playback errors")
+                    consecutivePlaybackErrors = 0
+                    PlaybackManager.getInstance(applicationContext).updatePlayingState(false)
+                    updatePlaybackState()
+                    return
+                }
                 PlaybackManager.getInstance(applicationContext).playNextFromService(true)
             }
         })
@@ -1107,6 +1128,7 @@ class MusicService : MediaLibraryService() {
         const val ACTION_DISMISS = "dev.azagra.music.ACTION_DISMISS"
         const val ACTION_UPDATE_WIDGET = "dev.azagra.music.ACTION_UPDATE_WIDGET"
         const val PAUSE_TIMEOUT_MS = 5 * 60 * 1000L
+        private const val MAX_CONSECUTIVE_PLAYBACK_ERRORS = 5
 
         internal val ANDROID_AUTO_ROOT_TAB_IDS = listOf("recents", "all_songs", "library", "playlists")
         internal val REQUIRED_ANDROID_AUTO_LIBRARY_COMMAND_CODES = intArrayOf(
@@ -1466,6 +1488,22 @@ class MusicService : MediaLibraryService() {
                 // when no car UI mode or active car session is present.
                 if (isWiredOrUsbAdded && !audioRoutingController.isSystemUiModeCar() && connectedCarControllers.isEmpty()) {
                     Log.d("MusicService", "Wired/USB audio added without active car session")
+                }
+                // When Smart Output Routing is enabled and a new external output sink (Bluetooth A2DP/BLE,
+                // USB DAC, or Wired Headphones) connects, clear any previously pinned local device ID
+                // (e.g. built-in speaker selected in AudioOutputSelectorSheet) so Android routes naturally.
+                val prefId = settingsManager.preferredAudioDeviceId
+                val hasExternalSinkAdded = addedDevices?.any {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                        it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                        it.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                } == true
+                if (settingsManager.isSmartOutputRoutingEnabled && prefId >= 0 && hasExternalSinkAdded && addedDevices.none { it.id == prefId }) {
+                    PlaybackManager.getInstance(this@MusicService).updatePreferredAudioDeviceId(-1)
                 }
                 applySmartRoutingAndCarMode()
                 updateWidget()
@@ -2086,6 +2124,7 @@ class MusicService : MediaLibraryService() {
 
         releaseSecondaryPlayer()
         triedPathFallbackForActiveSong = false
+        triedSinkResetForActiveSong = false
         pendingStartPlayOnReady = true
         isPlayerPrepared = false
 
@@ -2419,6 +2458,7 @@ class MusicService : MediaLibraryService() {
                 playbackManager.isTransitioning = false
                 activeSong = nextSong
                 triedPathFallbackForActiveSong = false
+                triedSinkResetForActiveSong = false
                 exoPlayer?.setWakeMode(resolveWakeModeForSong(nextSong))
                 updateProcessorTrackContext(primaryHiResDspProcessor, nextSong)
                 applyReplayGainForSong(primaryHiResDspProcessor, nextSong, allowRamp = true)
@@ -2624,14 +2664,8 @@ class MusicService : MediaLibraryService() {
         val player = exoPlayer
         when {
             !hasSong -> Player.STATE_IDLE
-            player == null -> Player.STATE_READY
-            !isPlayerPrepared -> if (pendingStartPlayOnReady) Player.STATE_BUFFERING else Player.STATE_READY
-            else -> when (player.playbackState) {
-                Player.STATE_BUFFERING -> Player.STATE_BUFFERING
-                Player.STATE_ENDED -> Player.STATE_ENDED
-                Player.STATE_IDLE -> Player.STATE_READY
-                else -> Player.STATE_READY
-            }
+            player != null && isPlayerPrepared && player.playbackState == Player.STATE_ENDED -> Player.STATE_ENDED
+            else -> Player.STATE_READY
         }
     } catch (_: Throwable) { if (hasSong) Player.STATE_READY else Player.STATE_IDLE }
 

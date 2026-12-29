@@ -1922,6 +1922,7 @@ class PlaybackManager private constructor(private val context: Context) {
     fun getAvailableAudioOutputDevices(): List<AudioDeviceOption> {
         val devices = runCatching { audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS) }
             .getOrNull() ?: return emptyList()
+        val hasA2dp = devices.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }
         return devices
             .filter { dev ->
                 dev.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ||
@@ -1930,12 +1931,15 @@ class PlaybackManager private constructor(private val context: Context) {
                     dev.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     dev.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
                     dev.type == AudioDeviceInfo.TYPE_USB_HEADSET ||
-                    dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                    dev.type == AudioDeviceInfo.TYPE_BLE_SPEAKER ||
+                    // Avoid exposing duplicate narrowband BLE conversational headset profile when A2DP is active
+                    (dev.type == AudioDeviceInfo.TYPE_BLE_HEADSET && !hasA2dp)
             }
             .map { dev ->
                 val typeLabel = when (dev.type) {
                     AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"
                     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth Hi-Res / A2DP"
+                    AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Bluetooth LE Audio"
                     AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired Jack / Adapter"
                     AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone Speaker"
                     else -> "Audio Output"

@@ -83,6 +83,7 @@ class DirectOutputAudioSink(
     private var directOutputEnabled = initialDirectOutputEnabled
     private var lastPreferredDevice: AudioDeviceInfo? = null
     private var lastPreferredAttributes: AudioAttributes? = null
+    private var lastPreferredFormat: AudioFormat? = null
 
     private val routingListener = AudioRouting.OnRoutingChangedListener { routing ->
         val device = routing.routedDevice
@@ -258,6 +259,7 @@ class DirectOutputAudioSink(
             if (applied) {
                 lastPreferredAttributes = audioAttributes
                 lastPreferredDevice = device
+                lastPreferredFormat = bitPerfectCandidate.format
             }
             applied
         }.onFailure { error ->
@@ -265,10 +267,15 @@ class DirectOutputAudioSink(
         }.getOrDefault(false)
     }
 
+    fun clearMixerAttributes() {
+        clearBitPerfectMixerAttributes()
+    }
+
     private fun clearBitPerfectMixerAttributes() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             lastPreferredAttributes = null
             lastPreferredDevice = null
+            lastPreferredFormat = null
             return
         }
         val manager = audioManager ?: return
@@ -281,6 +288,7 @@ class DirectOutputAudioSink(
         }
         lastPreferredAttributes = null
         lastPreferredDevice = null
+        lastPreferredFormat = null
     }
 
     override fun setListener(listener: AudioSink.Listener) {
@@ -300,7 +308,31 @@ class DirectOutputAudioSink(
     }
 
     override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        // Release any stale BIT_PERFECT mixer lock when switching sample rate / PCM encoding
+        // (e.g. FLAC 24-bit/PCM_FLOAT -> MP3 16-bit) so AudioTrack initialization never collides
+        // with the previous track's exclusive mixer format on Android 14-16.
+        val lockedFmt = lastPreferredFormat
+        if (lockedFmt != null) {
+            val nextFormat = audioSinkConfig.format
+            val nextSampleRate = nextFormat.sampleRate
+            val nextPcmEncoding = nextFormat.pcmEncoding
+            val matchesRate = nextSampleRate == Format.NO_VALUE || lockedFmt.sampleRate == nextSampleRate
+            val matchesEncoding = nextPcmEncoding == Format.NO_VALUE ||
+                lockedFmt.encoding == AudioFormat.ENCODING_DEFAULT ||
+                lockedFmt.encoding == androidEncodingForMedia3(nextPcmEncoding)
+            if (!matchesRate || !matchesEncoding) {
+                clearBitPerfectMixerAttributes()
+            }
+        }
         defaultAudioSink.configure(audioSinkConfig)
+    }
+
+    private fun androidEncodingForMedia3(encoding: Int): Int = when (encoding) {
+        androidx.media3.common.C.ENCODING_PCM_16BIT -> AudioFormat.ENCODING_PCM_16BIT
+        androidx.media3.common.C.ENCODING_PCM_24BIT -> AudioFormat.ENCODING_PCM_24BIT_PACKED
+        androidx.media3.common.C.ENCODING_PCM_32BIT -> AudioFormat.ENCODING_PCM_32BIT
+        androidx.media3.common.C.ENCODING_PCM_FLOAT -> AudioFormat.ENCODING_PCM_FLOAT
+        else -> AudioFormat.ENCODING_INVALID
     }
 
     override fun getAudioCapabilities(): AudioCapabilities? {

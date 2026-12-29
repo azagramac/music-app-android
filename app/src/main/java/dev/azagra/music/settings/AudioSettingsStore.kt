@@ -43,7 +43,7 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putBoolean("is_smart_output_routing_enabled", value) }
 
     var isAutoCarEqEnabled: Boolean
-        get() = prefs.getBoolean("is_auto_car_eq_enabled", false)
+        get() = prefs.getBoolean("is_auto_car_eq_enabled", true)
         set(value) = prefs.edit { putBoolean("is_auto_car_eq_enabled", value) }
 
     var isRemoteRawLosslessEnabled: Boolean
@@ -81,11 +81,11 @@ class AudioSettingsStore(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putBoolean("is_dither_enabled", value) }
 
     /**
-     * Optional headroom attenuation (dB) applied to lossy tracks (MP3/AAC/etc.) when no peak
-     * metadata is available. Default: 0.0 dB (transparent bypass); negative values enable it.
+     * Headroom attenuation (dB) applied to lossy tracks (MP3/AAC/etc.) when no peak metadata
+     * is available, preventing inter-sample clipping. Default: -1.5 dB; 0.0 dB disables it.
      */
     var lossyHeadroomDb: Float
-        get() = prefs.getFloat("lossy_headroom_db", 0.0f).coerceIn(-6.0f, 0.0f)
+        get() = prefs.getFloat("lossy_headroom_db", -1.5f).coerceIn(-6.0f, 0.0f)
         set(value) = prefs.edit { putFloat("lossy_headroom_db", value.coerceIn(-6.0f, 0.0f)) }
 
     // ─── ReplayGain / Loudness Normalization (ITU-R BS.1770-4 / EBU R128) ───

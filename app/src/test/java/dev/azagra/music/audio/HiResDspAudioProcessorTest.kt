@@ -249,7 +249,6 @@ class HiResDspAudioProcessorTest {
     @Test
     fun bluetoothAndAndroidAutoFloatStreams_bypassWhenDspOffAndStayFloatWhenDspOn() {
         val processor = HiResDspAudioProcessor()
-        processor.setFloatOutputPreferred(true)
         processor.updateRouteContext(
             route = OutputRoute.BLUETOOTH,
             bluetoothBitsPerSample = 16,
@@ -262,18 +261,24 @@ class HiResDspAudioProcessorTest {
         assertEquals(AudioProcessor.AudioFormat.NOT_SET, bypassed)
         assertFalse(processor.isActive)
 
-        // DSP ON (even from 16-bit PCM decoder on Android Auto): promotes 64-bit DSP output to PCM_FLOAT
+        // DSP ON on Android Auto: keeps C.ENCODING_PCM_FLOAT for float/high-res streams
         processor.updateRouteContext(route = OutputRoute.CAR_ANDROID_AUTO)
         processor.configureSettings(
             eqEnabled = true,
-            gainsDb = ParametricEqPresets.findById(ParametricEqPresets.ID_HI_RES).gainsDb.toFloatArray(),
+            gainsDb = ParametricEqPresets.findById(ParametricEqPresets.ID_ANDROID_AUTO).gainsDb.toFloatArray(),
             autoPreamp = true,
             crossfeedMode = HiResDspAudioProcessor.CROSSFEED_OFF,
             carModeBypassCrossfeed = true,
             ditherEnabled = true,
         )
-        val activeOut = processor.configure(AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT))
-        assertEquals(C.ENCODING_PCM_FLOAT, activeOut.encoding)
+        val activeFloatOut = processor.configure(AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
+        assertEquals(C.ENCODING_PCM_FLOAT, activeFloatOut.encoding)
+        assertTrue(processor.isActive)
+
+        // DSP ON from 16-bit PCM decoder: preserves 16-bit output with proper TPDF dither so Media3's
+        // ToInt16PcmAudioProcessor is bypassed instead of raw-truncating an undithered float stream
+        val active16Out = processor.configure(AudioProcessor.AudioFormat(44_100, 2, C.ENCODING_PCM_16BIT))
+        assertEquals(C.ENCODING_PCM_16BIT, active16Out.encoding)
         assertTrue(processor.isActive)
     }
 

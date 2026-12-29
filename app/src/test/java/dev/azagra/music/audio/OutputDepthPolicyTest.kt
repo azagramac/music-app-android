@@ -158,8 +158,8 @@ class OutputDepthPolicyTest {
     }
 
     @Test
-    fun lossySourceWithoutPeakInfo_defaultsToZeroHeadroomAndAppliesOptInHeadroomInFloat() {
-        val defaultTransparent = OutputDepthPolicy.decide(
+    fun lossySourceWithoutPeakInfo_appliesConfigurableHeadroomInFloatWithout16BitTruncation() {
+        val defaultBtAac = OutputDepthPolicy.decide(
             sourceBitDepth = null,
             sourceIsFloat = true,
             route = OutputRoute.BLUETOOTH,
@@ -169,9 +169,9 @@ class OutputDepthPolicyTest {
             isLossySource = true,
             hasPeakInfo = false,
         )
-        assertEquals(OutputDepthMode.BYPASS_BIT_PERFECT, defaultTransparent.mode)
-        assertFalse(defaultTransparent.applyDither)
-        assertEquals(0.0, defaultTransparent.headroomDb, 1e-9)
+        assertEquals(OutputDepthMode.FLOAT_NO_DITHER, defaultBtAac.mode)
+        assertFalse(defaultBtAac.applyDither)
+        assertEquals(-1.5, defaultBtAac.headroomDb, 1e-9)
 
         val ldacLossy = OutputDepthPolicy.decide(
             sourceBitDepth = null,
