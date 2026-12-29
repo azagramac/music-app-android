@@ -1,6 +1,6 @@
 # Audio Engine & DSP Architecture
 
-This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.4.1`).
+This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.4.2`).
 
 ---
 
@@ -90,11 +90,14 @@ Samples 3 × 10 s windows (at 25 %, 50 %, and 75 % duration; full track if ≤ 3
 
 ### 5.1 Direct Bit-Perfect Routing (`DirectOutputAudioSink.kt`)
 - **Android 14+ Bit-Perfect Mixer**: Queries `AudioManager.getSupportedMixerAttributes()` and negotiates `AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT` for compatible **USB DACs** and wired headphones.
-- **Safe Exclusion List**: Skips exclusive mixer locks on Bluetooth A2DP, wireless Android Auto (`TYPE_REMOTE_SUBMIX` / `TYPE_IP`), and automotive/USB accessories (`TYPE_USB_ACCESSORY` / `TYPE_BUS`) to prevent silent audio or dropped car sessions.
+- **Safe Exclusion List & Format-Change Lock Release**: Skips exclusive mixer locks on Bluetooth A2DP, wireless Android Auto (`TYPE_REMOTE_SUBMIX` / `TYPE_IP`), and automotive/USB accessories (`TYPE_USB_ACCESSORY` / `TYPE_BUS`), clearing any stale `MIXER_BEHAVIOR_BIT_PERFECT` lock both when switching to remote/Bluetooth routes and inside `DirectOutputAudioSink.configure()` whenever sample rate or PCM encoding changes (e.g. `FLAC PCM_FLOAT` → `MP3 PCM_16BIT`).
+- **Error Recovery & Skip Guard (`MusicService.onPlayerError`)**: Logs full `PlaybackException` diagnostics (`errorCodeName`, `message`, `cause`, `title`, `format`, `uri`), performs a single sink-reset retry on `ERROR_CODE_AUDIO_TRACK_INIT_FAILED` / `ERROR_CODE_AUDIO_TRACK_WRITE_FAILED`, falls back to `Uri.fromFile(...)` if needed, and stops runaway skipping after `5` consecutive errors (`MAX_CONSECUTIVE_PLAYBACK_ERRORS`).
+- **Bluetooth A2DP/BLE Priority & Android Auto Isolation**: Prioritizes `TYPE_BLUETOOTH_A2DP` / `TYPE_BLE_HEADSET` / `TYPE_BLE_SPEAKER` over narrowband `TYPE_BLUETOOTH_SCO`, hides duplicate `BLE_HEADSET` entries in the route selector when A2DP is active, clears pinned local speaker IDs when external sinks connect, restricts `connectedCarControllers` strictly to projected car/automotive sessions, and ignores local `preferredAudioDeviceId` overrides during Android Auto playback.
 - **32-Bit Float PCM & Pinned Output**: Requests `C.ENCODING_PCM_FLOAT` when supported and allows pinning or switching a preferred `AudioDeviceInfo` either from Audio Settings or live from the `TopAppBar` / `FullPlayer` via `AudioOutputRouteButton` and `AudioOutputSelectorSheet` (`PlaybackManager.updatePreferredAudioDeviceId(...)`, dynamically reflecting Android Auto car mode, Bluetooth A2DP/BLE, USB DAC / wired headphones, or built-in speaker without interrupting active playback).
 
 ### 5.2 Live Signal Path & Bluetooth A2DP Telemetry
-- **Signal Path (`OutputConfiguration.kt`, `OutputConfigurationUtils.kt`, `AudioDetailsBottomSheet`)**: Displays end-to-end **Source** → **DSP / Transcoding** → **Hardware Output** with live verdicts (**Bit-Perfect**, **32-bit Float**, **Resampled / Downsampled**, **Lossy Bluetooth Link**).
+- **Signal Path (`OutputConfiguration.kt`, `OutputConfigurationUtils.kt`, `AudioDetailsBottomSheet`)**: Displays end-to-end **Source** → **DSP / Transcoding** → **Hardware Output** with live verdicts (**Bit-Perfect**, **32-bit Float**, **Resampled / Downsampled**, **Lossy Bluetooth Link**). `OutputConfigurationUtils.classify()` honors persisted `pcmFloatModeEnabled` and `intentional16BitQuantization` flags so Hi-Res / FLAC / Hi-Fi tracks never show false `PCM_FLOAT_MODE_DISABLED` warnings when 32-bit float is already enabled.
+- **Android Auto MediaSession Stability (`MusicAudioPlayerAdapter.kt`)**: Uses atomic `PositionSupplier.getExtrapolating()` during active playback, maintains stable `STATE_READY` session reporting without `STATE_BUFFERING` IPC storms, deduplicates `setCustomLayout` / quality badge IPC updates, and resolves live `HI-RES` / `HI-FI` badges from actual track/output specs.
 - **Bluetooth Codec Inspection (`BluetoothAudioInspector.kt`)**: Reads `BluetoothCodecStatus` (Android 15/16 `extendedCodecType` + legacy fallback) to detect **LDAC**, **LHDC**, **aptX HD / Adaptive / Classic**, **LC3**, **Opus**, **AAC**, and **SBC** with active sample rate/bit depth, surfacing Now Playing pills (`LDAC 96k/24b`, `BIT-PERFECT`, `ANDROID AUTO`) and amber lossy-link warnings (`SBC ↓` / `AAC ↓`). Reconfiguration on BT route/codec events is debounced (800 ms) to prevent double player rebuilds.
 
 ---

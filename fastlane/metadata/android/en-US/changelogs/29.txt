@@ -1,0 +1,5 @@
+v2.4.2 — Audio Transparency, Android Auto & Stability
+• Restored 32-bit float transparency on Bluetooth & Android Auto with v2.3.0-aligned DSP
+• Cleared stale USB bit-perfect mixer locks on format change (FLAC→MP3) & guarded error skips
+• Fixed cold-start snapshot crash, false 32-bit float warning & Android Auto seek/quality badges
+• Upgraded Coil 3.7.0, split About licenses cleanly, removed duplicate update option & fixed Support button

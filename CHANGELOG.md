@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.4.2] — `versionCode 29`
+
+### Fixed — Audio Engine, Bluetooth & Android Auto
+- **32-Bit Float Transparency on Bluetooth & Android Auto (`OutputDepthPolicy.kt`, `HiResDspAudioProcessor.kt`, `AudioSettingsStore.kt`)**: Eliminated premature 16-bit integer down-quantization + TPDF dither before Android's `AudioFlinger` 32-bit float mixer/resampler whenever DSP and lossy headroom are inactive, preserving untouched `PCM_FLOAT` / high-depth streams with 0% extra CPU overhead. Aligned `HiResDspAudioProcessor` and `AudioSettingsStore` 1:1 with `v2.3.0` so 16-bit integer pipelines avoid raw truncation by Media3's `ToInt16PcmAudioProcessor`.
+- **Stale Bit-Perfect Mixer Lock & MP3 Skip Protection (`DirectOutputAudioSink.kt`, `MusicRenderersFactory.kt`, `MusicService.kt`)**: Released stale `MIXER_BEHAVIOR_BIT_PERFECT` locks inside `DirectOutputAudioSink.configure()` whenever sample rate or PCM encoding changes (e.g. `FLAC PCM_FLOAT` → `MP3 PCM_16BIT`), added full `onPlayerError` diagnostic logging, single sink-reset retry on `ERROR_CODE_AUDIO_TRACK_INIT_FAILED` / `WRITE_FAILED`, and a `MAX_CONSECUTIVE_PLAYBACK_ERRORS = 5` guard to prevent runaway skipping.
+- **Bluetooth & Android Auto Routing Isolation (`MusicService.kt`, `AudioRoutingController.kt`, `AndroidAutoBrowseDelegate.kt`, `PlaybackManager.kt`)**:
+  - Restricted `connectedCarControllers` strictly to projected car / automotive sessions so companion controllers never hijack Bluetooth headphones into Car Mode.
+  - Prioritized `TYPE_BLUETOOTH_A2DP` / `TYPE_BLE_HEADSET` / `TYPE_BLE_SPEAKER` over narrowband `TYPE_BLUETOOTH_SCO`, hid duplicate `BLE_HEADSET` entries in the route selector when A2DP is active, cleared pinned speaker IDs when external sinks connect, and isolated Android Auto routing from local `preferredAudioDeviceId` overrides.
+  - Cleared stale bit-perfect mixer attributes when switching to Bluetooth or remote routes.
+- **Android Auto Seek, Play/Pause & Quality Badges (`MusicAudioPlayerAdapter.kt`, `MusicService.kt`, `AndroidAutoBrowseDelegate.kt`)**: Used atomic `PositionSupplier.getExtrapolating()` during active playback, stabilized `MediaSession` state transitions to avoid `STATE_BUFFERING` IPC storms, deduplicated `setCustomLayout` / quality badge IPC updates, and exposed live `HI-RES` / `HI-FI` quality badges classified from real track/output specs.
+- **False `PCM 32-bit float` Warning (`OutputConfigurationUtils.kt`, `AudioRoutingController.kt`, `MusicService.kt`)**: Unified source-of-truth checks using persisted `pcmFloatModeEnabled` and `intentional16BitQuantization` flags so Hi-Res / FLAC / Hi-Fi tracks never falsely report 32-bit float as disabled.
+
+### Fixed — Cold Start, Settings & About
+- **Reliable First-Tap Cold Start (`PlaybackManager.kt`, `MainActivity.kt`)**: Wrapped initial Compose snapshot reads in `Snapshot.withoutReadObservation` to eliminate the cold-start `IllegalStateException` that required a second tap after `force-stop` (**verified `209 ms` cold launch** on Nothing Phone 2).
+- **About & Settings Cleanup (`AboutActivity.kt`, `SettingsActivity.kt`)**: Removed the duplicate *"Check for updates"* entry from Settings (kept exclusively in About), split grouped Open Source License entries so every library displays its single exact `BuildConfig.LIB_*_VERSION`, and fixed clipped text on the Support button.
+- **Updated Coil to `3.7.0` (`gradle/libs.versions.toml`, `MusicApplication.kt`, `AudioThumbnailFetcher.kt`, UI)**: Migrated image loading cleanly to `coil3` (`coil-compose` + `coil-network-okhttp` `3.7.0`).
+
+### Verified (`Nothing Phone 2`, Android 16, `v2.4.2-testing`)
+- **Live Android Auto In-Car Test (`REMOTE_SUBMIX`)**: Clean audiophile playback confirmed with **0** `FATAL EXCEPTION`, **0** `ANR`, **0** `ExoPlayer error` / `PlaybackException`, **0** `MediaSession` errors, and `Delayed writes: 0`.
+- **Efficiency & 120 Hz Fluidity**: `0.0%` idle CPU, `7.6%` of 1 core during playback (`<1%` total), `111.5–141.5 MB PSS`, **`0.48%` jank** across `49,406` frames (`P50 8 ms`, GPU `P50 4 ms`), and **`209 ms` cold start**.
+
+---
+
 ## [2.4.1] — `versionCode 28`
 
 ### Added

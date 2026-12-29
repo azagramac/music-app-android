@@ -90,4 +90,4 @@ When bumping a release version:
 | `TELEGRAM_BOT_TOKEN` | Optional Telegram Bot token (`@BotFather`) for APK delivery |
 | `TELEGRAM_CHAT_ID` | Optional destination Telegram user, group, or channel ID |
 
-Trigger a release by pushing a `v*` tag (e.g. `git tag v2.4.1 && git push origin v2.4.1`) or running **Actions → Build package APK → Run workflow** manually.
+Trigger a release by pushing a `v*` tag (e.g. `git tag v2.4.2 && git push origin v2.4.2`) or running **Actions → Build package APK → Run workflow** manually.
