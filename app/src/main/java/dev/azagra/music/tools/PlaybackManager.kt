@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import android.media.audiofx.Visualizer
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -509,8 +510,9 @@ class PlaybackManager private constructor(private val context: Context) {
     }
 
     val uiState: StateFlow<PlaybackUiState> by lazy {
+        val initialState = Snapshot.withoutReadObservation { buildUiState() }
         snapshotFlow { buildUiState() }
-            .stateIn(managerScope, SharingStarted.Eagerly, buildUiState())
+            .stateIn(managerScope, SharingStarted.Eagerly, initialState)
     }
     var currentOutputIcon by mutableStateOf(Icons.Default.Speaker)
     var currentVolumePercent by mutableFloatStateOf(0f)
@@ -607,10 +609,12 @@ class PlaybackManager private constructor(private val context: Context) {
 
         fun getInstance(context: Context): PlaybackManager {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: PlaybackManager(context.applicationContext).also { 
-                    INSTANCE = it
-                    it.bindService()
-                    it.initAudioOutputMonitoring()
+                INSTANCE ?: Snapshot.withoutReadObservation {
+                    PlaybackManager(context.applicationContext).also {
+                        INSTANCE = it
+                        it.bindService()
+                        it.initAudioOutputMonitoring()
+                    }
                 }
             }
         }
@@ -1118,14 +1122,14 @@ class PlaybackManager private constructor(private val context: Context) {
         val prev = getPreviousSong()
         managerScope.launch(Dispatchers.IO) {
             runSafeUnit("PlaybackManager", "preloadSurroundingArtwork") {
-                val imageLoader = coil.Coil.imageLoader(context)
+                val imageLoader = coil3.SingletonImageLoader.get(context)
                 val displayWidth = context.resources.displayMetrics.widthPixels
                 listOfNotNull(next, prev).distinctBy { it.id }.forEach { s ->
                     val model = s.coverUrl ?: s.uri
-                    val request = coil.request.ImageRequest.Builder(context)
+                    val request = coil3.request.ImageRequest.Builder(context)
                         .data(model)
                         .size(displayWidth)
-                        .precision(coil.size.Precision.INEXACT)
+                        .precision(coil3.size.Precision.INEXACT)
                         .build()
                     imageLoader.enqueue(request)
                 }

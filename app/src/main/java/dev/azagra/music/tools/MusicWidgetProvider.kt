@@ -22,6 +22,11 @@ import dev.azagra.music.widget.WidgetPlaybackSnapshot
 import dev.azagra.music.widget.WidgetRenderer
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 
 import android.content.ContentUris
 import android.media.MediaMetadataRetriever
@@ -442,7 +447,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
         }
 
         suspend fun fetchAlbumArt(context: Context, song: Song): Bitmap? {
-            val loader = coil.Coil.imageLoader(context)
+            val loader = SingletonImageLoader.get(context)
             val artUri = if (song.coverUrl != null) {
                 song.coverUrl.toUri()
             } else if (song.albumArtUri != null) {
@@ -452,24 +457,14 @@ class MusicWidgetProvider : AppWidgetProvider() {
             } else {
                 song.uri
             }
-            val request = coil.request.ImageRequest.Builder(context)
+            val request = ImageRequest.Builder(context)
                 .data(artUri)
                 .size(512, 512)
                 .allowHardware(false)
                 .build()
 
             val result = loader.execute(request)
-            var bitmap = (result as? coil.request.SuccessResult)?.drawable?.let {
-                val bmp = createBitmap(
-                    it.intrinsicWidth.coerceAtLeast(1),
-                    it.intrinsicHeight.coerceAtLeast(1),
-                    Bitmap.Config.ARGB_8888
-                )
-                val canvas = Canvas(bmp)
-                it.setBounds(0, 0, canvas.width, canvas.height)
-                it.draw(canvas)
-                bmp
-            }
+            var bitmap = (result as? SuccessResult)?.image?.toBitmap()
 
             if (bitmap == null) {
                 runSafeUnit("MusicWidgetProvider", "extractEmbeddedArt") {

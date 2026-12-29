@@ -18,7 +18,7 @@ HSPLandroidx/compose/material3/**;->**(**)**
 # Media3 audio playback & session pipeline
 HSPLandroidx/media3/**;->**(**)**
 
-# Room 3 database runtime, Coil image pipeline, and OkHttp streaming/OTA networking
+# Room 3 database runtime, Coil 3 image pipeline, and OkHttp streaming/OTA networking
 HSPLandroidx/room3/**;->**(**)**
-HSPLcoil/**;->**(**)**
+HSPLcoil3/**;->**(**)**
 HSPLokhttp3/**;->**(**)**

@@ -20,10 +20,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.ColorUtils
-import coil.imageLoader
-import coil.request.CachePolicy
-import coil.request.ImageRequest
-import coil.request.SuccessResult
+import coil3.imageLoader
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
+import coil3.request.SuccessResult
+import coil3.request.allowHardware
+import coil3.toBitmap
 import dev.azagra.music.tools.Song
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -190,22 +192,9 @@ fun rememberArtworkPalette(
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .allowHardware(false)
                     .build()
-                val result = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
+                val result = (context.imageLoader.execute(request) as? SuccessResult)?.image
                 if (result != null) {
-                    val bitmap = when (result) {
-                        is BitmapDrawable -> result.bitmap
-                        else -> {
-                            val bmp = createBitmap(
-                                result.intrinsicWidth.coerceAtLeast(1),
-                                result.intrinsicHeight.coerceAtLeast(1),
-                                Bitmap.Config.ARGB_8888
-                            )
-                            val canvas = AndroidCanvas(bmp)
-                            result.setBounds(0, 0, canvas.width, canvas.height)
-                            result.draw(canvas)
-                            bmp
-                        }
-                    }
+                    val bitmap = result.toBitmap()
                     withContext(Dispatchers.Default) {
                         extractPaletteFromBitmap(bitmap, isDarkTheme)
                     }

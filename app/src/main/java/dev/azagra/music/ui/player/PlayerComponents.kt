@@ -107,8 +107,12 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.CachePolicy
+import coil3.request.crossfade
+import coil3.request.error
+import coil3.request.fallback
 import dev.azagra.music.R
 import dev.azagra.music.tools.PlaybackManager
 import dev.azagra.music.tools.SettingsManager
@@ -123,7 +127,6 @@ import dev.azagra.music.ui.components.WaveformVisualizer
 import dev.azagra.music.ui.components.rememberActiveAudioRouteState
 import androidx.compose.ui.draw.drawWithCache
 import androidx.lifecycle.repeatOnLifecycle
-import coil.request.CachePolicy
 import dev.azagra.music.ui.screens.resume.MicroWaveProgressBar
 import dev.azagra.music.ui.activities.EqualizerActivity
 import dev.azagra.music.ui.sheets.AddToPlaylistDialog

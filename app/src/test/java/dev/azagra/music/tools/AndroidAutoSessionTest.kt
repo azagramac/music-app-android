@@ -100,6 +100,61 @@ class AndroidAutoSessionTest {
     }
 
     @Test
+    fun resolveAndroidAutoQualityBadgeClassifiesFromRealSpecsEvenWhenCachedFlagsDisabled() {
+        assertEquals(
+            "HI-FI FLAC 16/44.1",
+            MusicService.resolveAndroidAutoQualityBadgeFromSpecs(
+                cachedIsHiRes = false,
+                cachedIsHiFi = false,
+                format = "FLAC",
+                path = "/storage/emulated/0/Music/Time.flac",
+                sampleRate = 44_100,
+                bitDepth = 16,
+                bitrate = 950_000,
+                detailed = true,
+            ),
+        )
+        assertEquals(
+            "HI-FI FLAC",
+            MusicService.resolveAndroidAutoQualityBadgeFromSpecs(
+                cachedIsHiRes = false,
+                cachedIsHiFi = false,
+                format = "FLAC",
+                path = "/storage/emulated/0/Music/Time.flac",
+                sampleRate = 44_100,
+                bitDepth = 16,
+                bitrate = 950_000,
+                detailed = false,
+            ),
+        )
+        assertEquals(
+            "HI-RES FLAC 24/96",
+            MusicService.resolveAndroidAutoQualityBadgeFromSpecs(
+                cachedIsHiRes = false,
+                cachedIsHiFi = false,
+                format = "",
+                path = "/storage/emulated/0/Music/Master.flac",
+                sampleRate = 96_000,
+                bitDepth = 24,
+                bitrate = 2_800_000,
+                detailed = true,
+            ),
+        )
+        assertNull(
+            MusicService.resolveAndroidAutoQualityBadgeFromSpecs(
+                cachedIsHiRes = false,
+                cachedIsHiFi = false,
+                format = "MP3",
+                path = "/storage/emulated/0/Music/Track.mp3",
+                sampleRate = 44_100,
+                bitDepth = null,
+                bitrate = 320_000,
+                detailed = true,
+            )
+        )
+    }
+
+    @Test
     fun albumAndSubtitleFormatPreserveMetadataWhenNoBadge() {
         assertEquals("Animals • HI-RES FLAC 24/96", MusicService.formatAndroidAutoAlbumWithBadge("Animals", "HI-RES FLAC 24/96"))
         assertEquals("Animals", MusicService.formatAndroidAutoAlbumWithBadge("Animals", null))

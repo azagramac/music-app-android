@@ -2809,73 +2809,7 @@ fun SettingsScreen(
                             icon = Icons.Default.Favorite,
                             position = SectionPosition.MIDDLE,
                             onClick = { showDonateDialog = true }
-                        ) 
-
-                        if (BuildConfig.HAS_IN_APP_UPDATER) {
-                            var manualStatus by remember {
-                                mutableStateOf(dev.azagra.music.core.ManualOtaStatus.IDLE)
-                            }
-                            var manualRelease by remember { mutableStateOf<dev.azagra.music.core.GitHubReleaseInfo?>(null) }
-                            val updateScope = rememberCoroutineScope()
-
-                            manualRelease?.let { release ->
-                                dev.azagra.music.ui.sheets.AppUpdateAvailableSheet(
-                                    release = release,
-                                    onDismiss = { manualRelease = null },
-                                    onSkipVersion = {
-                                        dev.azagra.music.core.AppUpdateManager.skipVersion(context, release.tagName)
-                                        manualRelease = null
-                                    }
-                                )
-                            }
-
-                            val checkingUpdate = manualStatus == dev.azagra.music.core.ManualOtaStatus.CHECKING
-                            val updateSubtitle = when (manualStatus) {
-                                dev.azagra.music.core.ManualOtaStatus.IDLE -> stringResource(R.string.app_update_check_desc)
-                                dev.azagra.music.core.ManualOtaStatus.CHECKING -> stringResource(R.string.app_update_checking)
-                                dev.azagra.music.core.ManualOtaStatus.UP_TO_DATE -> stringResource(R.string.app_update_up_to_date)
-                                dev.azagra.music.core.ManualOtaStatus.ERROR -> stringResource(R.string.app_update_check_error)
-                            }
-
-                            SettingsPreferenceItem(
-                                headlineText = stringResource(R.string.app_update_check_title),
-                                supportingText = updateSubtitle,
-                                icon = Icons.Default.CloudDownload,
-                                position = SectionPosition.MIDDLE,
-                                onClick = {
-                                    if (!checkingUpdate) {
-                                        manualStatus = dev.azagra.music.core.ManualOtaStatus.CHECKING
-                                        updateScope.launch {
-                                            when (val outcome = dev.azagra.music.core.AppUpdateManager.checkNow(context)) {
-                                                is dev.azagra.music.core.ManualOtaCheckOutcome.UpdateAvailable -> {
-                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.IDLE
-                                                    manualRelease = outcome.release
-                                                }
-                                                is dev.azagra.music.core.ManualOtaCheckOutcome.UpToDate -> {
-                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.UP_TO_DATE
-                                                    Toast.makeText(
-                                                        context,
-                                                        resources.getString(R.string.app_update_up_to_date),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                                is dev.azagra.music.core.ManualOtaCheckOutcome.Error -> {
-                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.ERROR
-                                                    Toast.makeText(
-                                                        context,
-                                                        resources.getString(R.string.app_update_check_error),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
-                                                }
-                                                is dev.azagra.music.core.ManualOtaCheckOutcome.Disabled -> {
-                                                    manualStatus = dev.azagra.music.core.ManualOtaStatus.IDLE
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            )
-                        }
+                        )
 
                         SettingsPreferenceItem(
                             headlineText = stringResource(R.string.about),

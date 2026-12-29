@@ -3,6 +3,7 @@ package dev.azagra.music.playback
 import dev.azagra.music.tools.ArtworkContentProvider
 import dev.azagra.music.tools.MusicService
 import dev.azagra.music.tools.PlaybackManager
+import dev.azagra.music.tools.SettingsManager
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -38,14 +39,19 @@ class MusicAudioPlayerAdapter(
             Player.COMMAND_SET_MEDIA_ITEM,
             Player.COMMAND_CHANGE_MEDIA_ITEMS,
             Player.COMMAND_SET_REPEAT_MODE,
-            Player.COMMAND_SET_SHUFFLE_MODE
+            Player.COMMAND_SET_SHUFFLE_MODE,
+            Player.COMMAND_SET_SPEED_AND_PITCH,
         )
         .build()
 
     override fun getState(): State {
         val pm = PlaybackManager.getInstance(service)
-        val currentSong = pm.currentSong ?: pm.playbackStateSaver.restore()?.savedSong
-        val isPlaying = service.isPlaying()
+        val settings = SettingsManager.getInstance(service)
+        val currentSong = service.currentSong() ?: pm.currentSong ?: pm.playbackStateSaver.restore()?.savedSong
+        val playWhenReady = service.playWhenReadyState()
+        val playbackState = service.sessionPlaybackState(hasSong = currentSong != null)
+        val playbackParameters = service.effectivePlaybackParameters()
+        val isActivelyAdvancing = playWhenReady && playbackState == Player.STATE_READY
 
         val playWhenReadyReason = if (service.wasPlayingBeforeLoss) {
             Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
@@ -55,8 +61,11 @@ class MusicAudioPlayerAdapter(
 
         val stateBuilder = State.Builder()
             .setAvailableCommands(availableCommands)
-            .setPlayWhenReady(isPlaying, playWhenReadyReason)
-            .setPlaybackState(if (currentSong != null) Player.STATE_READY else Player.STATE_IDLE)
+            .setPlayWhenReady(playWhenReady, playWhenReadyReason)
+            .setPlaybackState(playbackState)
+            .setPlaybackParameters(playbackParameters)
+            .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
+            .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .setRepeatMode(pm.repeatMode)
             .setShuffleModeEnabled(pm.isShuffle)
 
@@ -66,25 +75,24 @@ class MusicAudioPlayerAdapter(
 
             val isAndroidAuto = service.isAndroidAutoConnected()
             val qualityBadge = if (isAndroidAuto) {
-                MusicService.formatAndroidAutoQualityBadge(
-                    isHiRes = currentSong.isHiRes,
-                    isHiFi = currentSong.isHiFi,
-                    format = currentSong.format,
-                    bitDepth = currentSong.bitDepth,
-                    sampleRate = currentSong.sampleRate,
+                MusicService.resolveAndroidAutoQualityBadge(
+                    song = currentSong,
+                    settings = settings,
+                    outputConfig = pm.outputConfiguration,
                     detailed = true,
                 )
             } else {
                 null
             }
             val displayAlbum = MusicService.formatAndroidAutoAlbumWithBadge(currentSong.album, qualityBadge)
+            val displaySubtitle = MusicService.formatAndroidAutoSubtitleWithBadge(currentSong.artist, qualityBadge)
 
             val metadataBuilder = MediaMetadata.Builder()
                 .setTitle(currentSong.title)
                 .setDisplayTitle(currentSong.title)
                 .setArtist(currentSong.artist)
-                .setAlbumArtist(currentSong.artist)
-                .setSubtitle(currentSong.artist)
+                .setAlbumArtist(currentSong.albumArtist?.takeIf { it.isNotBlank() } ?: currentSong.artist)
+                .setSubtitle(displaySubtitle)
                 .setAlbumTitle(displayAlbum)
                 .setDescription(displayAlbum)
                 .setArtworkUri(artUri)
@@ -114,9 +122,13 @@ class MusicAudioPlayerAdapter(
             stateBuilder.setPlaylist(listOf(itemData))
             stateBuilder.setPlaylistMetadata(mediaMetadata)
             stateBuilder.setCurrentMediaItemIndex(0)
-            stateBuilder.setContentPositionMs(PositionSupplier {
-                service.currentPosition().toLong().coerceAtLeast(0L)
-            })
+            val currentPosMs = service.currentPosition().toLong().coerceAtLeast(0L)
+            val positionSupplier = if (isActivelyAdvancing) {
+                PositionSupplier.getExtrapolating(currentPosMs, playbackParameters.speed)
+            } else {
+                PositionSupplier.getConstant(currentPosMs)
+            }
+            stateBuilder.setContentPositionMs(positionSupplier)
         } else {
             currentArtworkData = null
             stateBuilder.setPlaylist(emptyList())
@@ -146,12 +158,38 @@ class MusicAudioPlayerAdapter(
             Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
                 pm.playPreviousFromService()
             }
+            Player.COMMAND_SEEK_TO_DEFAULT_POSITION -> {
+                val targetMs = if (positionMs != C.TIME_UNSET) positionMs else 0L
+                service.seekTo(targetMs.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
+            Player.COMMAND_SEEK_BACK -> {
+                val targetMs = if (positionMs != C.TIME_UNSET) {
+                    positionMs
+                } else {
+                    service.currentPosition().toLong() - SEEK_INCREMENT_MS
+                }
+                service.seekTo(targetMs.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
+            Player.COMMAND_SEEK_FORWARD -> {
+                val dur = service.duration().toLong().takeIf { it > 0L } ?: (pm.currentSong?.duration ?: Long.MAX_VALUE)
+                val targetMs = if (positionMs != C.TIME_UNSET) {
+                    positionMs
+                } else {
+                    (service.currentPosition().toLong() + SEEK_INCREMENT_MS).coerceAtMost(dur)
+                }
+                service.seekTo(targetMs.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            }
             else -> {
                 if (positionMs != C.TIME_UNSET) {
-                    service.seekTo(positionMs.toInt())
+                    service.seekTo(positionMs.coerceAtLeast(0L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                 }
             }
         }
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
+        service.setPlaybackParams(playbackParameters.speed, playbackParameters.pitch)
         return Futures.immediateVoidFuture()
     }
 
@@ -201,5 +239,9 @@ class MusicAudioPlayerAdapter(
         } else {
             mainHandler.post { invalidateState() }
         }
+    }
+
+    companion object {
+        private const val SEEK_INCREMENT_MS = 10_000L
     }
 }

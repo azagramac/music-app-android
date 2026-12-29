@@ -94,17 +94,26 @@ internal class AudioRoutingController(
         trackConfig: AudioSink.AudioTrackConfig?,
         deviceInfo: AudioDeviceInfo?,
         directOutputActive: Boolean,
+        sourceBitDepthHint: Int? = null,
+        pcmFloatModeEnabled: Boolean = false,
+        intentional16BitQuantization: Boolean = false,
     ) {
         val effectiveDevice = deviceInfo ?: resolveFallbackOutputDeviceInfo()
         val config = if (format != null && trackConfig != null && effectiveDevice != null) {
-            val source = format.toModel()
+            val source = format.toModel(fallbackBitDepth = sourceBitDepthHint)
             val transcoding = OutputConfigurationUtils.buildOutputTranscoding(
                 audioTrackConfig = trackConfig,
                 format = format,
                 directOutputActive = directOutputActive,
             )
             val device = effectiveDevice.toModel()
-            OutputConfigurationUtils.classifyNullable(source, transcoding, device)
+            OutputConfigurationUtils.classifyNullable(
+                source = source,
+                transcoding = transcoding,
+                device = device,
+                pcmFloatModeEnabled = pcmFloatModeEnabled,
+                intentional16BitQuantization = intentional16BitQuantization,
+            )
         } else null
         PlaybackManager.getInstance(appContext).updateOutputConfiguration(config)
     }

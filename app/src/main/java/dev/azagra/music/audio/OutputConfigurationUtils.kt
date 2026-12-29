@@ -102,11 +102,15 @@ object OutputConfigurationUtils {
         source: Source?,
         transcoding: Transcoding?,
         device: Device?,
+        pcmFloatModeEnabled: Boolean = false,
+        intentional16BitQuantization: Boolean = false,
     ): OutputConfiguration? {
         return classify(
             source = source ?: return null,
             transcoding = transcoding ?: return null,
             device = device ?: return null,
+            pcmFloatModeEnabled = pcmFloatModeEnabled,
+            intentional16BitQuantization = intentional16BitQuantization,
         )
     }
 
@@ -114,6 +118,8 @@ object OutputConfigurationUtils {
         source: Source,
         transcoding: Transcoding,
         device: Device,
+        pcmFloatModeEnabled: Boolean = false,
+        intentional16BitQuantization: Boolean = false,
     ): OutputConfiguration {
         val isDownsampling = run {
             val sourceRate = source.sampleRateHz?.takeIf { it > 0 } ?: return@run false
@@ -122,14 +128,26 @@ object OutputConfigurationUtils {
         }
 
         val isPcmFloatModeDisabled = run {
+            if (pcmFloatModeEnabled || intentional16BitQuantization) return@run false
+            if (transcoding.outputMode == OutputMode.OFFLOAD || transcoding.outputMode == OutputMode.PASSTHROUGH) {
+                return@run false
+            }
+            val transcodingEncoding = transcoding.encoding ?: return@run false
+            if (transcodingEncoding == Encoding.PCM_FLOAT || transcodingEncoding == Encoding.PCM_32_BIT) {
+                return@run false
+            }
             val sourceBitDepth = source.bitDepth
                 ?: source.encoding?.let { pcmEncodingBitDepths[it] }
                 ?: return@run false
-            val transcodingEncoding = transcoding.encoding ?: return@run false
             val transcodingBitDepth = transcoding.bitDepth
                 ?: pcmEncodingBitDepths[transcodingEncoding]
                 ?: return@run false
-            sourceBitDepth > transcodingBitDepth
+            if (sourceBitDepth <= transcodingBitDepth) return@run false
+            // Do not tell the user to enable 32-bit float when the hardware route only reports <= transcodingBitDepth
+            val deviceSupportsHigherDepth = device.encodings.isEmpty() || device.encodings.any { enc ->
+                enc == Encoding.PCM_FLOAT || (pcmEncodingBitDepths[enc] ?: 0) > transcodingBitDepth
+            }
+            deviceSupportsHigherDepth
         }
 
         val isDownmixing = run {
@@ -192,10 +210,10 @@ object OutputConfigurationUtils {
         )
     }
 
-    fun Format.toModel(): Source {
+    fun Format.toModel(fallbackBitDepth: Int? = null): Source {
         val streamMimeType = getStreamMimeType()
         val encoding = guessEncoding()
-        val bitDepth = encoding?.let { pcmEncodingBitDepths[it] }
+        val bitDepth = encoding?.let { pcmEncodingBitDepths[it] } ?: fallbackBitDepth?.takeIf { it > 0 }
 
         return Source(
             sampleRateHz = sampleRate.takeIf { it != Format.NO_VALUE && it > 0 },

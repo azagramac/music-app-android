@@ -1,24 +1,23 @@
 package dev.azagra.music.library
 
-import android.content.ContentUris
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
-import android.net.Uri
-import android.os.Build
+import android.net.Uri as AndroidUri
 import android.provider.MediaStore
-import androidx.annotation.RequiresApi
-import androidx.core.graphics.drawable.toDrawable
-import coil.ImageLoader
-import coil.decode.DataSource
-import coil.fetch.DrawableResult
-import coil.fetch.FetchResult
-import coil.fetch.Fetcher
-import coil.request.Options
-import coil.size.pxOrElse
+import androidx.core.net.toUri
+import coil3.ImageLoader
+import coil3.Uri
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.Options
+import coil3.size.pxOrElse
 
 class AudioThumbnailFetcher(
-    private val uri: Uri,
+    private val uri: AndroidUri,
     private val options: Options,
     private val context: Context
 ) : Fetcher {
@@ -33,8 +32,8 @@ class AudioThumbnailFetcher(
             }.getOrNull()
 
             if (thumbnail != null) {
-                return DrawableResult(
-                    drawable = thumbnail.toDrawable(context.resources),
+                return ImageFetchResult(
+                    image = thumbnail.asImage(),
                     isSampled = true,
                     dataSource = DataSource.DISK
                 )
@@ -57,14 +56,14 @@ class AudioThumbnailFetcher(
             retriever.embeddedPicture?.let { picture ->
                 val bitmap = BitmapFactory.decodeByteArray(picture, 0, picture.size)
                 if (bitmap != null) {
-                    return DrawableResult(
-                        drawable = bitmap.toDrawable(context.resources),
+                    return ImageFetchResult(
+                        image = bitmap.asImage(),
                         isSampled = false,
                         dataSource = DataSource.DISK
                     )
                 }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // ignore
         } finally {
             runCatching { retriever.release() }
@@ -91,8 +90,8 @@ class AudioThumbnailFetcher(
                             BitmapFactory.decodeByteArray(artwork, 0, artwork.size)
                         }.getOrNull()
                         if (bitmap != null) {
-                            return DrawableResult(
-                                drawable = bitmap.toDrawable(context.resources),
+                            return ImageFetchResult(
+                                image = bitmap.asImage(),
                                 isSampled = false,
                                 dataSource = DataSource.DISK
                             )
@@ -112,7 +111,9 @@ class AudioThumbnailFetcher(
         override fun create(data: Uri, options: Options, imageLoader: ImageLoader): Fetcher? {
             val scheme = data.scheme
             if (scheme == "content" || scheme == "file") {
-                val str = data.toString().lowercase()
+                val raw = data.toString()
+                val androidUri = runCatching { raw.toUri() }.getOrNull() ?: return null
+                val str = raw.lowercase()
                 val isAudio = str.contains("audio") ||
                         str.endsWith(".mp3") ||
                         str.endsWith(".flac") ||
@@ -121,9 +122,9 @@ class AudioThumbnailFetcher(
                         str.endsWith(".m4a") ||
                         str.endsWith(".opus") ||
                         str.endsWith(".aac") ||
-                        runCatching { context.contentResolver.getType(data)?.startsWith("audio/") == true }.getOrDefault(false)
+                        runCatching { context.contentResolver.getType(androidUri)?.startsWith("audio/") == true }.getOrDefault(false)
                 if (isAudio) {
-                    return AudioThumbnailFetcher(data, options, context)
+                    return AudioThumbnailFetcher(androidUri, options, context)
                 }
             }
             return null
