@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Music banner" width="100%" />
+  <img src="https://github.com/user-attachments/assets/a3cf6c95-e642-4f97-a543-17239efa0dae" alt="Music banner" width="100%" />
   <br><br>
 
   <p align="center">
