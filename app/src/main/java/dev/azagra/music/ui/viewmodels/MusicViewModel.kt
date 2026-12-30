@@ -22,6 +22,7 @@ import dev.azagra.music.data.MusicDatabase
 import dev.azagra.music.data.PlaylistSong
 import dev.azagra.music.providers.ProvidersManager
 import dev.azagra.music.providers.RemoteLibraryRepository
+import dev.azagra.music.library.MusicFolderScope
 import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.Song
 import dev.azagra.music.tools.SettingsManager
@@ -110,11 +111,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
 
+            val settingsManager = SettingsManager.getInstance(getApplication())
+            val activeRootPath = MusicFolderScope.resolveActiveRootFile(settingsManager.musicFolderUri).absolutePath
             val volumeFilter = providersManager.getActiveLocalVolume()
             val cached = withContext(Dispatchers.IO) {
                 musicProvider.getCachedSongs()
             }.let { list ->
-                if (volumeFilter != null) list.filter { it.storageVolume == volumeFilter } else list
+                list.filter { song ->
+                    MusicFolderScope.isPathAllowed(song.path, activeRootPath) &&
+                        (volumeFilter == null || song.storageVolume == volumeFilter)
+                }
             }
             if (cached.isNotEmpty() && allSongs.isEmpty()) {
                 allSongs = cached
@@ -149,7 +155,7 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             val refreshed = musicProvider.refreshLibrary().let { list ->
                 if (volumeFilter != null) list.filter { it.storageVolume == volumeFilter } else list
             }
-            if (refreshed.isNotEmpty()) {
+            if (refreshed != allSongs) {
                 allSongs = refreshed
                 updateRandomResumeArtists(filteredSongs, force = false)
             }
@@ -173,6 +179,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        val settingsManager = SettingsManager.getInstance(getApplication())
+        val activeRootPath = MusicFolderScope.resolveActiveRootFile(settingsManager.musicFolderUri).absolutePath
         val volumeFilter = providersManager.getActiveLocalVolume()
         val fullSynced = musicProvider.syncSongs()
         val synced = if (volumeFilter != null) {
@@ -181,43 +189,21 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
             fullSynced
         }
 
+        val folderSwitchPending = settingsManager.isInitialFolderScanPending
+        if (folderSwitchPending) {
+            settingsManager.isInitialFolderScanPending = false
+        }
+
         if (synced.isNotEmpty()) {
-            val settingsManager = SettingsManager.getInstance(getApplication())
-            if (settingsManager.isInitialFolderScanPending) {
-                if (!settingsManager.showAllFoldersOnStart) {
-                    val uriStr = settingsManager.musicFolderUri
-                    if (!uriStr.isNullOrBlank()) {
-                        try {
-                            val uri = uriStr.toUri()
-                            val pathSegment = uri.lastPathSegment?.substringAfterLast(":")
-                            if (!pathSegment.isNullOrBlank()) {
-                                val targetFolder = pathSegment.substringAfterLast("/")
-                                val allowedFolderNames = synced.filter { song ->
-                                    song.path.contains("/$pathSegment/", ignoreCase = true) ||
-                                    song.path.contains("/$targetFolder/", ignoreCase = true)
-                                }.map { it.folderName }.toSet()
-
-                                val allFolderNames = synced.map { it.folderName }.toSet()
-                                val foldersToHide = allFolderNames - allowedFolderNames
-                                settingsManager.hiddenFolders = foldersToHide
-                            }
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
-                    }
-                }
-                settingsManager.isInitialFolderScanPending = false
-            }
-
             if (synced != allSongs) {
                 allSongs = synced
             }
             updateRandomResumeArtists(filteredSongs)
         } else {
-            if (volumeFilter != null) {
+            val hasStaleOutsideScope = allSongs.any { !MusicFolderScope.isPathAllowed(it.path, activeRootPath) }
+            if (volumeFilter != null || folderSwitchPending || hasStaleOutsideScope || allSongs.isEmpty()) {
                 allSongs = emptyList()
-            } else if (allSongs.isEmpty()) {
-                allSongs = emptyList()
+                updateRandomResumeArtists(filteredSongs)
             }
         }
     }

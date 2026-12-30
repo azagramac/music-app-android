@@ -129,6 +129,8 @@ class MusicProvider(private val context: Context) {
         val sortOrder = "${MediaStore.Audio.Media.TITLE} ASC"
 
         val overrides = database.songOverrideDao().getAllOverrides().associateBy { it.songId }
+        val activeRootDir = MusicFolderScope.resolveActiveRootFile(settingsManager.musicFolderUri)
+        val activeRootPath = activeRootDir.absolutePath
 
         context.contentResolver.query(
             collection,
@@ -155,6 +157,7 @@ class MusicProvider(private val context: Context) {
             while (cursor.moveToNext()) {
                 val data = cursor.getString(dataColumn)
                 if (data.isNullOrBlank()) continue
+                if (!MusicFolderScope.isPathAllowed(data, activeRootPath)) continue
 
                 val extension = data.substringAfterLast(".", "").lowercase()
                 if (extension !in audioExtensions) continue
@@ -402,31 +405,8 @@ class MusicProvider(private val context: Context) {
             }
         }
 
-        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        if (musicDir.exists()) scanDirForMissing(musicDir)
-
-        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        if (downloadsDir.exists()) scanDirForMissing(downloadsDir)
-
-        val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        if (documentsDir.exists()) scanDirForMissing(documentsDir)
-
-        val audioFolderUriStr = settingsManager.musicFolderUri
-        if (!audioFolderUriStr.isNullOrBlank()) {
-            runSafeUnit("MusicProvider", "scanCustomAudioFolder") {
-                val customFolder = if (audioFolderUriStr.startsWith("/")) {
-                    File(audioFolderUriStr)
-                } else {
-                    val uri = audioFolderUriStr.toUri()
-                    if (uri.scheme == "file") {
-                        File(uri.path ?: audioFolderUriStr)
-                    } else {
-                        val pathSegment = uri.lastPathSegment?.substringAfterLast(":")
-                        if (!pathSegment.isNullOrBlank()) File(Environment.getExternalStorageDirectory(), pathSegment) else null
-                    }
-                }
-                if (customFolder != null && customFolder.exists()) scanDirForMissing(customFolder)
-            }
+        if (activeRootDir.exists()) {
+            scanDirForMissing(activeRootDir)
         }
 
         if (missingFiles.isNotEmpty()) {
@@ -475,38 +455,18 @@ class MusicProvider(private val context: Context) {
             }
         }
 
-        // Recursively find all audio files in standard music directories
-        val musicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)
-        if (musicDir.exists()) collectAudioFiles(musicDir)
-
-        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        if (downloadsDir.exists()) collectAudioFiles(downloadsDir)
-
-        val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        if (documentsDir.exists()) collectAudioFiles(documentsDir)
-
-        val audioFolderUriStr = settingsManager.musicFolderUri
-        if (!audioFolderUriStr.isNullOrBlank()) {
-            try {
-                val customFolder = if (audioFolderUriStr.startsWith("/")) {
-                    File(audioFolderUriStr)
-                } else {
-                    val uri = audioFolderUriStr.toUri()
-                    if (uri.scheme == "file") {
-                        File(uri.path ?: audioFolderUriStr)
-                    } else {
-                        val pathSegment = uri.lastPathSegment?.substringAfterLast(":")
-                        if (!pathSegment.isNullOrBlank()) File(Environment.getExternalStorageDirectory(), pathSegment) else null
-                    }
-                }
-                if (customFolder != null && customFolder.exists()) collectAudioFiles(customFolder)
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+        // Scan ONLY the active configured folder (or default Music directory if none is configured)
+        val activeRootDir = MusicFolderScope.resolveActiveRootFile(settingsManager.musicFolderUri)
+        val activeRootPath = activeRootDir.absolutePath
+        if (activeRootDir.exists()) {
+            collectAudioFiles(activeRootDir)
         }
 
         getCachedSongs().forEach {
-            if (it.path.isNotBlank() && File(it.path).exists()) {
+            if (it.path.isNotBlank() &&
+                MusicFolderScope.isPathAllowed(it.path, activeRootPath) &&
+                File(it.path).exists()
+            ) {
                 filesToScan.add(it.path)
             }
         }
