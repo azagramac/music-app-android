@@ -4,7 +4,10 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri as AndroidUri
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.Uri
@@ -13,6 +16,7 @@ import coil3.decode.DataSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
+import coil3.request.ImageRequest
 import coil3.request.Options
 import coil3.size.pxOrElse
 import com.kyant.taglib.TagLib
@@ -146,13 +150,35 @@ class AudioThumbnailFetcher(
 
     companion object {
         private val recentlyUpdatedUris = ConcurrentHashMap<String, Long>()
+        private val artworkVersions = mutableStateMapOf<String, Long>()
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
         fun markArtworkUpdated(uri: AndroidUri) {
-            recentlyUpdatedUris[uri.toString()] = System.currentTimeMillis()
+            val key = uri.toString()
+            val version = System.currentTimeMillis()
+            recentlyUpdatedUris[key] = version
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                artworkVersions[key] = version
+            } else {
+                mainHandler.post { artworkVersions[key] = version }
+            }
         }
 
         fun isArtworkRecentlyUpdated(uri: AndroidUri): Boolean =
             recentlyUpdatedUris.containsKey(uri.toString())
+
+        /**
+         * Compose-observable artwork revision for a specific URI/ImageRequest.
+         * Reading this inside a song cover composable subscribes ONLY that song's key,
+         * triggering zero recompositions for untouched rows in lists.
+         */
+        fun artworkVersionFor(model: Any?): Long {
+            val key = when (model) {
+                is ImageRequest -> model.data.toString()
+                else -> model?.toString()
+            } ?: return 0L
+            return artworkVersions[key] ?: 0L
+        }
     }
 
     class Factory(private val context: Context) : Fetcher.Factory<Uri> {
