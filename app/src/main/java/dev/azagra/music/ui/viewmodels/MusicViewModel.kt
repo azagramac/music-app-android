@@ -27,6 +27,7 @@ import dev.azagra.music.library.MusicProvider
 import dev.azagra.music.tools.Song
 import dev.azagra.music.tools.SettingsManager
 import dev.azagra.music.library.MetadataManager
+import dev.azagra.music.library.MetadataWriteResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -215,29 +216,38 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         album: String,
         genre: String?,
         coverUri: android.net.Uri?,
-        onSuccess: () -> Unit
+        onSuccess: (Song) -> Unit,
+        onNeedsWritePermission: (IntentSender) -> Unit = {},
+        onUnsupportedFormat: () -> Unit = {},
+        onError: (String) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val success = metadataManager.updateSongMetadata(
-                songId = song.id,
-                title = title,
-                artist = artist,
-                album = album,
-                genre = genre,
-                coverUri = coverUri?.toString()
-            )
-            if (success) {
-                allSongs = allSongs.map {
-                    if (it.id == song.id) it.copy(
-                        title = title,
-                        artist = artist,
-                        album = album,
-                        genre = genre ?: it.genre,
-                        coverUrl = coverUri?.toString() ?: it.coverUrl
-                    ) else it
+            when (
+                val result = metadataManager.updateSongMetadata(
+                    song = song,
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    genre = genre,
+                    coverUri = coverUri,
+                )
+            ) {
+                is MetadataWriteResult.Success -> {
+                    val updatedSong = song.copy(
+                        title = title.trim().ifBlank { song.title },
+                        artist = artist.trim().ifBlank { song.artist },
+                        album = album.trim().ifBlank { song.album },
+                        genre = genre?.trim()?.takeIf { it.isNotEmpty() },
+                        coverUrl = null,
+                    )
+                    allSongs = allSongs.map { if (it.id == song.id) updatedSong else it }
+                    musicProvider.updateSongInCache(updatedSong)
+                    onSuccess(updatedSong)
+                    syncSongsInternal()
                 }
-                onSuccess()
-                syncSongsInternal()
+                is MetadataWriteResult.NeedsWritePermission -> onNeedsWritePermission(result.intentSender)
+                is MetadataWriteResult.UnsupportedFormat -> onUnsupportedFormat()
+                is MetadataWriteResult.Failure -> onError(result.reason)
             }
         }
     }

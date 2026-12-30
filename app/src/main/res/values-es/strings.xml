@@ -283,6 +283,9 @@
     <string name="categories">Categorías</string>
     <string name="edit_information">Editar Información</string>
     <string name="info_updated">Información actualizada</string>
+    <string name="edit_metadata_unsupported_format">Este formato no se puede editar directamente en el archivo (WAV y pistas remotas no compatibles)</string>
+    <string name="edit_metadata_write_denied">Se necesita permiso de escritura para guardar los cambios en el archivo de audio</string>
+    <string name="edit_metadata_write_failed">No se pudieron guardar los cambios en el archivo de audio</string>
     <string name="info_restored">Información restaurada</string>
     <string name="player_queue">Cola</string>
     <string name="player_options">Opciones</string>

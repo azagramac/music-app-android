@@ -2994,6 +2994,19 @@ fun MainScreen(
             activePlaylistId = playbackManager.activePlaylistId
         )
     }
+    var pendingMetadataRetry by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val metadataWriteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val retry = pendingMetadataRetry
+        pendingMetadataRetry = null
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            retry?.invoke()
+        } else {
+            Toast.makeText(context, resources.getString(R.string.edit_metadata_write_denied), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     if (showEditSheet) {
         editingSong?.let { song ->
             EditSongBottomSheet(
@@ -3014,23 +3027,39 @@ fun MainScreen(
                     )
                 },
                 onSave = { updatedTitle, updatedArtist, updatedAlbum, updatedGenre, updatedCoverUri ->
-                    musicViewModel.updateMetadata(
-                        song = song,
-                        title = updatedTitle,
-                        artist = updatedArtist,
-                        album = updatedAlbum,
-                        genre = updatedGenre,
-                        coverUri = updatedCoverUri,
-                        onSuccess = {
-                            val updatedSong = musicViewModel.allSongs.find { it.id == song.id }
-                            if (updatedSong != null && currentSong?.id == song.id) {
-                                playbackManager.updateSongMetadata(updatedSong)
-                                onCurrentSongChange(updatedSong)
-                            }
-                            Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
-                            showEditSheet = false
-                        }
-                    )
+                    fun performSave() {
+                        musicViewModel.updateMetadata(
+                            song = song,
+                            title = updatedTitle,
+                            artist = updatedArtist,
+                            album = updatedAlbum,
+                            genre = updatedGenre,
+                            coverUri = updatedCoverUri,
+                            onSuccess = { updatedSong ->
+                                if (currentSong?.id == song.id) {
+                                    playbackManager.updateSongMetadata(updatedSong)
+                                    onCurrentSongChange(updatedSong)
+                                } else {
+                                    playbackManager.updateSongMetadata(updatedSong)
+                                }
+                                Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
+                                showEditSheet = false
+                            },
+                            onNeedsWritePermission = { intentSender ->
+                                pendingMetadataRetry = { performSave() }
+                                metadataWriteLauncher.launch(
+                                    androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
+                                )
+                            },
+                            onUnsupportedFormat = {
+                                Toast.makeText(context, resources.getString(R.string.edit_metadata_unsupported_format), Toast.LENGTH_LONG).show()
+                            },
+                            onError = {
+                                Toast.makeText(context, resources.getString(R.string.edit_metadata_write_failed), Toast.LENGTH_LONG).show()
+                            },
+                        )
+                    }
+                    performSave()
                 }
             )
         }
@@ -3043,8 +3072,12 @@ fun MainScreen(
             onDismiss = { showOptionsSheet = false },
             onAddToPlaylistClick = { showMainAddToPlaylistDialog = true },
             onEditMetadataClick = {
-                editingSong = optionsSong
-                showEditSheet = true
+                if (dev.azagra.music.library.EditableAudioFormats.canEditSong(currentOptionsSong)) {
+                    editingSong = currentOptionsSong
+                    showEditSheet = true
+                } else {
+                    Toast.makeText(context, resources.getString(R.string.edit_metadata_unsupported_format), Toast.LENGTH_LONG).show()
+                }
             },
             onDeleteClick = {
                 songToDelete = optionsSong
