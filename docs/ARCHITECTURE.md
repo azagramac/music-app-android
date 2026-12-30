@@ -1,6 +1,6 @@
 # Music — System Architecture
 
-This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.2`, `versionCode = 29`).
+This document describes the layered architecture, package structure, playback & power coordination, persistence layer, adaptive Home Screen widget system, Android Manifest components, flavor isolation (`full` vs `foss`), and dependency stack of **Music** (`dev.azagra.music`, `v2.4.3`, `versionCode = 30`).
 
 ---
 
@@ -103,19 +103,22 @@ dev.azagra.music/
 │   └── MusicDatabase.kt            # SongOverride, Playlist, PlaylistSong, PlaybackStats, AudioAnalysis
 ├── hardware/                       # Optional hardware integrations (full: Glyph SDK; foss: no-op stub)
 │   └── NothingGlyphController.kt   # Flip-to-Glyph track-change cue (face-down, >=20% battery, no Battery Saver/Auto)
-├── library/                        # In-memory LibraryCache, MediaStore scanner, CUE, covers, lyrics & backups
-│   ├── AudioThumbnailFetcher.kt
+├── library/                        # In-memory LibraryCache, strict folder scope, TagLib in-file editor, CUE & lyrics
+│   ├── AudioThumbnailFetcher.kt    # ContentResolver/TagLib/MMR/JAudioTagger fetcher + per-URI Compose revision map
 │   ├── CategoryCoverManager.kt
 │   ├── CharsetUtils.kt
 │   ├── CueSheetParser.kt
+│   ├── EditableAudioFormats.kt     # Supported in-file tag formats (MP3/FLAC/M4A/AAC/OGG/Opus/etc.; WAV blocked)
 │   ├── ImageAnalyzer.kt
 │   ├── LibraryCache.kt             # Singleton RAM cache + O(1) ID lookup + 2 s debounced disk flush
 │   ├── LyricsStorageManager.kt
-│   ├── MetadataManager.kt
+│   ├── MetadataManager.kt          # Safe TagLib 1.0.6 in-file tag/cover writer + backup + MediaStore write consent
+│   ├── MusicFolderScope.kt         # Strict active folder root resolver (configured SAF/path or default Music dir)
 │   ├── MusicProvider.kt
 │   ├── PlaylistBackupManager.kt
 │   ├── PlaylistCoverManager.kt
-│   └── SongResolver.kt
+│   ├── SongResolver.kt
+│   └── TagMetadataMerger.kt        # Pure tag-map preservation, Front Cover replacement & audio integrity checks
 ├── playback/                       # MusicService delegates, reactive UI state, queue, scrobble timer & adapter
 │   ├── AndroidAutoBrowseDelegate.kt # Memoized DerivedAutoIndex by library version (String.CASE_INSENSITIVE_ORDER)
 │   ├── AudioRoutingController.kt
@@ -250,7 +253,7 @@ dev.azagra.music/
 |---|---|---:|---|
 | `application` | `.MusicApplication` | — | `PowerPolicy` init, Coil `ImageLoader`, `onTrimMemory`, per-app locales (`@xml/locales_config`), network security config |
 | `activity` | `.ui.activities.MainActivity` | `true` | Primary `singleTask` host (`MAIN`, `APP_MUSIC`, `MEDIA_PLAY_FROM_SEARCH`, shortcuts) |
-| `activity-alias` (×4) | `MainActivityDefault` / `Dynamic` / `MonoWhite` / `MonoBlack` | `true` | Runtime-switchable adaptive launcher icons (`AppIconManager`) |
+| `activity-alias` (×5) | `MainActivityDefault` / `Dynamic` / `Classic` / `MonoWhite` / `MonoBlack` | `true` | Runtime-switchable adaptive launcher icons (`AppIconManager`) |
 | `activity` | `.ui.activities.QuickPlayerActivity` | `true` | Floating `singleInstance` preview player for `ACTION_VIEW` local/network audio & `.m3u8` streams |
 | `activity` (×18) | `SettingsActivity`, `EqualizerActivity`, `AudioSettingsActivity`, `WidgetCustomizationActivity`, `ProvidersActivity`, `FolderBrowserActivity`, `HiddenSongsActivity`, `LyricsActivity`, customization & info screens | `false` | Dedicated feature and customization screens |
 | `service` | `.tools.MusicService` | `true` | Foreground `mediaPlayback` service (`MediaLibraryService`) with caller validation in `onConnect` |
@@ -277,8 +280,9 @@ All versions are centralized in [`gradle/libs.versions.toml`](../gradle/libs.ver
 | **[OkHttp](https://square.github.io/okhttp/)** | `5.5.1` | Shared HTTP/2 pool (`SharedHttpClient`) for streaming, providers & scrobbling | Apache 2.0 |
 | **[AndroidX Room 3](https://developer.android.com/jetpack/androidx/releases/room3)** | `3.0.3` | Local SQLite database (`music_database`, schema v9) | Apache 2.0 |
 | **[AndroidX ProfileInstaller](https://developer.android.com/jetpack/androidx/releases/profileinstaller)** | `1.4.1` | Installs compiled `assets/dexopt/baseline.prof` for ART `speed-profile` compilation | Apache 2.0 |
-| **[Coil Compose](https://coil-kt.github.io/coil/)** | `2.7.0` | Async image loading + custom `AudioThumbnailFetcher` | Apache 2.0 |
-| **[Jaudiotagger](https://bitbucket.org/ijabz/jaudiotagger)** | `3.0.1` | Embedded tag & cover reading/writing (FLAC, ID3, Vorbis, WAV, DSF, MP4) | LGPL 2.1 |
+| **[Coil Compose](https://coil-kt.github.io/coil/)** | `3.7.0` | Async image loading + custom `AudioThumbnailFetcher` | Apache 2.0 |
+| **[TagLib (Android)](https://github.com/Kyant0/taglib)** | `1.0.6` | Native FD-based in-file metadata & embedded cover writing (MP3, FLAC, M4A, AAC, OGG, Opus, AIFF, WMA, APE, WV, DSF) | Apache 2.0 |
+| **[Jaudiotagger](https://bitbucket.org/ijabz/jaudiotagger)** | `3.0.1` | Embedded tag & audio header inspection fallback (FLAC, ID3, Vorbis, WAV, DSF, MP4) | LGPL 2.1 |
 | **[Gson](https://github.com/google/gson)** | `2.15.0` | JSON serialization for caches, remote catalogs, lyrics, and backups | Apache 2.0 |
 | **[AndroidX Biometric](https://developer.android.com/jetpack/androidx/releases/biometric)** | `1.4.0` | `BiometricPrompt` + `CryptoObject` vault authentication | Apache 2.0 |
 | **[AndroidX Core / Activity / Lifecycle / AppCompat / Media / DocumentFile](https://developer.android.com/jetpack/androidx/versions)** | `core-ktx 1.20.0` · `activity 1.13.1` · `lifecycle 2.11.1` · `appcompat 1.8.0` · `media 1.8.0` · `documentfile 1.1.0` | Edge-to-edge UI, `collectAsStateWithLifecycle()`, `repeatOnLifecycle()`, SAF folders, per-app locales & media buttons | Apache 2.0 |

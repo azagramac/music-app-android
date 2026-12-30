@@ -1,0 +1,3 @@
+• Lectura estricta de carpeta: lee exclusivamente del directorio configurado (o Music por defecto), ignorando Descargas, Documentos y carpetas externas.
+• Edición directa en archivo (TagLib 1.0.6): guarda metadatos y carátula incrustada directamente en MP3, FLAC, M4A, AAC, OGG, Opus, AIFF, WMA, APE, WV y DSF con respaldo temporal seguro y refresco inmediato en pantalla (WAV excluido).
+• Nuevo icono adaptativo por defecto (5 iconos disponibles, manteniendo el anterior como Clásico).

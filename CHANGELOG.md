@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ---
 
+## [2.4.3] — `versionCode 30`
+
+### Added & Improved
+- **Direct In-File Metadata & Embedded Cover Editing via TagLib (`io.github.kyant0:taglib:1.0.6`) (`MetadataManager.kt`, `EditableAudioFormats.kt`, `TagMetadataMerger.kt`)**:
+  - Writes title, artist, album, genre, and `Front Cover` artwork **directly inside the audio file** (`MP3`, `FLAC`, `M4A`, `AAC`, `OGG`, `Opus`, `AIFF`, `WMA`, `APE`, `WV`, `DSF`, `MKA`) without re-encoding the audio stream or altering codec/sample rate/bit depth.
+  - Preserves all other existing tags (`REPLAYGAIN_*`, track/disc numbers, lyrics, etc.) and secondary embedded pictures, creates a temporary byte-for-byte safety backup in `cacheDir`, verifies post-write `AudioProperties` integrity (`length`, `sampleRate`, `channels`), and restores the exact original bytes automatically on failure.
+  - Supports Android 13–16 Scoped Storage via SAF tree descriptors, direct `ContentResolver` `rw` descriptors, and native `MediaStore.createWriteRequest` consent flow.
+  - Explicitly blocks `.wav` files (extension and MIME) and remote/CUE virtual tracks with clear localized feedback.
+- **Instant In-Place Cover Refresh (`AudioThumbnailFetcher.kt`, `SharedComponents.kt`)**: Added a per-URI Compose `SnapshotStateMap` revision tracker so editing a track's embedded cover updates that single song card immediately without leaving the screen and with zero recomposition overhead on untouched rows.
+- **Strict Single-Directory Library Scope (`MusicFolderScope.kt`, `MusicProvider.kt`, `MusicViewModel.kt`)**:
+  - Local MediaStore queries, fallback disk scans, and `refreshLibrary()` now strictly read **only** from the user's configured directory (`musicFolderUri`, supporting direct paths, `file://`, and SAF `primary:` / external SD trees) or **exclusively Android's `Music` directory** (`Environment.DIRECTORY_MUSIC`) when unconfigured.
+  - Eliminated hardcoded scans of `Downloads` and `Documents` and fragile folder-name hiding workarounds.
+- **New Default Adaptive App Icon (`AppIconManager.kt`, `CustomizationActivity.kt`, `SettingsActivity.kt`, `AndroidManifest.xml`)**: Updated the default Android Adaptive Icon (`108×108 dp`, verified `28.97 dp` max opaque radius inside the `33 dp` safe zone + monochrome silhouette) while preserving the previous icon as the selectable **`Classic`** option (**5 adaptive icons total**).
+- **Unit Tests (`150` tests across `29` suites)**: Added `MusicFolderScopeTest`, `EditableAudioFormatsTest`, and `TagMetadataMergerTest`.
+
+### Verified (`Nothing Phone 2`, Android 16, `v2.4.3-3-testing`)
+- **Live Hardware Verification**: Confirmed in-file cover and tag writing + MediaScanner indexing on `.flac`, `.mp3`, and `.m4a` tracks with instant in-place UI refresh, **0** `FATAL EXCEPTION` / `ANR` / audio errors, **`238 ms` cold start**, **`64.8–133.8 MB PSS`**, and **`0.62%` jank** across `7,733` frames (`P50 8 ms`, `P90 10 ms`).
+- **Audio Engine Integrity**: Verified byte-for-byte identical SHA-256 checksums across all 28 audio engine, DSP, `MusicService`, `PlaybackManager`, `PowerPolicy`, and Android Auto files.
+
+---
+
 ## [2.4.2] — `versionCode 29`
 
 ### Fixed — Audio Engine, Bluetooth & Android Auto

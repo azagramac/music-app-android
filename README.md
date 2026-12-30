@@ -77,7 +77,7 @@
 - **Quick Player & Smart Sleep Timer:** Open audio files or `.m3u8` streams from any file manager in a floating preview player, and fall asleep to a timer with **"End of current track"** mode and a smooth **10-second fade-out**.
 
 ### 📚 Smart Library, Streaming, Car Mode & Power
-- **Local Library, CUE Sheets & Folders:** Fast in-memory `LibraryCache` supporting songs, albums (multi-disc aware), artists, genres, playlists, folder browsing, `.cue` sheet splitting, hidden tracks/folders, and short-clip filtering.
+- **Local Library, Strict Folder Scope, In-File TagLib Editor & CUE Sheets:** Fast in-memory `LibraryCache` strictly scoped to your configured folder (or Android's `Music` directory by default), direct in-file metadata & cover art editing via native **TagLib `1.0.6`** (MP3, FLAC, M4A, AAC, OGG, Opus, AIFF, WMA, APE, WV, DSF; WAV excluded) with atomic safety backup and instant in-place cover refresh, `.cue` sheet splitting, hidden tracks/folders, and short-clip filtering.
 - **On-Device AI Mixes:** Personalized time-of-day, acoustic, discovery, and artist-radio mixes generated 100% locally on your phone—with one-tap habit reset in Privacy settings.
 - **Self-Hosted Lossless Streaming:** Connect to **Subsonic / Navidrome**, **Jellyfin**, and **Ampache** over HTTP/2 (`OkHttpDataSource`) with raw uncompressed streaming (`format=raw`), stable cache keys (`SimpleCache` `512 MB – 5 GB`), RAM-bounded `AdaptiveLoadControl`, metered/Data Saver prefetch gating, and full remote queue restoration on cold start.
 - **Full Android Auto & Scrobbling:** Memoized car browse tree for stutter-free FLAC playback alongside GPS navigation, high-res artwork, car-exclusive Hi-Res badges, automatic hands-free **Android Auto** EQ profile, bilingual ES/EN voice search, configurable Auto-Resume (`0–5 s`), and multi-target scrobbling (**Subsonic**, **ListenBrainz**, **Last.fm**, and broadcast scrobblers).
@@ -137,11 +137,11 @@ See [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md) for protocol and configuratio
 | **[Audio Engine](docs/AUDIO-ENGINE.md)** | Media3 ExoPlayer `1.11.1`, NextLib FFmpeg codecs, 64-bit Float DSP, 4 curated EQ profiles, BS.1770-4 ReplayGain, Real Quality Inspector, Direct Bit-Perfect USB, smart offload, Bluetooth A2DP inspector |
 | **[Security & Privacy](docs/SECURITY.md)** | AES-256-GCM Credential Vault, Android Keystore runtime unlock, AndroidX Biometric `1.4.0` gate, uniform `CleartextGuardInterceptor`, IPC & hardening |
 | **[Integrations](docs/INTEGRATIONS.md)** | Subsonic/Navidrome, Jellyfin, Ampache, `SimpleCache`, Scrobbling, Android Auto, and Nothing Phone Flip-to-Glyph |
-| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 139 JVM unit tests across 26 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
+| **[Quality Assurance](docs/QUALITY-ASSURANCE.md)** | Android Lint CI (0 errors / 0 Compose hints), 150 JVM unit tests across 29 suites, `SafeExecution` error policy, and GitHub Actions release pipeline |
 | **[Power & Performance](docs/POWER.md)** | 30-min screen-off battery/CPU/RAM protocol, 120 Hz (`< 8 ms`) UI latency benchmark, `PowerPolicy`, `LibraryCache`, `OffloadPolicy`, and ART Baseline Profile verification |
 | **[Building Locally](docs/BUILDING.md)** | JDK 21 & Android SDK `37.1` setup, `full` vs `foss` flavors, `keystore.properties`, Gradle commands, offline changelogs, and CI secrets |
 | **[F-Droid & FOSS Flavor](docs/FDROID.md)** | `full` vs `foss` isolation, compliance checklist, and ready-to-use `fdroiddata` YAML recipe (`dev.azagra.music.yml`) |
-| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.2`) |
+| **[Changelog](CHANGELOG.md)** | Release history (`v2.0.0` → `v2.4.3`) |
 | **[Contributing](CONTRIBUTING.md)** | Branch workflow, Conventional Commits, coding standards, and PR checklist |
 
 ---
@@ -160,7 +160,7 @@ On Android, listening to your own music usually forces an awkward compromise:
 
 ## 🧭 Project Status, Contributing & License
 
-- **Current Release**: **`v2.4.2`** (`versionCode = 29`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
+- **Current Release**: **`v2.4.3`** (`versionCode = 30`) — actively maintained (`master` for stable releases, `develop` for testing pre-releases).
 - **Contributing**: Pull requests targeting `develop` are welcome — please review [CONTRIBUTING.md](CONTRIBUTING.md), [Code of Conduct](.github/CODE_OF_CONDUCT.md), and [Security Policy](.github/SECURITY.md).
 - **License**: Distributed under the **GNU General Public License v3.0 ([`LICENSE`](LICENSE))**.
 
