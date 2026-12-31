@@ -425,17 +425,17 @@ class MusicService : MediaLibraryService() {
 
     private fun syncHiResProcessorsFromSettings(isCar: Boolean = isCarUiMode()): Boolean {
         val userGains = HiResDspAudioProcessor.parseBandsCsv(settingsManager.floatEqBandsCsv)
-        // Hands-free car safety: when Android Auto is active and Auto Car EQ is enabled,
-        // automatically switch to the Car/Android Auto curve even if a headphone EQ is active,
-        // and restore the user's headphone EQ automatically on disconnect.
-        val useAutoCarEq = isCar && settingsManager.isAutoCarEqEnabled
+        // Hands-free car safety: ONLY when Android Auto is active, lock the engine into
+        // 64-bit 10-band DSP with the Android Auto EQ curve (bypassing 5-band system EQ),
+        // and restore the user's saved headphone/speaker EQ automatically on disconnect.
+        val useAutoCarEq = isCar
         var effectiveEqEnabled = settingsManager.isFloatEqEnabled || useAutoCarEq
         val effectiveGains = if (useAutoCarEq) {
-            ParametricEqPresets.findById("car_android_auto").gainsDb.toFloatArray()
+            ParametricEqPresets.findById(ParametricEqPresets.ID_ANDROID_AUTO).gainsDb.toFloatArray()
         } else {
             userGains.copyOf()
         }
-        if (useSoftwareGraphicEqFallback && (settingsManager.isEqEnabled || settingsManager.isBassBoostEnabled)) {
+        if (useSoftwareGraphicEqFallback && !useAutoCarEq && (settingsManager.isEqEnabled || settingsManager.isBassBoostEnabled)) {
             if (settingsManager.isEqEnabled) {
                 effectiveEqEnabled = true
                 for (i in 0 until 5) {
@@ -542,6 +542,23 @@ class MusicService : MediaLibraryService() {
             }
         }
         val bypassChanged = syncHiResProcessorsFromSettings(isCar)
+        if (carModeChanged) {
+            if (isCar) {
+                // Suspend legacy 5-band system EQ while Android Auto is active so ONLY
+                // the 64-bit 10-band DSP + Android Auto EQ runs (no double-EQ).
+                runCatching { equalizer?.enabled = false }
+                runCatching { secondaryEqualizer?.enabled = false }
+            } else if (settingsManager.isEqEnabled) {
+                // Restore user's 5-band system EQ automatically upon leaving Android Auto.
+                val sessionId = getAudioSessionId()
+                if (equalizer == null && sessionId != 0 && !useSoftwareGraphicEqFallback) {
+                    initEqualizer(sessionId, false, enabled = true)
+                } else {
+                    runCatching { equalizer?.enabled = true }
+                }
+                runCatching { secondaryEqualizer?.enabled = true }
+            }
+        }
         if (bypassChanged && isPlayerPrepared) {
             reconfigureAudioEngine()
         }
@@ -1617,9 +1634,9 @@ class MusicService : MediaLibraryService() {
             t.printStackTrace()
         }
 
-        // Only attach Android AudioEffects when explicitly enabled by the user so that
-        // Exclusive Direct Output (Bit-Perfect DAC) remains uncompromised by default.
-        if (settingsManager.isEqEnabled) {
+        // Only attach Android AudioEffects when explicitly enabled by the user (and not
+        // overridden by Android Auto's mandatory 64-bit 10-band DSP mode).
+        if (settingsManager.isEqEnabled && !isCarUiMode()) {
             initEqualizer(sessionId, isSecondary, enabled = true)
         }
 

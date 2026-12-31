@@ -127,6 +127,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
             }
         )
     }
+    val effectiveEngineMode = if (playbackManager.isCarModeActive) EqEngineMode.DSP_64BIT else eqEngineMode
     val isEnabled = playbackManager.isEqEnabled
     val activePreset = playbackManager.activeEqPresetName
     val isCustom = playbackManager.isCustomPreset(activePreset)
@@ -266,7 +267,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.eq_mode_64bit)) },
-                                    trailingIcon = if (eqEngineMode == EqEngineMode.DSP_64BIT) {
+                                    trailingIcon = if (effectiveEngineMode == EqEngineMode.DSP_64BIT) {
                                         { Icon(Icons.Default.Check, contentDescription = null, tint = iconTintPrimary) }
                                     } else null,
                                     onClick = {
@@ -276,7 +277,8 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.eq_mode_5band)) },
-                                    trailingIcon = if (eqEngineMode == EqEngineMode.SYSTEM_5BAND) {
+                                    enabled = !playbackManager.isCarModeActive,
+                                    trailingIcon = if (effectiveEngineMode == EqEngineMode.SYSTEM_5BAND) {
                                         { Icon(Icons.Default.Check, contentDescription = null, tint = iconTintPrimary) }
                                     } else null,
                                     onClick = {
@@ -290,14 +292,14 @@ fun EqualizerScreen(onBack: () -> Unit) {
                                     leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
                                     onClick = {
                                         showOverflowMenu = false
-                                        if (eqEngineMode == EqEngineMode.DSP_64BIT) {
+                                        if (effectiveEngineMode == EqEngineMode.DSP_64BIT) {
                                             playbackManager.resetFloatEq()
                                         } else {
                                             playbackManager.resetEq()
                                         }
                                     }
                                 )
-                                if (eqEngineMode == EqEngineMode.SYSTEM_5BAND && isEnabled) {
+                                if (effectiveEngineMode == EqEngineMode.SYSTEM_5BAND && isEnabled) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.cd_save_preset)) },
                                         leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
@@ -367,8 +369,8 @@ fun EqualizerScreen(onBack: () -> Unit) {
                     stringResource(R.string.band_presence),
                     stringResource(R.string.band_brilliance),
                 )
-                LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, playbackManager.isEqEnabled, eqEngineMode) {
-                    if (eqEngineMode == EqEngineMode.SYSTEM_5BAND) {
+                LaunchedEffect(playbackManager.currentSong, playbackManager.isPlaying, playbackManager.isEqEnabled, effectiveEngineMode) {
+                    if (effectiveEngineMode == EqEngineMode.SYSTEM_5BAND) {
                         playbackManager.refreshEqState()
                         if (playbackManager.currentSong != null || playbackManager.isPlaying) {
                             var attempts = 0
@@ -398,7 +400,7 @@ fun EqualizerScreen(onBack: () -> Unit) {
                 } else emptyList()
 
                 HeroEqualizerCard(
-                    engineMode = eqEngineMode,
+                    engineMode = effectiveEngineMode,
                     isDarkTheme = isDarkTheme,
                     hasBlur = hasBlurBackground,
                     hasSong = currentSong != null,

@@ -3219,8 +3219,8 @@ fun AudioDetailsBottomSheet(
                             }
                             val dspSummary = if (playbackManager.isHiResDspActive) {
                                 buildList {
-                                    if (playbackManager.isCarModeActive && playbackManager.isAutoCarEqEnabled) {
-                                        add("Auto Car EQ")
+                                    if (playbackManager.isCarModeActive) {
+                                        add("64-bit DSP · Android Auto")
                                     } else if (playbackManager.isFloatEqEnabled && playbackManager.floatEqGains.any { abs(it) > 0.05f }) {
                                         add("64-bit Float EQ")
                                     }

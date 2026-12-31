@@ -116,7 +116,7 @@ fun HeroEqualizerCard(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    val autoCarOverrideActive = engineMode == EqEngineMode.DSP_64BIT && isCarModeActive && isAutoCarEqEnabled
+    val autoCarOverrideActive = engineMode == EqEngineMode.DSP_64BIT && isCarModeActive
     val effectivePresetId = if (autoCarOverrideActive) ParametricEqPresets.ID_ANDROID_AUTO else floatPresetId
     val matchedFloatPreset = ParametricEqPresets.PRESETS.firstOrNull { it.id == effectivePresetId }
     val hasProfileAccent = engineMode == EqEngineMode.DSP_64BIT &&
@@ -520,7 +520,7 @@ fun ActiveAudioRouteBanner(
     dynamicAccent: Color,
     modifier: Modifier = Modifier,
 ) {
-    val autoCarActive = isCarModeActive && isAutoCarEqEnabled
+    val autoCarActive = isCarModeActive
     val effectiveId = if (autoCarActive) ParametricEqPresets.ID_ANDROID_AUTO else floatPresetId
     val activePreset = ParametricEqPresets.PRESETS.firstOrNull { it.id == effectiveId }
     val isHiRes = activePreset?.isHiResHighlight == true && (floatEqEnabled || autoCarActive)

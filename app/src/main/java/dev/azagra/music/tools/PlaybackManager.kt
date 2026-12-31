@@ -144,7 +144,7 @@ class PlaybackManager private constructor(private val context: Context) {
     val isHiResDspActive: Boolean
         get() = (isFloatEqEnabled && floatEqGains.any { abs(it) > 0.05f }) ||
             (crossfeedMode != HiResDspAudioProcessor.CROSSFEED_OFF && !isCarModeActive) ||
-            (isCarModeActive && isAutoCarEqEnabled)
+            isCarModeActive
 
     private var frontQueueInsertCount = 0
     private var bassBoostOffset: Short = 0
