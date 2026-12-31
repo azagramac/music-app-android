@@ -4,7 +4,10 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri as AndroidUri
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.core.net.toUri
 import coil3.ImageLoader
 import coil3.Uri
@@ -13,8 +16,11 @@ import coil3.decode.DataSource
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
+import coil3.request.ImageRequest
 import coil3.request.Options
 import coil3.size.pxOrElse
+import com.kyant.taglib.TagLib
+import java.util.concurrent.ConcurrentHashMap
 
 class AudioThumbnailFetcher(
     private val uri: AndroidUri,
@@ -23,8 +29,16 @@ class AudioThumbnailFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
+        val preferDirectEmbedded = isArtworkRecentlyUpdated(uri)
+
+        // 0. If this file's embedded artwork was recently updated, read directly from the file
+        // via TagLib first so stale system .thumbnails from ContentResolver.loadThumbnail() never win.
+        if (preferDirectEmbedded) {
+            fetchViaTagLib()?.let { return it }
+        }
+
         // 1. Try modern ContentResolver.loadThumbnail (fast, system-cached, per-song correct)
-        if (uri.scheme == "content") {
+        if (!preferDirectEmbedded && uri.scheme == "content") {
             val thumbnail = runCatching {
                 val width = options.size.width.pxOrElse { 1024 }
                 val height = options.size.height.pxOrElse { 1024 }
@@ -105,6 +119,66 @@ class AudioThumbnailFetcher(
 
         // Fallback returns null if no embedded thumbnail or picture exists
         return null
+    }
+
+    private fun fetchViaTagLib(): FetchResult? {
+        return try {
+            val pfd = if (uri.scheme == "file") {
+                val path = uri.path ?: return null
+                val file = java.io.File(path)
+                if (!file.exists() || !file.canRead()) return null
+                android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+            } else {
+                context.contentResolver.openFileDescriptor(uri, "r")
+            } ?: return null
+
+            pfd.use { descriptor ->
+                val frontCover = TagLib.getFrontCover(descriptor.dup().detachFd()) ?: return null
+                if (frontCover.data.isEmpty()) return null
+                val bitmap = BitmapFactory.decodeByteArray(frontCover.data, 0, frontCover.data.size)
+                    ?: return null
+                ImageFetchResult(
+                    image = bitmap.asImage(),
+                    isSampled = false,
+                    dataSource = DataSource.DISK,
+                )
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    companion object {
+        private val recentlyUpdatedUris = ConcurrentHashMap<String, Long>()
+        private val artworkVersions = mutableStateMapOf<String, Long>()
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+        fun markArtworkUpdated(uri: AndroidUri) {
+            val key = uri.toString()
+            val version = System.currentTimeMillis()
+            recentlyUpdatedUris[key] = version
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                artworkVersions[key] = version
+            } else {
+                mainHandler.post { artworkVersions[key] = version }
+            }
+        }
+
+        fun isArtworkRecentlyUpdated(uri: AndroidUri): Boolean =
+            recentlyUpdatedUris.containsKey(uri.toString())
+
+        /**
+         * Compose-observable artwork revision for a specific URI/ImageRequest.
+         * Reading this inside a song cover composable subscribes ONLY that song's key,
+         * triggering zero recompositions for untouched rows in lists.
+         */
+        fun artworkVersionFor(model: Any?): Long {
+            val key = when (model) {
+                is ImageRequest -> model.data.toString()
+                else -> model?.toString()
+            } ?: return 0L
+            return artworkVersions[key] ?: 0L
+        }
     }
 
     class Factory(private val context: Context) : Fetcher.Factory<Uri> {

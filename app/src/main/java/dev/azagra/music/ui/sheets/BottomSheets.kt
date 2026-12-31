@@ -923,6 +923,19 @@ fun QueueBottomSheet(
         }
     )
 
+    var pendingSheetMetadataRetry by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val sheetMetadataWriteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val retry = pendingSheetMetadataRetry
+        pendingSheetMetadataRetry = null
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            retry?.invoke()
+        } else {
+            Toast.makeText(context, resources.getString(R.string.edit_metadata_write_denied), Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val selectedOptionsSong = optionsSong
     if (showOptionsSheet && selectedOptionsSong != null) {
         SongOptionsBottomSheet(
@@ -934,7 +947,11 @@ fun QueueBottomSheet(
             },
             onEditMetadataClick = {
                 showOptionsSheet = false
-                showEditSheet = true
+                if (dev.azagra.music.library.EditableAudioFormats.canEditSong(selectedOptionsSong)) {
+                    showEditSheet = true
+                } else {
+                    Toast.makeText(context, resources.getString(R.string.edit_metadata_unsupported_format), Toast.LENGTH_LONG).show()
+                }
             },
             onDeleteClick = {
                 showOptionsSheet = false
@@ -970,26 +987,34 @@ fun QueueBottomSheet(
                 )
             },
             onSave = { updatedTitle, updatedArtist, updatedAlbum, updatedGenre, updatedCoverUri ->
-                musicViewModel.updateMetadata(
-                    song = selectedOptionsSong,
-                    title = updatedTitle,
-                    artist = updatedArtist,
-                    album = updatedAlbum,
-                    genre = updatedGenre,
-                    coverUri = updatedCoverUri,
-                    onSuccess = {
-                        val updatedSong = selectedOptionsSong.copy(
-                            title = updatedTitle,
-                            artist = updatedArtist,
-                            album = updatedAlbum,
-                            genre = updatedGenre,
-                            coverUrl = updatedCoverUri?.toString() ?: selectedOptionsSong.coverUrl
-                        )
-                        playbackManager.updateSongMetadata(updatedSong)
-                        Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
-                        showEditSheet = false
-                    }
-                )
+                fun performSave() {
+                    musicViewModel.updateMetadata(
+                        song = selectedOptionsSong,
+                        title = updatedTitle,
+                        artist = updatedArtist,
+                        album = updatedAlbum,
+                        genre = updatedGenre,
+                        coverUri = updatedCoverUri,
+                        onSuccess = { updatedSong ->
+                            playbackManager.updateSongMetadata(updatedSong)
+                            Toast.makeText(context, resources.getString(R.string.info_updated), Toast.LENGTH_SHORT).show()
+                            showEditSheet = false
+                        },
+                        onNeedsWritePermission = { intentSender ->
+                            pendingSheetMetadataRetry = { performSave() }
+                            sheetMetadataWriteLauncher.launch(
+                                androidx.activity.result.IntentSenderRequest.Builder(intentSender).build()
+                            )
+                        },
+                        onUnsupportedFormat = {
+                            Toast.makeText(context, resources.getString(R.string.edit_metadata_unsupported_format), Toast.LENGTH_LONG).show()
+                        },
+                        onError = {
+                            Toast.makeText(context, resources.getString(R.string.edit_metadata_write_failed), Toast.LENGTH_LONG).show()
+                        },
+                    )
+                }
+                performSave()
             }
         )
     }
@@ -3194,8 +3219,8 @@ fun AudioDetailsBottomSheet(
                             }
                             val dspSummary = if (playbackManager.isHiResDspActive) {
                                 buildList {
-                                    if (playbackManager.isCarModeActive && playbackManager.isAutoCarEqEnabled) {
-                                        add("Auto Car EQ")
+                                    if (playbackManager.isCarModeActive) {
+                                        add("64-bit DSP · Android Auto")
                                     } else if (playbackManager.isFloatEqEnabled && playbackManager.floatEqGains.any { abs(it) > 0.05f }) {
                                         add("64-bit Float EQ")
                                     }

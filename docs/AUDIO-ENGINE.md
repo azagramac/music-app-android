@@ -1,6 +1,6 @@
 # Audio Engine & DSP Architecture
 
-This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.4.2`).
+This document is the technical reference for the audiophile playback pipeline, FFmpeg decoding, 64-bit Double internal DSP, adaptive dithering, BS.1770-4 loudness normalization, real quality inspection, Direct Bit-Perfect USB output, smart hardware offload, and Bluetooth A2DP telemetry in **Music** (`dev.azagra.music`, `v2.4.3`).
 
 ---
 

@@ -309,6 +309,14 @@ private fun buildOpenSourceLibraries(): List<OpenSourceLibraryInfo> = listOfNotN
         null
     },
     OpenSourceLibraryInfo(
+        name = "TagLib (Android)",
+        artifact = "io.github.kyant0:taglib",
+        version = BuildConfig.LIB_TAGLIB_VERSION,
+        license = "Apache-2.0",
+        icon = Icons.Default.Audiotrack,
+        url = "https://github.com/Kyant0/taglib",
+    ),
+    OpenSourceLibraryInfo(
         name = "Jaudiotagger",
         artifact = "net.jthink:jaudiotagger",
         version = BuildConfig.LIB_JAUDIOTAGGER_VERSION,

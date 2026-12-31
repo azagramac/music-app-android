@@ -11,13 +11,13 @@ This document describes the static analysis, automated testing, error-handling p
 - **Configuration (`app/build.gradle.kts`)**:
   - `minSdk = 33`, `compileSdk = 37.1`, `targetSdk = 37` (eliminates obsolete `< API 33` compatibility noise and aligns with Compose `1.13.0` AAR metadata).
   - `disable += "MissingTranslation"` (localized strings across 10 languages fall back cleanly to English defaults).
-- **Current Baseline (`v2.4.2`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
+- **Current Baseline (`v2.4.3`)**: **0 Errors**, **0 Compose Hints**, **0 Kotlin deprecation warnings**, and **328+ Kotlin/platform warnings resolved** (`UseKtx`, `ObsoleteSdkInt`, `AutoboxingStateValueProperty`, `AutoboxingStateCreation`, `StringFormatInvalid`, `ApplySharedPref`, `SwitchIntDef`, `EmptySuperCall`).
 
 ---
 
 ## 2. Automated Unit Test Suites (`app/src/test/`)
 
-Run all **139 pure-JVM unit tests** across **26 test suites** locally or in CI:
+Run all **150 pure-JVM unit tests** across **29 test suites** locally or in CI:
 
 ```bash
 ./gradlew testFullDebugUnitTest
@@ -43,6 +43,9 @@ Run all **139 pure-JVM unit tests** across **26 test suites** locally or in CI:
 | `security/CredentialSecurityTest.kt` | 4 | AES-256-GCM + PBKDF2-HMAC-SHA256 round-trip, wrong-password & AAD rejection, and `NetworkSecurityHelper` cleartext policy |
 | `audio/OffloadPolicyTest.kt` | 3 | Complete truth table of `OffloadPolicy.decide` (13 blocking conditions + ReplayGain attenuation via `player.volume`) |
 | `library/LibraryCacheTest.kt` | 3 | Single-load `InMemorySongStore`, O(1) lookup, monotonic versioning, debounced write coalescing, and 8-thread concurrency |
+| `library/MusicFolderScopeTest.kt` | 4 | Default `Music` root resolution, direct/SAF (`primary:` & SD) root parsing, strict subdirectory containment, and external folder rejection |
+| `library/EditableAudioFormatsTest.kt` | 3 | Editable format allowlist (MP3/FLAC/M4A/AAC/OGG/Opus/AIFF/WMA/DSF/APE/WV) and strict `.wav` extension/MIME rejection |
+| `library/TagMetadataMergerTest.kt` | 4 | Non-core tag preservation (`REPLAYGAIN_*`, `TRACKNUMBER`, `LYRICS`), `Front Cover` replacement, image magic-byte MIME detection, and post-write `AudioProperties` integrity |
 | `providers/AudioCodecAndProvidersTest.kt` | 3 | Container/codec inspection (ALAC vs AAC in `.m4a`, DSD/FLAC Hi-Res classification) and raw lossless stream URLs |
 | `providers/ScrobbleManagerTest.kt` | 3 | Scrobble thresholds (50% duration / 4-minute cap), metadata sanitization, and multi-target dispatch |
 | `settings/SettingsStoresTest.kt` | 3 | Domain store defaults, numeric clamping (`crossfeedMode`, `autoResumeDelaySeconds`, `nothingGlyphMode`, `remoteAudioCacheSizeMb`), sort fallbacks, and duration filtering |

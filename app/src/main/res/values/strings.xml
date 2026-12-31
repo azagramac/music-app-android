@@ -289,6 +289,9 @@
     <string name="categories">Categories</string>
     <string name="edit_information">Edit Information</string>
     <string name="info_updated">Information updated</string>
+    <string name="edit_metadata_unsupported_format">This format cannot be edited directly (WAV and remote streams are not supported)</string>
+    <string name="edit_metadata_write_denied">Write permission is required to save changes to the audio file</string>
+    <string name="edit_metadata_write_failed">Could not save changes to the audio file</string>
     <string name="info_restored">Information restored</string>
     <string name="player_queue">Queue</string>
     <string name="play_next">Play next</string>

@@ -1,0 +1,3 @@
+• Strict Folder Scope: Reads exclusively from your configured folder (or Android's Music directory by default), ignoring Downloads, Documents, and external folders.
+• Direct In-File Tag & Cover Editor (TagLib 1.0.6): Saves tags and cover art directly inside MP3, FLAC, M4A, AAC, OGG, Opus, AIFF, WMA, APE, WV, and DSF files with safe backup and instant in-place cover refresh (WAV excluded).
+• New Default Adaptive App Icon (5 icons total; previous icon kept as Classic).

@@ -1692,21 +1692,37 @@ fun SongCoverImage(
     iconScale: Float = 0.68f,
     onError: (() -> Unit)? = null
 ) {
-    var isError by remember(coverUrl) { mutableStateOf(coverUrl == null) }
+    val artworkVersion = dev.azagra.music.library.AudioThumbnailFetcher.artworkVersionFor(coverUrl)
+    var isError by remember(coverUrl, artworkVersion) { mutableStateOf(coverUrl == null) }
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    LaunchedEffect(coverUrl) {
+    LaunchedEffect(coverUrl, artworkVersion) {
         if (coverUrl == null) {
             onError?.invoke()
         }
     }
 
-    val imageRequest = remember(coverUrl, context) {
+    val imageRequest = remember(coverUrl, artworkVersion, context) {
         if (coverUrl is ImageRequest) {
-            coverUrl
+            if (artworkVersion > 0L) {
+                val cacheKey = "${coverUrl.data}#v$artworkVersion"
+                coverUrl.newBuilder()
+                    .memoryCacheKey(cacheKey)
+                    .diskCacheKey(cacheKey)
+                    .build()
+            } else {
+                coverUrl
+            }
         } else {
             ImageRequest.Builder(context)
                 .data(coverUrl)
+                .apply {
+                    if (artworkVersion > 0L) {
+                        val cacheKey = "$coverUrl#v$artworkVersion"
+                        memoryCacheKey(cacheKey)
+                        diskCacheKey(cacheKey)
+                    }
+                }
                 .precision(Precision.INEXACT)
                 .build()
         }

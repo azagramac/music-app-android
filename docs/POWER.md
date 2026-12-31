@@ -1,6 +1,6 @@
 # Power, CPU & Memory Optimization Protocol (`dev.azagra.music`)
 
-This document defines the reproducible measurement protocol, baseline audit, before/after comparison tables, and 120 Hz UI latency benchmarks for **Music** (`v2.4.2`, Media3 `1.11.1`, `minSdk = 33`).
+This document defines the reproducible measurement protocol, baseline audit, before/after comparison tables, and 120 Hz UI latency benchmarks for **Music** (`v2.4.3`, Media3 `1.11.1`, `minSdk = 33`).
 
 **Primary test device**: Nothing Phone 2 (NothingOS 4.1) — FLAC/ALAC library over Bluetooth (Nothing Ear (3) LDAC), USB DAC, and Android Auto.
 
@@ -123,7 +123,7 @@ All observations below were verified directly against the current repository (`M
 
 ---
 
-## 6. 120 Hz Hardware-Accelerated UI Latency Benchmark (`v2.4.0`–`v2.4.2`)
+## 6. 120 Hz Hardware-Accelerated UI Latency Benchmark (`v2.4.0`–`v2.4.3`)
 
 Verified on **Nothing Phone 2 (`A065` / `PongEEA`, Android 16, NothingOS)** at locked **120.00001 Hz** (`mActiveModeId=1`, `vsync=8.33 ms`, `presentationDeadline=13.33 ms`) running an R8-minified `fullRelease` build pre-compiled with ART AOT (`adb shell cmd package compile -m speed -f`):
 

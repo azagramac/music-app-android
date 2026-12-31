@@ -49,8 +49,8 @@ android {
         applicationId = "dev.azagra.music"
         minSdk = 33
         targetSdk = 37
-        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 29
-        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.2"
+        versionCode = (findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 30
+        versionName = (findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.4.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -77,6 +77,7 @@ android {
         buildConfigField("String", "LIB_PROFILEINSTALLER_VERSION", "\"${libs.versions.profileinstaller.get()}\"")
         buildConfigField("String", "LIB_GSON_VERSION", "\"${libs.versions.gson.get()}\"")
         buildConfigField("String", "LIB_JAUDIOTAGGER_VERSION", "\"${libs.versions.jaudiotagger.get()}\"")
+        buildConfigField("String", "LIB_TAGLIB_VERSION", "\"${libs.versions.taglib.get()}\"")
         buildConfigField("String", "LIB_DESUGAR_VERSION", "\"${libs.versions.desugarJdkLibs.get()}\"")
         buildConfigField("String", "LIB_NOTHING_GLYPH_VERSION", "\"2.0\"")
     }
@@ -236,6 +237,7 @@ dependencies {
 
     implementation(libs.gson)
     implementation(libs.jaudiotagger)
+    implementation(libs.taglib)
     implementation(libs.androidx.room3.runtime)
     ksp(libs.androidx.room3.compiler)
     testImplementation(libs.junit)
